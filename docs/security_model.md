@@ -1,0 +1,80 @@
+# Talentra security and tenant-isolation model
+
+## Threats addressed
+
+- Recruiter from one tenant reads candidates or jobs outside assigned resources.
+- Consultant reads candidates before accepting a specific sourcing engagement.
+- University/TPO sees applications without candidate approval.
+- Candidate-blocked employer/recruiter/consultant continues to discover that candidate.
+- API bug leaks tenant context through pooled database connections.
+- Wallet retries double-charge or a modified request reuses a prior idempotency key.
+- Two accepted gigs overlap for the same worker or exceed request capacity.
+- Platform operator gets permanent unrestricted access to identifiable candidate PII.
+- A normal API connection updates immutable history or bypasses protected workflow functions.
+
+## Layered controls
+
+| Layer | Control | Enforced where |
+|---|---|---|
+| Authentication | OIDC/JWT or equivalent; verify signature/issuer/audience/expiry | Backend authentication middleware (not implemented by SQL) |
+| Membership | Active user-to-tenant membership | `tenant.tenant_membership` + security helper |
+| Role | Tenant role grants with revoke timestamp | `tenant.tenant_role_grant` + `security.has_tenant_role()` |
+| Resource assignment | Active recruiter-to-job assignment | `recruitment.job_team_member` + RLS helper |
+| Candidate consent | Purpose, tenant, grant, expiry, revoke | `profile.candidate_access_grant` |
+| Application projection | Candidate-approved target-tenant grant | `recruitment.application_visibility_grant` |
+| Blocklist | Candidate can block user or organisation | `profile.blocked_party` + profile access checks |
+| Row isolation | Tenant predicates and resource predicates | PostgreSQL RLS policies |
+| Column privacy | Limited candidate profile columns / reduced discovery view | SQL column grants and `profile.v_candidate_discovery` |
+| Audit | Sensitive action event records | `security.audit_event`, access event tables |
+| Operator access | Short-lived reason-coded break-glass | `security.open_platform_access()` / `close_platform_access()` |
+| Accounting | Row locks + idempotency + immutable ledger | `billing.debit_wallet()` / controlled credit function |
+| Gig integrity | Atomic capacity update + time exclusion | `gig.accept_gig_application()` + GiST exclusion constraint |
+| Licence/device | Lock licence, count active seats/devices | `licensing.allocate_seat()` / `licensing.open_user_session()` |
+
+## Request context sequence
+
+1. Verify the access token outside PostgreSQL.
+2. Resolve the immutable account ID and allowed tenant on the server. Never trust a user ID supplied by the browser as identity proof.
+3. Start a database transaction.
+4. Call `security.set_request_context(user_id, tenant_id)` inside the transaction.
+5. Run parameterized SQL in the same transaction.
+6. Commit/rollback; transaction-local context is discarded automatically.
+
+Example:
+
+```sql
+BEGIN;
+SELECT security.set_request_context(:verified_user_id, :authorized_tenant_id);
+SELECT id, title FROM recruitment.job_requirement ORDER BY published_at DESC LIMIT 20;
+COMMIT;
+```
+
+The context function is a server-side contract. It does not validate an external JWT. If an attacker obtains unrestricted SQL access using the API database credential, they could forge application context; therefore the app role must remain private to the trusted backend, SQL injection must be prevented, and credentials must be rotated after exposure.
+
+## Runtime role rules
+
+- `talentra_app`: private API runtime; no table ownership, no superuser, no `BYPASSRLS`, no DDL privileges.
+- `talentra_worker`: private background worker for queues; not exposed to clients.
+- migration owner: isolated operator/CI credential; only role allowed to apply schema DDL.
+- Neon project owner: only for branch/project administration; not used by the running API.
+
+The app role does not receive direct wallet-ledger writes, session/device writes, audit-history mutation, gig-assignment insertion or wallet-credit execution. Those are controlled through functions or trusted workers.
+
+## Candidate privacy rules
+
+- `profile.candidate_profile` is canonical and globally person-owned; it is not automatically visible to every tenant.
+- Discovery view omits contact details and date of birth.
+- Employer/recruiter view requires a live purpose grant and a valid relationship to the tenant/job.
+- Recruiter requires a currently active job assignment.
+- Consultant requires a specifically accepted sourcing engagement and a sourced-candidate relationship.
+- University/TPO access is limited to the candidate's approved affiliation/visibility grant.
+- Active blocks override ordinary sharing relationships.
+- Platform break-glass is temporary and audited; this implementation excludes general platform-admin access to candidate PII.
+
+## Limits / production hardening still needed
+
+- Confirm that all security-definer function owners are dedicated non-login roles and that untrusted roles cannot create objects in their search paths.
+- Restrict access to `app.*` GUC-setting functions to trusted backend connections; use a stronger verified-context design if exposing direct SQL clients or a third-party PostgREST endpoint.
+- Add dedicated, narrow functions for every workflow that needs privileged writes rather than broad table grants.
+- Add immutable audit retention, encryption/key management, deletion/anonymisation workflows, consent-purpose catalogues, data-residency controls and legal review before launch.
+- Add automated policy tests for every actor/resource pair and negative access case.

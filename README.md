@@ -1,0 +1,201 @@
+# Talentra — PostgreSQL / Neon implementation starter
+
+This repository is a database-first implementation of the Talentra hackathon brief. It is designed for a **fresh PostgreSQL 18 database** and a small team building a modular monolith. It is not a finished production platform: real authentication, payment/KYC providers, external gig fulfilment, and a production-grade search service still need application code and provider credentials.
+
+## 1. Start with the right database branch
+
+Because a teammate is inviting you to their Neon project:
+
+1. Accept the Neon invitation and confirm you can see the shared project.
+2. Ask the project owner to create a disposable development branch, e.g. `talentra-dev-<your-initials>`, from the team's integration branch. **Do not run the first migration on `production` or `main`.**
+3. Ask the owner to grant you the role/permissions needed to work on that branch. Do not exchange the owner's password or paste a full connection string into chat.
+4. Use a direct connection string for schema migrations. Use a pooled connection string for high-concurrency application requests. Keep both URLs in a local `.env` file; never commit `.env`.
+5. Migrations should be applied by one designated migration owner / CI job. Feature branches in Git are not database branches; keep both coordinated.
+
+Neon branch names and database branches are independent of Git branches. Use GitHub as the source of truth for these SQL files. Review a migration in a pull request before the team applies it to the shared integration branch.
+
+## 2. Recommended repository workflow
+
+```text
+Talentra Git repository
+  migrations/V001...V016   -> ordered, immutable database migrations
+  seed/                    -> small demo data + opt-in benchmark generator
+  tests/                   -> functional, RLS and integrity checks
+  benchmarks/              -> 12 measured query plans + timing runner
+  docs/                    -> architecture, security, decisions and acceptance matrix
+
+Neon project
+  production                -> protected; no developer experiments
+  integration               -> accepted schema changes
+  talentra-dev-<name>       -> isolated implementation/testing branch
+  benchmark                 -> disposable large-volume test branch (or local PostgreSQL)
+```
+
+**Never edit a migration after it has been applied anywhere.** Add a new `V017__...sql` migration for a correction. The runner stores SHA-256 checksums and stops if an applied migration has changed.
+
+## 3. Fastest local setup (Docker)
+
+Prerequisites: Docker Desktop, Git, `psql` client, Bash. PostgreSQL 18 is used by the compose file.
+
+```bash
+cp .env.example .env
+# Edit .env and choose a strong local-only POSTGRES_PASSWORD.
+docker compose up -d
+```
+
+The local database listens only on `127.0.0.1:5432`. Then:
+
+```bash
+set -a && source .env && set +a
+export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB}"
+./scripts/apply_migrations.sh
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/create_app_role.sql
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/create_worker_role.sql
+./scripts/seed_demo.sh
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/functional_smoke.sql
+```
+
+The role-creation scripts create login roles but deliberately do not embed passwords. In a local psql session, set them interactively with `\\password talentra_app` and `\\password talentra_worker`. In Neon, create/set role credentials through the Neon role controls or an approved secure secret workflow. Do not put passwords in SQL source files.
+
+## 4. Apply to the teammate's Neon development branch
+
+After the invitation, open the **development branch**, click **Connect**, select the `neondb` database and the migration-owner role, then copy the **Direct** connection string. Do not post it in chat or GitHub.
+
+On your machine:
+
+```bash
+cp .env.example .env
+# Paste the direct connection string into DATABASE_URL in .env.
+set -a && source .env && set +a
+./scripts/apply_migrations.sh
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/create_app_role.sql
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/create_worker_role.sql
+./scripts/seed_demo.sh
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/functional_smoke.sql
+```
+
+The role scripts should be executed by a project/database owner. If the team has already created its own restricted roles, compare grants rather than blindly creating duplicates. `talentra_app` is for the private backend API; it must not be used from browser JavaScript. `talentra_worker` is for private background jobs. Do not share either credential broadly.
+
+The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migrations.sh` into the Neon SQL Editor: it is a shell script, and `psql` meta-commands are not SQL. The individual files under `migrations/` are SQL, but apply them through the runner so checksums and order are recorded.
+
+## 5. Migration order
+
+| File | Purpose |
+|---|---|
+| V001 | Extensions, schemas, shared lookup/currency/country/skill reference tables, identity and role foundation |
+| V002 | Tenant membership, organisation hierarchy, canonical candidate profile, profile children, affiliations, grants and blocks |
+| V003 | Job requirements, recruiter assignments, applications, questionnaires, candidate visibility, consultant sourcing |
+| V004 | Separate gig-worker profile, offerings, availability, gig requests/applications/assignments, overlap exclusion |
+| V005 | Wallet and immutable ledger, subscription/plan, payment and invoice records, licence seats, devices and sessions |
+| V006 | Notifications, outbox/inbox integration queues, support and analytics views |
+| V007 | Tenant-aware request context and first RLS layer |
+| V008 | Lookup values, translations, countries, currencies, skills and role seeds |
+| V009 | RLS for profile, sourcing, gig and billing domains |
+| V010 | Application lifecycle, status history, wallet operations and session enforcement |
+| V011 | Accepted-consultant sourcing candidate access |
+| V012 | Consent, verification, source mappings, break-glass, candidate-profile access hardening |
+| V013 | Selected Tier 2 learning, referrals, community and resume extensions |
+| V014 | Operational RLS and privileged workflow functions |
+| V015 | Candidate-approved university application visibility and consultant engagement workflow |
+| V016 | Field-level PII grants and final policy tightening |
+| V017 | Re-authorised gig acceptance: actor/tenant checks, row locks, audit and exclusion-safe assignment |
+
+## 6. Demo seed vs performance seed
+
+**Demo seed** is a small, human-readable set of actors and records for a stakeholder walkthrough. It creates:
+
+- Platform admin; university admin/TPO; employer admin/recruiter; consultant; candidate; gig worker.
+- University and employer tenants and organisations.
+- Candidate profile, skill, education, consent/access link, one published job and one application.
+- Recruiter assignment, candidate-approved university visibility, accepted consultant engagement.
+- One gig request/application, plan/licence/seat allocation, wallet opening balance and ledger row.
+
+Run it only once on a clean demo branch. IDs and emails are deterministic for reproducibility.
+
+**Benchmark seed** is separate and should be loaded only into a disposable branch/database. Safe defaults are 100,000 candidates / 10,000 jobs / 500,000 applications. The docket's full laptop-scale target is 1,000,000 candidates / 100,000 jobs / 5,000,000 applications. To explicitly request that full target:
+
+```bash
+CANDIDATES=1000000 JOBS=100000 APPLICATIONS=5000000 ./scripts/seed_benchmark.sh
+```
+
+The seed creates deterministic synthetic rows. Five applications per candidate is the mapping ceiling in this generator. It deliberately includes duplicate-like names and multilingual names for data-quality testing. It is **not** a source of real people data.
+
+Do not load the full benchmark into a shared development/production branch or a constrained Neon compute. The full docket target was designed around a laptop with at least 16 GB RAM (32 GB preferred); for an 8 GB laptop, begin with the safe defaults or smaller values, then run the full benchmark on a suitable local/paid isolated environment. Large-scale seeding also generates status-history and access-grant rows, so its total write volume exceeds the three headline entity counts.
+
+## 7. Run the validation suite
+
+Run these on the seeded demo branch as the database owner unless the test says otherwise:
+
+```bash
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/functional_smoke.sql
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/rls_isolation.sql
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/concurrency_and_integrity.sql
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/gig_overlap_test.sql
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f benchmarks/row_counts.sql
+```
+
+Expected signals:
+
+- Functional smoke checks see the demo tenant, candidate, job, application, gig request and wallet.
+- RLS tests change identity/tenant context and confirm that a recruiter cannot browse all candidates, a TPO only sees explicitly granted applications, and a candidate sees their own profile.
+- Wallet idempotency debits once for a repeated request ID and rejects re-use with a different request hash.
+- Gig-overlap test accepts one assignment and rejects an overlapping assignment for the same worker without incrementing the second request's accepted count.
+
+Some tests use the demo IDs and are not designed to run after a large benchmark seed on the same branch. Use separate demo and benchmark branches.
+
+## 8. Security contract for backend developers
+
+The backend authenticates the user (OIDC/JWT or another identity provider), resolves their tenant membership on the server, then starts a DB transaction and sets request context **inside that transaction**:
+
+```sql
+BEGIN;
+SELECT security.set_request_context(
+  '00000000-0000-4000-8000-000000000005'::uuid, -- authenticated user from server-side token verification
+  '00000000-0000-4000-8000-000000000102'::uuid  -- tenant chosen and authorized by server
+);
+SELECT id,title FROM recruitment.job_requirement ORDER BY published_at DESC LIMIT 20;
+COMMIT;
+```
+
+The UUIDs above are illustrative demo IDs, not credentials. The API must not accept a user ID as proof of identity from a client request body. The `app.user_id` / `app.tenant_id` settings are trusted server context, **not authentication**. Use transaction-local settings so pooled connections do not leak one user's identity into the next request. Always use parameterized SQL.
+
+RLS is defence in depth, not a replacement for API authentication. The runtime roles must not own the protected tables, must not be superusers and must not have `BYPASSRLS`. Migration owner and API role must be separate. Global platform access is a short-lived, reasoned, audited break-glass path. It intentionally does not grant unrestricted candidate PII access.
+
+Candidate PII and profile discovery are separate. `profile.v_candidate_discovery` is a reduced-field view; date of birth, contact details and sensitive identity values are not part of the discovery projection. Do not add personal fields to public search results without explicit design review, purpose limitation, and authorization.
+
+## 9. Core model decisions
+
+- **Two logical data planes:** the person-owned candidate identity/profile is canonical and can affiliate with multiple workspaces; each tenant owns its own jobs, hiring pipeline, recruiter assignments, sourcing requests, finance and dashboards.
+- **One application source of truth:** an application belongs to the job-owning tenant. University dashboards receive an explicit visibility grant; do not duplicate application rows in the university tenant.
+- **Resource-scoped recruiter access:** recruiters get access through `recruitment.job_team_member`, not by being members of an employer tenant alone.
+- **Accepted consultant engagement:** `open_to_consultants` does not itself grant profile access. The invite must be accepted; sourced-candidate creation is audited and checks candidate blocks.
+- **Separate gig lifecycle:** `gig` has separate worker profiles, availability, request, application and assignment rules. It hands accepted work to an external fulfilment system rather than executing work inside Talentra.
+- **Transactional wallet:** `wallet.available_balance` is a fast balance cache; every movement is an immutable `wallet_ledger_entry`. Functions use row locks and idempotency keys. Never update a ledger entry to “fix” a transaction; append a compensating reversal.
+- **Licensing and device limits:** seat allocation locks the licence row and checks the capacity; session opening tracks device fingerprints as one-way hashes and enforces per-user device caps.
+- **Staged scale:** no premature partitioning. Collect real plans and latency first. Search/events/analytics may later become dedicated read models/services; keep the hackathon implementation as a modular monolith.
+
+## 10. What is not yet integrated
+
+This starter models the data boundary but does not connect live external providers. You still need application-layer implementations for: OIDC/identity provider; provider-verified payment callbacks; KYC/company/tax verification; notification delivery; external gig fulfilment; file/object storage for resumes; and a dedicated search service if scale tests prove PostgreSQL full-text search is insufficient. Community, learning, support, and analytics are foundations/extensions—not complete customer-facing modules.
+
+## 11. Suggested team split (3–5 people)
+
+- **Member A — Profile + identity:** identity, candidate profile, education/experience/skills/resume, consent and privacy. Owns `V001`, `V002` parts and profile tests.
+- **Member B — Jobs + applications:** job lifecycle, recruiter assignments, questionnaire, pipeline, university visibility, consultant sourcing. Owns `V003`, relevant workflow tests and query set.
+- **Member C — Gig + wallet/licensing:** gig requests/availability/assignments, ledger/idempotency, subscriptions, seats and devices. Owns `V004`, `V005`, gig/wallet tests.
+- **Member D — Platform/quality (if available):** RLS, integration outbox, seed, benchmark, row-count and performance evidence.
+- **Member E / integrator:** merges migrations, validates FK and naming standards, owns README/ERD/demo narrative and architecture defence.
+
+For a 3-person team, combine C and D, and assign one integrator for integration windows. Only one person should apply migrations to the shared integration branch.
+
+## 12. Acceptance evidence for the panel
+
+Bring: (1) ERD and decision log; (2) migration history and row counts; (3) demo stakeholder walkthrough; (4) output of RLS and workflow tests; (5) all twelve `EXPLAIN (ANALYZE, BUFFERS)` plans; (6) repeated-run p50/p95/p99 latency table; (7) index before/after comparison; (8) extrapolation from measured laptop scale to 10M profiles/100M applications; (9) security threat notes and known limitations. Do not claim the target scale was reached unless those rows were actually loaded and counted.
+
+## 13. Important validation status
+
+The package was generated and statically reviewed in this environment. A live PostgreSQL server, `psql`, and Docker were not available here, so these migrations have **not** been executed against a real PostgreSQL instance in this session. Run them first on a disposable local/Neon development branch, and treat any first database error as a migration defect to fix with a new migration before merging.
+
+## 14. Antigravity + Neon MCP handoff
+
+The repository includes `AGENTS.md`, `ANTIGRAVITY_NEON_NEXT_STEPS.md`, and `ANTIGRAVITY_FIRST_PROMPT.md`. After the Neon skills/MCP setup, restart Antigravity, confirm the Neon MCP server is connected, accept the teammate's project invitation, and use the first prompt for read-only inspection. Do not run migrations until the exact disposable development branch has been identified and the owner/user has approved the write. See the official Neon CLI/agent initialization and MCP docs for current integration behavior: https://github.com/neondatabase/website/blob/main/content/docs/cli/init.md and https://github.com/neondatabase/website/blob/main/content/docs/ai/connect-mcp-clients-to-neon.md.

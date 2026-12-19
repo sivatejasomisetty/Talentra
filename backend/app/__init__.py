@@ -1,0 +1,1 @@
+# Talentra modular-monolith package

@@ -1,7 +1,7 @@
 .env
 .env.*
 !.env.example
-.neon/
+.neon
 .venv/
 *.log
 .DS_Store
@@ -14,4 +14,5 @@ dist/
 build/
 .pytest_cache/
 .coverage
+*.egg-info/
 tools/chartdb/

@@ -129,8 +129,20 @@ All wallet movement is idempotent. An API request has a stable `idempotency_key`
 
 Wallet credits should only be called after a payment provider webhook signature and payment state have been verified. The general API role intentionally does not receive the credit function.
 
-## 6. Scale plan
+## 6. Tenant deployment topology
 
-At hackathon scale, keep PostgreSQL as the transactional system of record and use its full-text indexes for initial discovery. Do not introduce microservices, Kafka or sharding simply for architectural decoration. Instrument the 12 fixed queries, record plans/latency at measured row counts, identify the first degrading query, then justify any additional read model/index/partition.
+The checked-in model is a **pooled** multi-tenant database: tenants share PostgreSQL tables, business rows carry `tenant_id` where appropriate, and RLS plus backend authorization enforce workspace boundaries. This is the current implementation, not a claim that RLS alone authenticates callers.
 
-At a later stage, a dedicated search index, event store, analytical warehouse and per-region data cells may be required. The database IDs, tenancy boundaries, residency and search strategy should be revisited before the product reaches multi-region or very high write volume.
+Use a **bridge** topology only if measured isolation, residency, or noisy-neighbour requirements justify separating a tenant or tenant group while retaining a shared control plane and common schema/migration contract. Use a **silo** (dedicated database/project per tenant or regulated tenant group) only when contractual isolation, residency, or workload evidence requires it. Both are future deployment options, not implemented modes. Keep tenant IDs and authorization boundaries explicit so a future extraction can be performed without duplicating candidate-owned identity.
+
+## 7. OLTP and analytics boundary
+
+The transactional schemas remain the source of truth. The current `analytics` schema contains read-only views over OLTP tables; it is **not** yet the docket's completed star schema with conformed dimensions, facts, slowly changing dimension keys, and refresh rules. Do not describe those analytical deliverables as complete until they are added and validated. Start with the docket KPI inventory, then choose batch snapshots/materialized views only where freshness and measured query cost justify them.
+
+## 8. Scale and seed plan
+
+At hackathon scale, keep PostgreSQL as the transactional system of record and use its full-text indexes for initial discovery. Do not introduce microservices, Kafka, partitioning, or sharding simply for architectural decoration. Measure the fixed query set at controlled row counts, capture plans/latency and storage, identify the first degrading query, then justify any additional read model, index, or partition.
+
+The checked-in benchmark generator is deterministic and synthetic. The docket targets 1 million candidate profiles, 100,000 jobs, and 5 million applications for laptop-scale measurement; 10 million profiles, 1 million jobs, and 100 million applications are an extrapolation target, not a requirement to load them. Benchmark data belongs on adequately sized local PostgreSQL or an owner-approved disposable paid environment, never on a shared/production branch by default. Report actual loaded row counts and table/index size; do not infer completion from a successful seed command.
+
+At a later stage, a dedicated search index, event store, analytical warehouse and per-region data cells may be required. Revisit IDs, tenancy boundaries, residency and search strategy before multi-region or very high write volume.

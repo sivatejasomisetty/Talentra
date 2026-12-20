@@ -2,6 +2,8 @@
 
 > **Important scope disclaimer:** All measurements below were captured on the small **demo dataset** (`seed/demo_seed.sql` — 1 candidate profile, 1 job requirement, 1 application, 1 gig request, 1 wallet ledger entry). These numbers verify query-plan correctness and index eligibility on PostgreSQL 18.7; they do **not** validate full-scale (1M candidates / 100K jobs / 5M applications) or laptop-scale performance.
 
+> **Historical snapshot:** This report records a run from 2026-12-18 against migrations V001-V018. It is not evidence that V019 or any later migration is present on the current shared branch, and it does not replace the required branch-ledger check or a fresh run after schema changes.
+
 ## Environment
 
 - **Neon Project:** `Talentra` (`super-lab-40737991`, org `Siva Tech`)

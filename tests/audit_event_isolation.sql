@@ -60,10 +60,30 @@ BEGIN
  END;
 END $$;
 
+-- 4b) Error details are write-only for the API role; outreach history is append-only.
+DO $$
+BEGIN
+ BEGIN
+  PERFORM 1 FROM security.error_event LIMIT 1;
+  RAISE EXCEPTION 'Application role must not read error events';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ BEGIN
+  UPDATE sourcing.outreach_event SET occurred_at=occurred_at;
+  RAISE EXCEPTION 'Outreach UPDATE should have failed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ BEGIN
+  DELETE FROM sourcing.outreach_event;
+  RAISE EXCEPTION 'Outreach DELETE should have failed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+END $$;
+
 -- 5) Platform-level audit access requires explicit break-glass authorization.
 SELECT security.set_request_context('00000000-0000-4000-8000-000000000001', NULL);
 DO $$
-DECLARE v_before int; v_after int;
+DECLARE v_before int; v_after int; v_global int;
 BEGIN
  SELECT count(*) INTO v_before FROM security.audit_event;
  IF v_before <> 0 THEN
@@ -73,6 +93,10 @@ BEGIN
  SELECT count(*) INTO v_after FROM security.audit_event;
  IF v_after < 3 THEN
   RAISE EXCEPTION 'Platform admin with break-glass expected >=3 audit rows, got %', v_after;
+ END IF;
+ SELECT count(*) INTO v_global FROM security.audit_event WHERE tenant_id IS NULL;
+ IF v_global < 1 THEN
+  RAISE EXCEPTION 'Break-glass access did not expose global audit events';
  END IF;
  PERFORM security.close_platform_access();
 END $$;

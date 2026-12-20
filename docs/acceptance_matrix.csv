@@ -1,20 +1,26 @@
 requirement,primary_actor,data_model_or_policy,proof_test_or_demo,status
-Tenant-separated workspaces,Platform admin / tenant admin,tenant.tenant + tenant.tenant_membership + RLS,tests/rls_isolation.sql,Schema + test script
-Candidate owns one canonical profile,Candidate,profile.candidate_profile + profile child tables,tests/functional_smoke.sql,Schema + demo seed
-Candidate can affiliate with multiple universities,Candidate,profile.candidate_tenant_affiliation,seed/demo_seed.sql,Schema + demo fixture
-Recruiter only accesses assigned jobs,Recruiter,recruitment.job_team_member + RLS,tests/rls_isolation.sql,Schema + RLS test
-Candidate applies to published job,Candidate,recruitment.application + insert policy + trigger,seed/demo_seed.sql,Schema + demo fixture
-University sees approved application only,TPO,application_visibility_grant + candidate_access_grant,tests/rls_isolation.sql,Schema + RLS test
-Consultant must accept engagement,Consultant,sourcing.consultant_engagement + response function,docs/architecture.md,Schema + workflow function
-Candidate can block user/company,Candidate,profile.blocked_party + access checks,Add dedicated negative test,Schema + follow-up test recommended
-Gig worker has separate profile,Gig worker,gig.gig_worker_profile,seed/demo_seed.sql,Schema + demo fixture
-Gig assignment cannot overlap same worker,Gig requester,gig.gig_assignment exclusion constraint,tests/gig_overlap_test.sql,Schema + test script
-Gig capacity accepted atomically,Employer admin,gig.accept_gig_application(),tests/gig_overlap_test.sql,Schema + test script
-Wallet movements are idempotent,Tenant finance, billing.wallet_ledger_entry + debit function,tests/concurrency_and_integrity.sql,Schema + test script
+Tenant-separated workspaces,Platform admin / tenant admin,tenant.tenant + tenant.tenant_membership + RLS,tests/rls_isolation.sql,Schema and test script present; runtime not verified here
+Candidate owns one canonical profile,Candidate,profile.candidate_profile + profile child tables,tests/functional_smoke.sql,Schema and fixture present; runtime not verified here
+Candidate can affiliate with multiple universities,Candidate,profile.candidate_tenant_affiliation,seed/demo_seed.sql,Schema and fixture present; runtime not verified here
+Recruiter only accesses assigned jobs,Recruiter,recruitment.job_team_member + RLS,tests/rls_isolation.sql,Schema and test script present; negative scope needs stronger assertions
+Candidate applies to published job,Candidate,recruitment.application + insert policy + trigger,seed/demo_seed.sql,Schema and fixture present; runtime not verified here
+University sees approved application only,TPO,application_visibility_grant + candidate_access_grant,tests/rls_isolation.sql,Schema and test script present; runtime not verified here
+Consultant must accept engagement,Consultant,sourcing.consultant_engagement + response function,docs/architecture.md,Schema and workflow function present; denial test pending
+Candidate can block user/company,Candidate,profile.blocked_party + access checks,Add dedicated negative test,Negative block-visibility test pending
+Gig worker has separate profile,Gig worker,gig.gig_worker_profile,seed/demo_seed.sql,Schema and fixture present; runtime not verified here
+Gig assignment cannot overlap same worker,Gig requester,gig.gig_assignment exclusion constraint,tests/gig_overlap_test.sql,Test script present; not executed here
+Gig capacity accepted atomically,Employer admin,gig.accept_gig_application(),tests/gig_overlap_test.sql,Test script present; concurrent execution not verified here
+Wallet movements are idempotent,Tenant finance,billing.wallet_ledger_entry + debit function,tests/concurrency_and_integrity.sql,Test script present; runtime not verified here
 Wallet credit after verified payment,Finance/payment worker,billing.credit_wallet() restricted function,Backend webhook required,Modeled boundary; provider verification not integrated
-Subscriptions and seats,Tenant admin,licensing.licence + seat_allocation,seed/demo_seed.sql,Schema + demo fixture
-Device/session cap,User/licensing admin,registered_device + user_session + open_user_session(),Function,Schema; integration test recommended
-Notifications and integration delivery,Worker,communication + integration outbox/inbox,seed/scale_seed.sql,Schema + seed fixture
-Audit sensitive actions,Platform / tenant admin,security.audit_event + action functions,workflow functions,Schema + workflow coverage
-Laptop seed and count evidence,Team,seed/scale_seed.sql + row_counts.sql,benchmarks/row_counts.sql,Script provided; execute locally
-12 query plans + percentiles,Team,benchmark_queries.sql + benchmark_runner.py,benchmarks/benchmark_runner.py,Script provided; execute on benchmark DB
+Subscriptions and seats,Tenant admin,licensing.licence + seat_allocation,seed/demo_seed.sql,Schema and fixture present; runtime not verified here
+Device/session cap,User/licensing admin,registered_device + user_session + open_user_session(),Function,Boundary and concurrency test pending
+Notifications and integration delivery,Worker,communication + integration outbox/inbox,seed/scale_seed.sql,Schema and seed fixture present; runtime not verified here
+Audit sensitive actions,Platform / tenant admin,security.audit_event + action functions,tests/audit_event_isolation.sql,Test script present; not executed here
+Laptop seed and count evidence,Team,seed/scale_seed.sql + row_counts.sql,benchmarks/row_counts.sql,Generator exists; laptop-scale run and verified counts pending
+12 query plans + percentiles,Team,benchmark_queries.sql + benchmark_runner.py,benchmarks/benchmark_runner.py,Demo-scale report exists; laptop-scale plans and percentiles pending
+India phone country-prefix rule,Account/profile owner,identity.user_account.phone_e164 + phone_country_code,docs/data_dictionary.md,Documented; country-to-prefix database constraint and candidate contact validation pending
+Append-only outreach and restricted error-log reads,API runtime role,sourcing.outreach_event + security.error_event,scripts/create_app_role.sql + tests/audit_event_isolation.sql,Source and test updated; not applied to Neon or executed here
+Subscription-period overlap,Licence owner,licensing.subscription_period exclusion constraint,tests/concurrency_and_integrity.sql,Constraint present; explicit overlap test pending
+Reserved keyword check,Team,PostgreSQL 18 identifier set,docs/rule_compliance.md,Not evidenced; run and record a schema-wide check
+Analytics star schema,Analytics owner,analytics dimensions + facts + refresh rules,docs/architecture.md,Not implemented; current analytics objects are OLTP-backed views
+Timed backup and restore,Team,approved disposable database,Backup/restore log,No evidence found; not run here

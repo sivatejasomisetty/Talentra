@@ -52,7 +52,8 @@ GRANT SELECT,INSERT,UPDATE ON communication.notification_preference,support.supp
 GRANT SELECT ON communication.notification_delivery,support.faq_article TO talentra_app;
 GRANT SELECT ON analytics.v_application_pipeline,analytics.v_job_funnel,analytics.v_gig_request_capacity TO talentra_app;
 GRANT SELECT,INSERT ON identity.consent_record TO talentra_app;
-GRANT SELECT,INSERT ON security.audit_event,security.error_event TO talentra_app;
+GRANT SELECT,INSERT ON security.audit_event TO talentra_app;
+GRANT INSERT ON security.error_event TO talentra_app;
 GRANT SELECT ON learning.course_catalog,learning.course_enrolment,community.community_post,community.community_reaction TO talentra_app;
 GRANT INSERT,UPDATE ON learning.course_enrolment,community.community_post,community.community_reaction TO talentra_app;
 
@@ -69,6 +70,8 @@ GRANT EXECUTE ON FUNCTION security.set_request_context(uuid,uuid),security.curre
 -- The app role does not own any table, cannot bypass RLS, and cannot mutate append-only history/ledgers directly.
 REVOKE UPDATE,DELETE ON billing.wallet_ledger_entry,security.audit_event,security.error_event,
  recruitment.application_status_event,identity.consent_record,gig.gig_assignment FROM talentra_app;
+REVOKE SELECT,UPDATE,DELETE ON security.error_event FROM talentra_app;
+REVOKE UPDATE,DELETE ON sourcing.outreach_event FROM talentra_app;
 REVOKE INSERT,UPDATE,DELETE ON gig.gig_assignment FROM talentra_app;
 REVOKE UPDATE ON gig.gig_application FROM talentra_app;
 REVOKE INSERT,UPDATE,DELETE ON communication.notification_delivery,integration.outbox_event,integration.inbox_event,

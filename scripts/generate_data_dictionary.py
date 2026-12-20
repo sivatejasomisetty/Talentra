@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate Talentra Markdown and Interactive HTML Data Dictionaries.
 
-Reads live schema metadata from docs/erd/talentra_chartdb.json and supplements it
+Reads checked-in schema metadata from docs/erd/talentra_chartdb.json and supplements it
 with RLS / exclusion-constraint / comment details from docs/erd/talentra_schema.sql.
 Outputs:
   - docs/data_dictionary.md
@@ -22,6 +22,7 @@ CHARTDB_JSON = ROOT / "docs" / "erd" / "talentra_chartdb.json"
 SCHEMA_SQL = ROOT / "docs" / "erd" / "talentra_schema.sql"
 OUT_MD = ROOT / "docs" / "data_dictionary.md"
 OUT_HTML = ROOT / "docs" / "data_dictionary.html"
+MIGRATIONS_DIR = ROOT / "migrations"
 
 SCHEMA_DESCRIPTIONS: dict[str, str] = {
     "master": "Global reference catalogs: lookup values, translations, currencies, countries, and canonical skills.",
@@ -64,6 +65,20 @@ SCHEMA_ORDER = [
     "learning",
     "public",
 ]
+
+
+def migration_ranges() -> tuple[str, str]:
+    versions = sorted(
+        re.match(r"(V\d+)__", path.name).group(1)
+        for path in MIGRATIONS_DIR.glob("V[0-9][0-9][0-9]__*.sql")
+        if re.match(r"(V\d+)__", path.name)
+    )
+    repository_range = f"{versions[0]} to {versions[-1]}" if versions else "unknown"
+
+    schema_header = "\n".join(SCHEMA_SQL.read_text(encoding="utf-8").splitlines()[:3])
+    match = re.search(r"migrations/(V\d+)\.\.(V\d+)", schema_header)
+    snapshot_range = f"{match.group(1)} to {match.group(2)}" if match else "unknown"
+    return snapshot_range, repository_range
 
 
 def parse_schema_sql(sql_path: Path) -> tuple[dict[str, dict[str, bool]], dict[str, list[str]]]:
@@ -287,7 +302,6 @@ def describe_column(schema: str, table: str, col: dict[str, Any], is_pk: bool, f
     label = humanize_identifier(c)
 
     exact: dict[str, str] = {
-        "id": f"Surrogate UUID primary key for `{schema}.{table}`.",
         "tenant_id": "Owning tenant workspace identifier for multi-tenant isolation and RLS scoping.",
         "user_account_id": "Reference to the global person/user account in `identity.user_account`.",
         "candidate_profile_id": "Reference to the person-owned canonical candidate profile in `profile.candidate_profile`.",
@@ -309,7 +323,8 @@ def describe_column(schema: str, table: str, col: dict[str, Any], is_pk: bool, f
         "external_auth_issuer": "OIDC/IdP issuer URL (`iss` claim) for federated authentication.",
         "external_auth_subject": "OIDC/IdP subject identifier (`sub` claim) mapped to this user account.",
         "email": "Normalized lowercase email address.",
-        "phone_e164": "Phone number in strict E.164 international format (`+<country><number>`).",
+        "phone_e164": "Phone number in E.164 international format (`+<country><number>`); when the associated country is `IN`, policy requires the `+91` prefix.",
+        "phone_country_code": "ISO 3166-1 alpha-2 country code associated with the phone number (for India use `IN`; the phone number itself uses the `+91` dialing prefix).",
         "salary_min": "Minimum offered compensation amount for the role.",
         "salary_max": "Maximum offered compensation amount for the role.",
         "currency_code": "ISO 4217 three-letter currency code.",
@@ -323,6 +338,10 @@ def describe_column(schema: str, table: str, col: dict[str, Any], is_pk: bool, f
     }
     if c in exact:
         return exact[c]
+    if c == "id" and is_pk:
+        return f"Surrogate `{format_data_type(col)}` primary key for `{schema}.{table}`."
+    if schema == "profile" and table == "candidate_contact" and c == "contact_value":
+        return "Contact detail value; when the contact type is phone, policy requires E.164 format and the `+91` prefix for country `IN`. The current column has no phone-specific database validation."
     if is_pk:
         return f"Primary key identifying a row in `{schema}.{table}`."
     if fk_target:
@@ -344,6 +363,7 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
     raw = json.loads(CHARTDB_JSON.read_text(encoding="utf-8"))
     meta = json.loads(raw[0]["metadata_json_to_import"])
     rls_map, excl_map = parse_schema_sql(SCHEMA_SQL)
+    snapshot_range, repository_range = migration_ranges()
 
     view_names = {(v["schema"], v["view_name"]) for v in meta.get("views", [])}
 
@@ -394,7 +414,8 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
     md_lines: list[str] = [
         "# Talentra Database Data Dictionary",
         "",
-        "> Auto-generated from live Neon PostgreSQL 18 metadata (`talentra-dev-ksai`, migrations `V001`–`V019`).",
+        f"> Generated from checked-in ERD metadata and schema SQL (schema bundle: {snapshot_range}; repository migrations: {repository_range}).",
+        "> This is a checked-in snapshot, not a live Neon introspection. Confirm the target branch migration ledger before relying on it.",
         "",
         "## Overview",
         "",
@@ -414,6 +435,12 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
         "- **`Internal`**: Operational identifiers, status keys, and workspace metadata.",
         "- **`Personal`**: Personally identifiable information (PII) such as emails, phone numbers, names, profiles, and user IDs.",
         "- **`Sensitive`**: High-sensitivity data (auth subjects, source IPs, compensation, wallet/payment amounts, secrets/tokens, error payloads).",
+        "",
+        "## Domain Rules and Review Notes",
+        "",
+        "- Phone numbers are stored as E.164 values, including the international dialing prefix. When `phone_country_code` is `IN` (ISO 3166-1 alpha-2), `phone_e164` must start with `+91`; store `IN` in the country field, not `91` or `+91`. Do not apply the India prefix rule to users whose country is not `IN`.",
+        "- The current `identity.user_account` check validates generic E.164 syntax but does not check the country/prefix pair. `profile.candidate_contact.contact_value` is free text and has no phone-specific database validation. The India rule is documented policy, not yet a database-enforced constraint.",
+        "- Nullable reasons and sensitivity labels are generated using column metadata and naming heuristics. They are present for each documented column, but a domain owner must review their meaning; generated annotations are not proof of policy compliance.",
         "",
         "## Schemas",
         "",
@@ -552,6 +579,8 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
             "indexes": len(meta["indexes"]),
             "checks": len(meta.get("check_constraints", [])),
         },
+        "snapshotRange": snapshot_range,
+        "repositoryRange": repository_range,
         "schemas": structured_schemas,
     }
     return payload, "\n".join(md_lines)
@@ -559,6 +588,8 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
 
 def build_html(payload: dict[str, Any]) -> str:
     data_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+    snapshot_range = html.escape(payload["snapshotRange"])
+    repository_range = html.escape(payload["repositoryRange"])
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -607,6 +638,14 @@ def build_html(payload: dict[str, Any]) -> str:
     }}
     h1 {{ margin: 0 0 6px; font-size: 1.5rem; }}
     .subtitle {{ color: var(--muted); font-size: 0.9rem; margin-bottom: 18px; }}
+    .domain-rules {{
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--amber);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+    }}
     .stats {{
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -734,13 +773,14 @@ def build_html(payload: dict[str, Any]) -> str:
   <div class="layout">
     <aside>
       <div style="font-weight:700; font-size:1.05rem; margin-bottom:4px;">Talentra Data Dictionary</div>
-      <div class="muted" style="font-size:0.8rem; margin-bottom:14px;">PostgreSQL 18 · V001–V019</div>
+      <div class="muted" style="font-size:0.8rem; margin-bottom:14px;">PostgreSQL 18 · schema {snapshot_range}</div>
       <button class="schema-btn active" data-schema="ALL"><span>All Schemas</span><span id="cnt-all" class="muted"></span></button>
       <div id="schema-nav"></div>
     </aside>
     <main>
       <h1>Talentra Database Data Dictionary</h1>
-      <div class="subtitle">Plain-English catalog of all 18 schemas, 91 tables, 4 views, keys, nullability rules, RLS coverage, and PII classifications.</div>
+      <div class="subtitle">Plain-English catalog of checked-in schema metadata: {snapshot_range}; repository migrations: {repository_range}. This is not a live Neon snapshot.</div>
+      <div class="domain-rules"><strong>India phone rule:</strong> when the ISO country is <code>IN</code>, E.164 phone values must begin with <code>+91</code>. <strong>Current gap:</strong> the checked-in table constraint validates generic E.164 syntax but does not compare the country field with the prefix; candidate contact values are free text. Treat this as a documented rule until a reviewed migration and tests enforce it.</div>
       <div class="stats" id="stats"></div>
       <div class="controls">
         <input id="search" type="search" placeholder="Search table, column, FK target, or description (e.g. salary_min, idempotency_key, audit_event)..." />
@@ -906,8 +946,10 @@ def build_html(payload: dict[str, Any]) -> str:
 
 def main() -> None:
     payload, md = build_dictionary()
-    OUT_MD.write_text(md, encoding="utf-8")
-    OUT_HTML.write_text(build_html(payload), encoding="utf-8")
+    with OUT_MD.open("w", encoding="utf-8", newline="\r\n") as markdown_file:
+        markdown_file.write(md)
+    with OUT_HTML.open("w", encoding="utf-8", newline="\r\n") as html_file:
+        html_file.write(build_html(payload))
     s = payload["summary"]
     print(
         f"Generated {OUT_MD.relative_to(ROOT)} and {OUT_HTML.relative_to(ROOT)}: "

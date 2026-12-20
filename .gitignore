@@ -16,3 +16,11 @@ build/
 .coverage
 *.egg-info/
 tools/chartdb/
+
+# Local-only exports and unused Node/Neon CLI config
+/all_migrations.sql
+/repo_tree.txt
+/Presentation_data/
+/neon.ts
+/package.json
+/package-lock.json

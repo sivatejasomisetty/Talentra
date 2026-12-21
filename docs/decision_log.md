@@ -73,3 +73,25 @@
 **Decision:** Use UUID surrogate keys for the initial design. Do not expose natural identifiers as primary keys.
 
 **Reason:** Easier merging of tenant data and synthetic fixtures; no central sequence coordination between independently created records. At very high volume, benchmark index/storage overhead and revisit UUID version/index locality before a major migration.
+
+## ADR-013 — Keep the shared integration branch small; isolate performance data
+
+**Decision:** Use the shared development/integration branch for reviewed migrations, demo fixtures, and small functional checks. Run laptop-scale benchmark seeding only on local PostgreSQL or an explicitly approved disposable paid branch.
+
+**Reason:** The docket's benchmark includes millions of rows plus status-history, access-grant, and index overhead. Neon's Free plan has per-project storage and compute quotas that make it unsafe to assume the target dataset fits.
+
+**Status:** Repository workflow decision; confirm the team's actual Neon plan, current usage, branch, and spend budget with the project owner before any large seed.
+
+## ADR-014 — Synthetic data is controlled test input, not filler
+
+**Decision:** Benchmark records must be deterministic and synthetic, with documented distributions and intentional data-quality cases (including duplicate-like names and multilingual scripts). Never use real candidate data or arbitrary filler. The hackathon docket's legacy ETL/data migration is out of scope.
+
+**Reason:** This supports repeatable query comparisons and tests the stated data-quality requirements without creating privacy risk or misleading analytics.
+
+**Status:** Adopted for checked-in seeds. The current scale generator covers core account/profile/job/application volume, not every profile child and business domain; do not claim complete module coverage from its row counts alone.
+
+## Repository baseline reconciliation — 2026-12-20
+
+The checked-in migration directory and schema bundle end at V019. The pending-task note references V020 and says V020 changed function grants, but that source is not present in this checkout. The live Neon migration ledger and runtime grants have not been inspected in this work. Reconcile the intended disposable branch's `public.tal_schema_migration` and obtain/review any missing migration before creating a new migration or claiming the V020 fixes are deployed.
+
+Module ownership uses the role labels in the docket, not named individuals: Phase 1 common modules are team-owned; Phase 2 assigns Administration to Member A, Organisation to Member B, and Gig to Member C; Phase 3 assigns Licences to A, Sourcing to B, and Subscriptions to C; Phase 4 items are team-owned. Replace those role labels only after the actual team confirms its assignments.

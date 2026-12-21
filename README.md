@@ -18,7 +18,7 @@ Neon branch names and database branches are independent of Git branches. Use Git
 
 ```text
 Talentra Git repository
-  migrations/V001...V016   -> ordered, immutable database migrations
+  migrations/V001...V019   -> ordered, immutable database migrations
   seed/                    -> small demo data + opt-in benchmark generator
   tests/                   -> functional, RLS and integrity checks
   benchmarks/              -> 12 measured query plans + timing runner
@@ -31,7 +31,7 @@ Neon project
   benchmark                 -> disposable large-volume test branch (or local PostgreSQL)
 ```
 
-**Never edit a migration after it has been applied anywhere.** Add a new `V017__...sql` migration for a correction. The runner stores SHA-256 checksums and stops if an applied migration has changed.
+**Never edit a migration after it has been applied anywhere.** Add a new migration using the next unused version only after comparing the repository files with `public.tal_schema_migration` on the intended development branch. The runner stores SHA-256 checksums and stops if an applied migration has changed. The checked-in migration directory currently ends at V019; the pending-task note references V020, so reconcile the branch ledger and obtain the missing migration source before applying or numbering further changes.
 
 ## 3. Fastest local setup (Docker)
 
@@ -99,6 +99,8 @@ The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migration
 | V015 | Candidate-approved university application visibility and consultant engagement workflow |
 | V016 | Field-level PII grants and final policy tightening |
 | V017 | Re-authorised gig acceptance: actor/tenant checks, row locks, audit and exclusion-safe assignment |
+| V018 | Request-context platform check and visibility-parameter correction |
+| V019 | Tenant isolation and break-glass access for audit events |
 
 ## 6. Demo seed vs performance seed
 
@@ -120,7 +122,11 @@ CANDIDATES=1000000 JOBS=100000 APPLICATIONS=5000000 ./scripts/seed_benchmark.sh
 
 The seed creates deterministic synthetic rows. Five applications per candidate is the mapping ceiling in this generator. It deliberately includes duplicate-like names and multilingual names for data-quality testing. It is **not** a source of real people data.
 
-Do not load the full benchmark into a shared development/production branch or a constrained Neon compute. The full docket target was designed around a laptop with at least 16 GB RAM (32 GB preferred); for an 8 GB laptop, begin with the safe defaults or smaller values, then run the full benchmark on a suitable local/paid isolated environment. Large-scale seeding also generates status-history and access-grant rows, so its total write volume exceeds the three headline entity counts.
+Do not load the full benchmark into a shared development/production branch or a constrained Neon compute. The checked-in scale generator uses SQL `INSERT ... SELECT` (not bulk `COPY`) and also generates status-history and access-grant rows, so total writes exceed the three headline entity counts. It is a core performance fixture, not a complete 1-million-person profile corpus; review its coverage before claiming all docket domains were seeded.
+
+Neon's published Free plan limits, checked 2026-12-20, are **1 GB Postgres storage per project** (20 GB total across Free projects), **100 CU-hours per project/month**, **10 branches per project**, and **5 GB public network transfer per project/month**. See [Neon Free plan quotas](https://neon.com/faqs/free-plan-limits-and-quotas) and [Neon plans](https://neon.com/docs/introduction/plans); limits can change. Keep the shared integration branch to schema plus small demo fixtures. Run bulk performance seeding on local PostgreSQL or an owner-approved disposable paid branch after measuring the projected data/index size and agreeing a compute budget. Check actual Neon usage before creating branches or seeding.
+
+Use the deterministic demo fixture for shared workflow checks. Keep benchmark data synthetic and purposeful: document expected distributions, multilingual/duplicate test cases, and rejected-record counts; do not insert real candidate data or arbitrary filler. The hackathon docket excludes ETL/data migration, so do not import legacy candidate or job records as part of this phase.
 
 ## 7. Run the validation suite
 

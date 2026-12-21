@@ -1,6 +1,7 @@
 # Talentra Database Data Dictionary
 
-> Auto-generated from live Neon PostgreSQL 18 metadata (`talentra-dev-ksai`, migrations `V001`–`V019`).
+> Generated from checked-in ERD metadata and schema SQL (schema bundle: V001 to V019; repository migrations: V001 to V019).
+> This is a checked-in snapshot, not a live Neon introspection. Confirm the target branch migration ledger before relying on it.
 
 ## Overview
 
@@ -20,6 +21,12 @@
 - **`Internal`**: Operational identifiers, status keys, and workspace metadata.
 - **`Personal`**: Personally identifiable information (PII) such as emails, phone numbers, names, profiles, and user IDs.
 - **`Sensitive`**: High-sensitivity data (auth subjects, source IPs, compensation, wallet/payment amounts, secrets/tokens, error payloads).
+
+## Domain Rules and Review Notes
+
+- Phone numbers are stored as E.164 values, including the international dialing prefix. When `phone_country_code` is `IN` (ISO 3166-1 alpha-2), `phone_e164` must start with `+91`; store `IN` in the country field, not `91` or `+91`. Do not apply the India prefix rule to users whose country is not `IN`.
+- The current `identity.user_account` check validates generic E.164 syntax but does not check the country/prefix pair. `profile.candidate_contact.contact_value` is free text and has no phone-specific database validation. The India rule is documented policy, not yet a database-enforced constraint.
+- Nullable reasons and sensitivity labels are generated using column metadata and naming heuristics. They are present for each documented column, but a domain owner must review their meaning; generated annotations are not proof of policy compliance.
 
 ## Schemas
 
@@ -101,7 +108,7 @@ Global reference catalogs: lookup values, translations, currencies, countries, a
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `master.skill`. | `Public` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `master.skill`. | `Public` |
 | `skill_code` | `VARCHAR(80)` | NO — Required controlled lookup/status code. | UNIQUE | Stores skill code for `skill`. | `Public` |
 | `canonical_name` | `VARCHAR(150)` | NO — Mandatory business field. | — | Stores canonical name for `skill`. | `Public` |
 | `category_code` | `VARCHAR(50)` | YES — Optional field; omitted when not applicable. | — | Stores category code for `skill`. | `Public` |
@@ -114,7 +121,7 @@ Global reference catalogs: lookup values, translations, currencies, countries, a
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `master.skill_alias`. | `Public` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `master.skill_alias`. | `Public` |
 | `skill_id` | `UUID` | NO — Required foreign key referencing `master.skill(id)`. | FK -> `master.skill(id)`, UNIQUE | Foreign key linking `skill id` to `master.skill(id)`. | `Public` |
 | `alias_text` | `VARCHAR(150)` | NO — Mandatory business field. | UNIQUE | Stores alias text for `skill alias`. | `Public` |
 | `language_code` | `VARCHAR(15)` | NO — Required controlled lookup/status code. | UNIQUE, DEFAULT `'en'::character varying` | Stores language code for `skill alias`. | `Public` |
@@ -132,7 +139,7 @@ Global person/user accounts and external OIDC/IdP authentication subject mapping
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `identity.consent_record`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `identity.consent_record`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)` | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `purpose_code` | `VARCHAR(100)` | NO — Required controlled lookup/status code. | — | Stores purpose code for `consent record`. | `Internal` |
 | `jurisdiction_country_code` | `CHAR(2)` | YES — Optional relationship to `master.country(country_code)`. | FK -> `master.country(country_code)` | Foreign key linking `jurisdiction country code` to `master.country(country_code)`. | `Internal` |
@@ -150,7 +157,7 @@ Global person/user accounts and external OIDC/IdP authentication subject mapping
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `identity.identity_verification`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `identity.identity_verification`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)` | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `provider_code` | `VARCHAR(80)` | NO — Required controlled lookup/status code. | UNIQUE | Stores provider code for `identity verification`. | `Internal` |
 | `verification_type` | `VARCHAR(80)` | NO — Mandatory business field. | — | Stores verification type for `identity verification`. | `Internal` |
@@ -168,12 +175,12 @@ Global person/user accounts and external OIDC/IdP authentication subject mapping
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `identity.user_account`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `identity.user_account`. | `Internal` |
 | `external_auth_issuer` | `VARCHAR(200)` | YES — Populated only when linked to an external IdP or third-party integration. | UNIQUE | OIDC/IdP issuer URL (`iss` claim) for federated authentication. | `Internal` |
 | `external_auth_subject` | `VARCHAR(255)` | YES — Populated only when linked to an external IdP or third-party integration. | UNIQUE | OIDC/IdP subject identifier (`sub` claim) mapped to this user account. | `Sensitive` |
 | `email` | `VARCHAR(254)` | YES — Optional contact channel; user may authenticate with only one verified identifier. | UNIQUE | Normalized lowercase email address. | `Personal` |
-| `phone_e164` | `VARCHAR(16)` | YES — Optional contact channel; user may authenticate with only one verified identifier. | UNIQUE | Phone number in strict E.164 international format (`+<country><number>`). | `Personal` |
-| `phone_country_code` | `CHAR(2)` | YES — Optional contact channel; user may authenticate with only one verified identifier. | — | Stores phone country code for `user account`. | `Personal` |
+| `phone_e164` | `VARCHAR(16)` | YES — Optional contact channel; user may authenticate with only one verified identifier. | UNIQUE | Phone number in E.164 international format (`+<country><number>`); when the associated country is `IN`, policy requires the `+91` prefix. | `Personal` |
+| `phone_country_code` | `CHAR(2)` | YES — Optional contact channel; user may authenticate with only one verified identifier. | — | ISO 3166-1 alpha-2 country code associated with the phone number (for India use `IN`; the phone number itself uses the `+91` dialing prefix). | `Personal` |
 | `preferred_language` | `VARCHAR(15)` | NO — Required value (defaults to `'en'::character varying`). | DEFAULT `'en'::character varying` | Stores preferred language for `user account`. | `Internal` |
 | `account_status_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)`, DEFAULT `'account_status.active'::text` | Foreign key linking `account status key` to `master.lookup_value(lookup_key)`. | `Internal` |
 | `email_verified_at` | `TIMESTAMPTZ` | YES — Event timestamp; `NULL` until the milestone occurs. | — | UTC timestamp recording when email verified occurred. | `Personal` |
@@ -197,7 +204,7 @@ Platform-wide role definitions, break-glass admin grants, immutable audit trail,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate UUID primary key for `security.audit_event`. | `Internal` |
+| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate `BIGINT` primary key for `security.audit_event`. | `Internal` |
 | `occurred_at` | `TIMESTAMPTZ` | NO — Required system audit timestamp (defaults to `now()`). | DEFAULT `now()` | UTC timestamp when the audited or logged event occurred. | `Internal` |
 | `actor_user_id` | `UUID` | YES — `NULL` for system/automated actions or if the acting user is unlinked (`ON DELETE SET NULL`). | FK -> `identity.user_account(id)` | Foreign key linking `actor user id` to `identity.user_account(id)`. | `Personal` |
 | `tenant_id` | `UUID` | YES — `NULL` for platform-wide/global records not owned by a single tenant. | — | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
@@ -216,7 +223,7 @@ Platform-wide role definitions, break-glass admin grants, immutable audit trail,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate UUID primary key for `security.error_event`. | `Internal` |
+| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate `BIGINT` primary key for `security.error_event`. | `Internal` |
 | `occurred_at` | `TIMESTAMPTZ` | NO — Required system audit timestamp (defaults to `now()`). | DEFAULT `now()` | UTC timestamp when the audited or logged event occurred. | `Internal` |
 | `correlation_id` | `VARCHAR(100)` | YES — Optional field; omitted when not applicable. | — | Distributed request/trace correlation identifier for observability. | `Internal` |
 | `service_name` | `VARCHAR(100)` | NO — Mandatory business field. | — | Stores service name for `error event`. | `Internal` |
@@ -232,7 +239,7 @@ Platform-wide role definitions, break-glass admin grants, immutable audit trail,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `security.platform_access_session`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `security.platform_access_session`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)` | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `reason` | `VARCHAR(500)` | NO — Mandatory business field. | — | Stores reason for `platform access session`. | `Sensitive` |
 | `request_id` | `VARCHAR(100)` | YES — Optional field; omitted when not applicable. | — | HTTP/backend request identifier tying database events to API logs. | `Internal` |
@@ -247,7 +254,7 @@ Platform-wide role definitions, break-glass admin grants, immutable audit trail,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `security.platform_role_grant`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `security.platform_role_grant`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)`, UNIQUE | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `role_definition_id` | `UUID` | NO — Required foreign key referencing `security.role_definition(id)`. | FK -> `security.role_definition(id)`, UNIQUE | Foreign key linking `role definition id` to `security.role_definition(id)`. | `Internal` |
 | `granted_at` | `TIMESTAMPTZ` | NO — Required system audit timestamp (defaults to `now()`). | DEFAULT `now()` | UTC timestamp recording when granted occurred. | `Internal` |
@@ -261,7 +268,7 @@ Platform-wide role definitions, break-glass admin grants, immutable audit trail,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `security.role_definition`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `security.role_definition`. | `Internal` |
 | `role_code` | `VARCHAR(60)` | NO — Required controlled lookup/status code. | UNIQUE | Stores role code for `role definition`. | `Internal` |
 | `role_name` | `VARCHAR(120)` | NO — Mandatory business field. | — | Stores role name for `role definition`. | `Internal` |
 | `scope_code` | `VARCHAR(30)` | NO — Required controlled lookup/status code. | — | Stores scope code for `role definition`. | `Internal` |
@@ -280,7 +287,7 @@ Multi-tenant workspaces (employer, university, agency, platform) and user member
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `tenant.tenant`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `tenant.tenant`. | `Internal` |
 | `tenant_code` | `VARCHAR(60)` | NO — Required controlled lookup/status code. | UNIQUE | Stores tenant code for `tenant`. | `Internal` |
 | `tenant_name` | `VARCHAR(180)` | NO — Mandatory business field. | — | Stores tenant name for `tenant`. | `Internal` |
 | `tenant_type_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `tenant type key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -301,7 +308,7 @@ Multi-tenant workspaces (employer, university, agency, platform) and user member
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `tenant.tenant_membership`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `tenant.tenant_membership`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant(id)`. | FK -> `tenant.tenant(id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)`, UNIQUE | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `membership_status_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)`, DEFAULT `'membership_status.active'::text` | Foreign key linking `membership status key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -319,7 +326,7 @@ Multi-tenant workspaces (employer, university, agency, platform) and user member
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `tenant.tenant_role_grant`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `tenant.tenant_role_grant`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)`, UNIQUE | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `role_definition_id` | `UUID` | NO — Required foreign key referencing `security.role_definition(id)`. | FK -> `security.role_definition(id)`, UNIQUE | Foreign key linking `role definition id` to `security.role_definition(id)`. | `Internal` |
@@ -339,7 +346,7 @@ Legal entities, locations, identifiers, and sub-organisation memberships within 
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `organisation.organisation`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `organisation.organisation`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `organisation.organisation(tenant_id)`. | FK -> `organisation.organisation(tenant_id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `parent_organisation_id` | `UUID` | YES — Optional relationship to `organisation.organisation(tenant_id)`. | FK -> `organisation.organisation(tenant_id)` | Foreign key linking `parent organisation id` to `organisation.organisation(tenant_id)`. | `Internal` |
 | `organisation_type_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `organisation type key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -361,7 +368,7 @@ Legal entities, locations, identifiers, and sub-organisation memberships within 
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `organisation.organisation_identifier`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `organisation.organisation_identifier`. | `Internal` |
 | `organisation_id` | `UUID` | NO — Required foreign key referencing `organisation.organisation(id)`. | FK -> `organisation.organisation(id)` | Reference to the employer, university, or agency organisation. | `Internal` |
 | `country_code` | `CHAR(2)` | NO — Required foreign key referencing `master.country(country_code)`. | FK -> `master.country(country_code)`, UNIQUE | ISO 3166-1 alpha-2 two-letter country code. | `Internal` |
 | `identifier_type_code` | `VARCHAR(40)` | NO — Required controlled lookup/status code. | UNIQUE | Stores identifier type code for `organisation identifier`. | `Internal` |
@@ -378,7 +385,7 @@ Legal entities, locations, identifiers, and sub-organisation memberships within 
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `organisation.organisation_location`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `organisation.organisation_location`. | `Internal` |
 | `organisation_id` | `UUID` | NO — Required foreign key referencing `organisation.organisation(id)`. | FK -> `organisation.organisation(id)` | Reference to the employer, university, or agency organisation. | `Internal` |
 | `location_name` | `VARCHAR(150)` | YES — Optional field; omitted when not applicable. | — | Stores location name for `organisation location`. | `Internal` |
 | `address_line_1` | `VARCHAR(200)` | YES — Optional field; omitted when not applicable. | — | Stores address line 1 for `organisation location`. | `Personal` |
@@ -400,7 +407,7 @@ Legal entities, locations, identifiers, and sub-organisation memberships within 
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `organisation.organisation_membership`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `organisation.organisation_membership`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)` | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `organisation_id` | `UUID` | NO — Required foreign key referencing `organisation.organisation(tenant_id)`. | FK -> `organisation.organisation(tenant_id)`, UNIQUE | Reference to the employer, university, or agency organisation. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)`, UNIQUE | Reference to the global person/user account in `identity.user_account`. | `Personal` |
@@ -417,7 +424,7 @@ Legal entities, locations, identifiers, and sub-organisation memberships within 
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `organisation.verification_event`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `organisation.verification_event`. | `Internal` |
 | `organisation_id` | `UUID` | NO — Required foreign key referencing `organisation.organisation(id)`. | FK -> `organisation.organisation(id)` | Reference to the employer, university, or agency organisation. | `Internal` |
 | `provider_code` | `VARCHAR(80)` | NO — Required controlled lookup/status code. | — | Stores provider code for `verification event`. | `Internal` |
 | `verification_type` | `VARCHAR(80)` | NO — Mandatory business field. | — | Stores verification type for `verification event`. | `Internal` |
@@ -440,7 +447,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.blocked_party`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.blocked_party`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)`, UNIQUE | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `blocked_user_account_id` | `UUID` | YES — Optional relationship to `identity.user_account(id)`. | FK -> `identity.user_account(id)`, UNIQUE | Foreign key linking `blocked user account id` to `identity.user_account(id)`. | `Sensitive` |
 | `blocked_organisation_id` | `UUID` | YES — Optional relationship to `organisation.organisation(id)`. | FK -> `organisation.organisation(id)`, UNIQUE | Foreign key linking `blocked organisation id` to `organisation.organisation(id)`. | `Sensitive` |
@@ -456,7 +463,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.candidate_access_grant`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.candidate_access_grant`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)`, UNIQUE | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant(id)`. | FK -> `tenant.tenant(id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `purpose_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)`, UNIQUE | Foreign key linking `purpose key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -471,7 +478,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate UUID primary key for `profile.candidate_activity_event`. | `Internal` |
+| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate `BIGINT` primary key for `profile.candidate_activity_event`. | `Internal` |
 | `candidate_profile_id` | `UUID` | YES — Optional relationship to `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)` | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `user_account_id` | `UUID` | YES — Optional relationship to `identity.user_account(id)`. | FK -> `identity.user_account(id)` | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `activity_code` | `VARCHAR(80)` | NO — Required controlled lookup/status code. | — | Stores activity code for `candidate activity event`. | `Internal` |
@@ -484,10 +491,10 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.candidate_contact`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.candidate_contact`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)` | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `contact_type_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `contact type key` to `master.lookup_value(lookup_key)`. | `Internal` |
-| `contact_value` | `VARCHAR(254)` | NO — Mandatory business field. | — | Stores contact value for `candidate contact`. | `Internal` |
+| `contact_value` | `VARCHAR(254)` | NO — Mandatory business field. | — | Contact detail value; when the contact type is phone, policy requires E.164 format and the `+91` prefix for country `IN`. The current column has no phone-specific database validation. | `Internal` |
 | `is_primary` | `BOOLEAN` | NO — Required value (defaults to `false`). | DEFAULT `false` | Boolean flag controlling or indicating whether is primary. | `Internal` |
 | `is_verified` | `BOOLEAN` | NO — Required value (defaults to `false`). | DEFAULT `false` | Boolean flag controlling or indicating whether is verified. | `Internal` |
 | `visibility_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)`, DEFAULT `'visibility.private'::text` | Foreign key linking `visibility key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -501,7 +508,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.candidate_education`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.candidate_education`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)` | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `institution_name` | `VARCHAR(200)` | NO — Mandatory business field. | — | Stores institution name for `candidate education`. | `Internal` |
 | `qualification_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `qualification key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -521,7 +528,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.candidate_experience`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.candidate_experience`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)` | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `organisation_name` | `VARCHAR(200)` | NO — Mandatory business field. | — | Stores organisation name for `candidate experience`. | `Internal` |
 | `job_title` | `VARCHAR(150)` | NO — Mandatory business field. | — | Stores job title for `candidate experience`. | `Internal` |
@@ -539,7 +546,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.candidate_language`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.candidate_language`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)`, UNIQUE | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `language_code` | `VARCHAR(15)` | NO — Required controlled lookup/status code. | UNIQUE | Stores language code for `candidate language`. | `Internal` |
 | `proficiency_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `proficiency key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -553,7 +560,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.candidate_profile`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.candidate_profile`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)`, UNIQUE | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `full_name` | `VARCHAR(150)` | NO — Mandatory business field. | — | Stores full name for `candidate profile`. | `Personal` |
 | `headline` | `VARCHAR(200)` | YES — Optional field; omitted when not applicable. | — | Stores headline for `candidate profile`. | `Personal` |
@@ -579,7 +586,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.candidate_project`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.candidate_project`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)` | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `project_name` | `VARCHAR(180)` | NO — Mandatory business field. | — | Stores project name for `candidate project`. | `Internal` |
 | `role_name` | `VARCHAR(150)` | YES — Optional field; omitted when not applicable. | — | Stores role name for `candidate project`. | `Internal` |
@@ -613,7 +620,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.candidate_tenant_affiliation`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.candidate_tenant_affiliation`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant(id)`. | FK -> `tenant.tenant(id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)`, UNIQUE | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `affiliation_type_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)`, UNIQUE | Foreign key linking `affiliation type key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -631,7 +638,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate UUID primary key for `profile.job_search_event`. | `Internal` |
+| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate `BIGINT` primary key for `profile.job_search_event`. | `Internal` |
 | `candidate_profile_id` | `UUID` | YES — Optional relationship to `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)` | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `query_text` | `VARCHAR(500)` | YES — Optional field; omitted when not applicable. | — | Stores query text for `job search event`. | `Internal` |
 | `filters` | `JSONB` | NO — Required value (defaults to `'{}'::jsonb`). | DEFAULT `'{}'::jsonb` | Stores filters for `job search event`. | `Internal` |
@@ -646,7 +653,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.resume_document`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.resume_document`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)`, UNIQUE | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `version_number` | `INTEGER` | NO — Mandatory business field. | UNIQUE | Stores version number for `resume document`. | `Internal` |
 | `object_storage_key` | `VARCHAR(500)` | NO — Required controlled lookup/status code. | — | Controlled vocabulary key from `master.lookup_value` representing object storage. | `Internal` |
@@ -666,7 +673,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.resume_template`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.resume_template`. | `Internal` |
 | `template_code` | `VARCHAR(80)` | NO — Required controlled lookup/status code. | UNIQUE | Stores template code for `resume template`. | `Internal` |
 | `template_name` | `VARCHAR(160)` | NO — Mandatory business field. | — | Stores template name for `resume template`. | `Internal` |
 | `description` | `VARCHAR(500)` | YES — Optional descriptive or supplemental detail. | — | Stores description for `resume template`. | `Internal` |
@@ -691,7 +698,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.self_assessment`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.self_assessment`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)` | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `assessment_code` | `VARCHAR(80)` | NO — Required controlled lookup/status code. | — | Stores assessment code for `self assessment`. | `Internal` |
 | `title` | `VARCHAR(180)` | NO — Mandatory business field. | — | Stores title for `self assessment`. | `Internal` |
@@ -707,7 +714,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `profile.self_assessment_response`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `profile.self_assessment_response`. | `Internal` |
 | `self_assessment_id` | `UUID` | NO — Required foreign key referencing `profile.self_assessment(id)`. | FK -> `profile.self_assessment(id)`, UNIQUE | Foreign key linking `self assessment id` to `profile.self_assessment(id)`. | `Internal` |
 | `question_key` | `VARCHAR(100)` | NO — Required controlled lookup/status code. | UNIQUE | Controlled vocabulary key from `master.lookup_value` representing question. | `Internal` |
 | `response_payload` | `JSONB` | NO — Mandatory business field. | — | Stores response payload for `self assessment response`. | `Internal` |
@@ -720,7 +727,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | YES — Optional field; omitted when not applicable. | — | Surrogate UUID primary key for `profile.v_candidate_discovery`. | `Internal` |
+| `id` | `UUID` | YES — Optional field; omitted when not applicable. | — | Stores id for `v candidate discovery`. | `Internal` |
 | `full_name` | `VARCHAR(150)` | YES — Optional field; omitted when not applicable. | — | Stores full name for `v candidate discovery`. | `Personal` |
 | `headline` | `VARCHAR(200)` | YES — Optional field; omitted when not applicable. | — | Stores headline for `v candidate discovery`. | `Personal` |
 | `summary` | `TEXT` | YES — Optional descriptive or supplemental detail. | — | Stores summary for `v candidate discovery`. | `Personal` |
@@ -745,7 +752,7 @@ Tenant-owned job requisitions, screening questionnaires, canonical applications,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `recruitment.application`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `recruitment.application`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `recruitment.job_requirement(tenant_id)`. | FK -> `recruitment.job_requirement(tenant_id)` | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `job_requirement_id` | `UUID` | NO — Required foreign key referencing `recruitment.job_requirement(tenant_id)`. | FK -> `recruitment.job_requirement(tenant_id)`, UNIQUE | Reference to the job requisition in `recruitment.job_requirement`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)`, UNIQUE | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
@@ -767,7 +774,7 @@ Tenant-owned job requisitions, screening questionnaires, canonical applications,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `recruitment.application_answer`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `recruitment.application_answer`. | `Internal` |
 | `application_id` | `UUID` | NO — Required foreign key referencing `recruitment.application(id)`. | FK -> `recruitment.application(id)`, UNIQUE | Reference to the canonical job application in `recruitment.application`. | `Internal` |
 | `question_id` | `UUID` | NO — Required foreign key referencing `recruitment.questionnaire_question(id)`. | FK -> `recruitment.questionnaire_question(id)`, UNIQUE | Foreign key linking `question id` to `recruitment.questionnaire_question(id)`. | `Internal` |
 | `answer_text` | `TEXT` | YES — Optional field; omitted when not applicable. | — | Stores answer text for `application answer`. | `Internal` |
@@ -789,7 +796,7 @@ Tenant-owned job requisitions, screening questionnaires, canonical applications,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate UUID primary key for `recruitment.application_status_event`. | `Internal` |
+| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate `BIGINT` primary key for `recruitment.application_status_event`. | `Internal` |
 | `application_id` | `UUID` | NO — Required foreign key referencing `recruitment.application(id)`. | FK -> `recruitment.application(id)` | Reference to the canonical job application in `recruitment.application`. | `Internal` |
 | `previous_status_key` | `TEXT` | YES — Optional relationship to `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `previous status key` to `master.lookup_value(lookup_key)`. | `Internal` |
 | `new_status_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `new status key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -805,7 +812,7 @@ Tenant-owned job requisitions, screening questionnaires, canonical applications,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `recruitment.application_visibility_grant`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `recruitment.application_visibility_grant`. | `Internal` |
 | `application_id` | `UUID` | NO — Required foreign key referencing `recruitment.application(id)`. | FK -> `recruitment.application(id)`, UNIQUE | Reference to the canonical job application in `recruitment.application`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant(id)`. | FK -> `tenant.tenant(id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `purpose_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)`, UNIQUE | Foreign key linking `purpose key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -821,7 +828,7 @@ Tenant-owned job requisitions, screening questionnaires, canonical applications,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `recruitment.candidate_referral`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `recruitment.candidate_referral`. | `Internal` |
 | `referrer_user_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)` | Foreign key linking `referrer user id` to `identity.user_account(id)`. | `Internal` |
 | `referred_candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)` | Foreign key linking `referred candidate profile id` to `profile.candidate_profile(id)`. | `Personal` |
 | `job_requirement_id` | `UUID` | YES — Optional relationship to `recruitment.job_requirement(id)`. | FK -> `recruitment.job_requirement(id)` | Reference to the job requisition in `recruitment.job_requirement`. | `Internal` |
@@ -836,7 +843,7 @@ Tenant-owned job requisitions, screening questionnaires, canonical applications,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `recruitment.job_questionnaire`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `recruitment.job_questionnaire`. | `Internal` |
 | `job_requirement_id` | `UUID` | NO — Required foreign key referencing `recruitment.job_requirement(id)`. | FK -> `recruitment.job_requirement(id)`, UNIQUE | Reference to the job requisition in `recruitment.job_requirement`. | `Internal` |
 | `title` | `VARCHAR(180)` | NO — Mandatory business field. | — | Stores title for `job questionnaire`. | `Internal` |
 | `is_required` | `BOOLEAN` | NO — Required value (defaults to `false`). | DEFAULT `false` | Boolean flag controlling or indicating whether is required. | `Internal` |
@@ -849,7 +856,7 @@ Tenant-owned job requisitions, screening questionnaires, canonical applications,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `recruitment.job_requirement`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `recruitment.job_requirement`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant(id)`. | FK -> `tenant.tenant(id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `organisation_id` | `UUID` | NO — Required foreign key referencing `organisation.organisation(tenant_id)`. | FK -> `organisation.organisation(tenant_id)` | Reference to the employer, university, or agency organisation. | `Internal` |
 | `public_id` | `VARCHAR(40)` | NO — Mandatory business field. | UNIQUE | Stores public id for `job requirement`. | `Internal` |
@@ -900,7 +907,7 @@ Tenant-owned job requisitions, screening questionnaires, canonical applications,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `recruitment.job_team_member`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `recruitment.job_team_member`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)` | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `job_requirement_id` | `UUID` | NO — Required foreign key referencing `recruitment.job_requirement(tenant_id)`. | FK -> `recruitment.job_requirement(tenant_id)`, UNIQUE | Reference to the job requisition in `recruitment.job_requirement`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)`, UNIQUE | Reference to the global person/user account in `identity.user_account`. | `Personal` |
@@ -916,7 +923,7 @@ Tenant-owned job requisitions, screening questionnaires, canonical applications,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate UUID primary key for `recruitment.profile_access_event`. | `Internal` |
+| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate `BIGINT` primary key for `recruitment.profile_access_event`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)` | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `actor_user_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)` | Foreign key linking `actor user id` to `identity.user_account(id)`. | `Personal` |
 | `tenant_id` | `UUID` | YES — `NULL` for platform-wide/global records not owned by a single tenant. | FK -> `tenant.tenant(id)` | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
@@ -932,7 +939,7 @@ Tenant-owned job requisitions, screening questionnaires, canonical applications,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `recruitment.question_option`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `recruitment.question_option`. | `Internal` |
 | `question_id` | `UUID` | NO — Required foreign key referencing `recruitment.questionnaire_question(id)`. | FK -> `recruitment.questionnaire_question(id)`, UNIQUE | Foreign key linking `question id` to `recruitment.questionnaire_question(id)`. | `Internal` |
 | `option_text` | `VARCHAR(500)` | NO — Mandatory business field. | — | Stores option text for `question option`. | `Internal` |
 | `display_order` | `INTEGER` | NO — Required value (defaults to `0`). | UNIQUE, DEFAULT `0` | Stores display order for `question option`. | `Internal` |
@@ -943,7 +950,7 @@ Tenant-owned job requisitions, screening questionnaires, canonical applications,
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `recruitment.questionnaire_question`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `recruitment.questionnaire_question`. | `Internal` |
 | `questionnaire_id` | `UUID` | NO — Required foreign key referencing `recruitment.job_questionnaire(id)`. | FK -> `recruitment.job_questionnaire(id)`, UNIQUE | Foreign key linking `questionnaire id` to `recruitment.job_questionnaire(id)`. | `Internal` |
 | `question_text` | `TEXT` | NO — Mandatory business field. | — | Stores question text for `questionnaire question`. | `Internal` |
 | `question_type_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `question type key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -973,7 +980,7 @@ External/agency consultant sourcing engagements and candidate submissions.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `sourcing.consultant_engagement`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `sourcing.consultant_engagement`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `sourcing_request_id` | `UUID` | NO — Required foreign key referencing `sourcing.sourcing_request(id)`. | FK -> `sourcing.sourcing_request(id)`, UNIQUE | Foreign key linking `sourcing request id` to `sourcing.sourcing_request(id)`. | `Internal` |
 | `consultant_user_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)`, UNIQUE | Foreign key linking `consultant user id` to `tenant.tenant_membership(user_account_id)`. | `Internal` |
@@ -989,7 +996,7 @@ External/agency consultant sourcing engagements and candidate submissions.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate UUID primary key for `sourcing.outreach_event`. | `Internal` |
+| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate `BIGINT` primary key for `sourcing.outreach_event`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant(id)`. | FK -> `tenant.tenant(id)` | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `actor_user_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)` | Foreign key linking `actor user id` to `identity.user_account(id)`. | `Personal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)` | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
@@ -1005,7 +1012,7 @@ External/agency consultant sourcing engagements and candidate submissions.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `sourcing.sourced_candidate`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `sourcing.sourced_candidate`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `sourcing.consultant_engagement(tenant_id)`. | FK -> `sourcing.consultant_engagement(tenant_id)` | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `consultant_engagement_id` | `UUID` | NO — Required foreign key referencing `sourcing.consultant_engagement(tenant_id)`. | FK -> `sourcing.consultant_engagement(tenant_id)`, UNIQUE | Foreign key linking `consultant engagement id` to `sourcing.consultant_engagement(tenant_id)`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)`, UNIQUE | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
@@ -1022,7 +1029,7 @@ External/agency consultant sourcing engagements and candidate submissions.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `sourcing.sourcing_request`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `sourcing.sourcing_request`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `job_requirement_id` | `UUID` | NO — Required foreign key referencing `recruitment.job_requirement(tenant_id)`. | FK -> `recruitment.job_requirement(tenant_id)` | Reference to the job requisition in `recruitment.job_requirement`. | `Internal` |
 | `requester_user_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)` | Foreign key linking `requester user id` to `tenant.tenant_membership(user_account_id)`. | `Internal` |
@@ -1045,7 +1052,7 @@ Separate gig marketplace: worker profiles, availability slots, service offerings
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `gig.external_fulfilment_reference`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `gig.external_fulfilment_reference`. | `Internal` |
 | `gig_assignment_id` | `UUID` | NO — Required foreign key referencing `gig.gig_assignment(id)`. | FK -> `gig.gig_assignment(id)`, UNIQUE | Foreign key linking `gig assignment id` to `gig.gig_assignment(id)`. | `Internal` |
 | `provider_code` | `VARCHAR(80)` | NO — Required controlled lookup/status code. | UNIQUE | Stores provider code for `external fulfilment reference`. | `Internal` |
 | `external_reference` | `VARCHAR(180)` | NO — Mandatory business field. | UNIQUE | Stores external reference for `external fulfilment reference`. | `Internal` |
@@ -1064,7 +1071,7 @@ Separate gig marketplace: worker profiles, availability slots, service offerings
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `gig.gig_application`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `gig.gig_application`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `gig.gig_request(tenant_id)`. | FK -> `gig.gig_request(tenant_id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `gig_request_id` | `UUID` | NO — Required foreign key referencing `gig.gig_request(tenant_id)`. | FK -> `gig.gig_request(tenant_id)`, UNIQUE | Foreign key linking `gig request id` to `gig.gig_request(tenant_id)`. | `Internal` |
 | `gig_worker_profile_id` | `UUID` | NO — Required foreign key referencing `gig.gig_worker_profile(id)`. | FK -> `gig.gig_worker_profile(id)`, UNIQUE | Foreign key linking `gig worker profile id` to `gig.gig_worker_profile(id)`. | `Personal` |
@@ -1081,7 +1088,7 @@ Separate gig marketplace: worker profiles, availability slots, service offerings
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `gig.gig_assignment`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `gig.gig_assignment`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `gig.gig_request(tenant_id)`. | FK -> `gig.gig_request(tenant_id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `gig_application_id` | `UUID` | NO — Required foreign key referencing `gig.gig_application(tenant_id)`. | FK -> `gig.gig_application(tenant_id)`, UNIQUE | Foreign key linking `gig application id` to `gig.gig_application(tenant_id)`. | `Internal` |
 | `gig_worker_profile_id` | `UUID` | NO — Required foreign key referencing `gig.gig_worker_profile(id)`. | FK -> `gig.gig_worker_profile(id)` | Foreign key linking `gig worker profile id` to `gig.gig_worker_profile(id)`. | `Personal` |
@@ -1099,7 +1106,7 @@ Separate gig marketplace: worker profiles, availability slots, service offerings
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `gig.gig_rating`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `gig.gig_rating`. | `Internal` |
 | `gig_assignment_id` | `UUID` | NO — Required foreign key referencing `gig.gig_assignment(id)`. | FK -> `gig.gig_assignment(id)`, UNIQUE | Foreign key linking `gig assignment id` to `gig.gig_assignment(id)`. | `Internal` |
 | `rater_user_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)`, UNIQUE | Foreign key linking `rater user id` to `identity.user_account(id)`. | `Internal` |
 | `rating` | `SMALLINT` | NO — Mandatory business field. | — | Stores rating for `gig rating`. | `Internal` |
@@ -1113,7 +1120,7 @@ Separate gig marketplace: worker profiles, availability slots, service offerings
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `gig.gig_request`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `gig.gig_request`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `organisation.organisation(tenant_id)`. | FK -> `organisation.organisation(tenant_id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `requester_organisation_id` | `UUID` | NO — Required foreign key referencing `organisation.organisation(tenant_id)`. | FK -> `organisation.organisation(tenant_id)` | Foreign key linking `requester organisation id` to `organisation.organisation(tenant_id)`. | `Internal` |
 | `public_id` | `VARCHAR(40)` | NO — Mandatory business field. | UNIQUE | Stores public id for `gig request`. | `Internal` |
@@ -1140,7 +1147,7 @@ Separate gig marketplace: worker profiles, availability slots, service offerings
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `gig.gig_service_offering`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `gig.gig_service_offering`. | `Internal` |
 | `gig_worker_profile_id` | `UUID` | NO — Required foreign key referencing `gig.gig_worker_profile(id)`. | FK -> `gig.gig_worker_profile(id)` | Foreign key linking `gig worker profile id` to `gig.gig_worker_profile(id)`. | `Personal` |
 | `category_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `category key` to `master.lookup_value(lookup_key)`. | `Internal` |
 | `title` | `VARCHAR(180)` | NO — Mandatory business field. | — | Stores title for `gig service offering`. | `Internal` |
@@ -1157,7 +1164,7 @@ Separate gig marketplace: worker profiles, availability slots, service offerings
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `gig.gig_worker_profile`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `gig.gig_worker_profile`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)`, UNIQUE | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `public_name` | `VARCHAR(150)` | NO — Mandatory business field. | — | Stores public name for `gig worker profile`. | `Internal` |
 | `bio` | `TEXT` | YES — Optional descriptive or supplemental detail. | — | Stores bio for `gig worker profile`. | `Personal` |
@@ -1173,7 +1180,7 @@ Separate gig marketplace: worker profiles, availability slots, service offerings
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `gig.worker_availability`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `gig.worker_availability`. | `Internal` |
 | `gig_worker_profile_id` | `UUID` | NO — Required foreign key referencing `gig.gig_worker_profile(id)`. | FK -> `gig.gig_worker_profile(id)` | Foreign key linking `gig worker profile id` to `gig.gig_worker_profile(id)`. | `Personal` |
 | `availability_status_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `availability status key` to `master.lookup_value(lookup_key)`. | `Internal` |
 | `available_window` | `TSTZRANGE` | NO — Mandatory business field. | — | Stores available window for `worker availability`. | `Internal` |
@@ -1185,7 +1192,7 @@ Separate gig marketplace: worker profiles, availability slots, service offerings
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `gig.worker_list_entry`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `gig.worker_list_entry`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `organisation.organisation(tenant_id)`. | FK -> `organisation.organisation(tenant_id)` | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `organisation_id` | `UUID` | NO — Required foreign key referencing `organisation.organisation(tenant_id)`. | FK -> `organisation.organisation(tenant_id)`, UNIQUE | Reference to the employer, university, or agency organisation. | `Internal` |
 | `gig_worker_profile_id` | `UUID` | NO — Required foreign key referencing `gig.gig_worker_profile(id)`. | FK -> `gig.gig_worker_profile(id)`, UNIQUE | Foreign key linking `gig worker profile id` to `gig.gig_worker_profile(id)`. | `Personal` |
@@ -1206,7 +1213,7 @@ Commercial wallet ledgers (append-only), idempotent transactions, invoices, paym
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `billing.invoice`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `billing.invoice`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant(id)`. | FK -> `tenant.tenant(id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `invoice_number` | `VARCHAR(80)` | NO — Mandatory business field. | UNIQUE | Stores invoice number for `invoice`. | `Sensitive` |
 | `invoice_status_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)`, DEFAULT `'invoice_status.issued'::text` | Foreign key linking `invoice status key` to `master.lookup_value(lookup_key)`. | `Sensitive` |
@@ -1224,7 +1231,7 @@ Commercial wallet ledgers (append-only), idempotent transactions, invoices, paym
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `billing.payment_order`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `billing.payment_order`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant(id)`. | FK -> `tenant.tenant(id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `provider_code` | `VARCHAR(60)` | NO — Required controlled lookup/status code. | UNIQUE | Stores provider code for `payment order`. | `Internal` |
 | `provider_order_ref` | `VARCHAR(180)` | YES — Optional field; omitted when not applicable. | UNIQUE | Stores provider order ref for `payment order`. | `Internal` |
@@ -1242,7 +1249,7 @@ Commercial wallet ledgers (append-only), idempotent transactions, invoices, paym
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `billing.refund`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `billing.refund`. | `Internal` |
 | `payment_order_id` | `UUID` | NO — Required foreign key referencing `billing.payment_order(id)`. | FK -> `billing.payment_order(id)` | Foreign key linking `payment order id` to `billing.payment_order(id)`. | `Sensitive` |
 | `amount` | `NUMERIC({'precision': 14, 'scale': 2})` | NO — Mandatory business field. | — | Stores amount for `refund`. | `Sensitive` |
 | `currency_code` | `CHAR(3)` | NO — Required foreign key referencing `master.currency(currency_code)`. | FK -> `master.currency(currency_code)` | ISO 4217 three-letter currency code. | `Sensitive` |
@@ -1257,7 +1264,7 @@ Commercial wallet ledgers (append-only), idempotent transactions, invoices, paym
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `billing.subscription_plan`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `billing.subscription_plan`. | `Internal` |
 | `plan_code` | `VARCHAR(60)` | NO — Required controlled lookup/status code. | UNIQUE | Stores plan code for `subscription plan`. | `Internal` |
 | `plan_name` | `VARCHAR(120)` | NO — Mandatory business field. | — | Stores plan name for `subscription plan`. | `Internal` |
 | `monthly_price` | `NUMERIC({'precision': 14, 'scale': 2})` | NO — Mandatory business field. | — | Stores monthly price for `subscription plan`. | `Sensitive` |
@@ -1272,7 +1279,7 @@ Commercial wallet ledgers (append-only), idempotent transactions, invoices, paym
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `billing.wallet`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `billing.wallet`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `organisation.organisation(tenant_id)`. | FK -> `organisation.organisation(tenant_id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `owner_organisation_id` | `UUID` | YES — Optional relationship to `organisation.organisation(tenant_id)`. | FK -> `organisation.organisation(tenant_id)` | Foreign key linking `owner organisation id` to `organisation.organisation(tenant_id)`. | `Internal` |
 | `currency_code` | `CHAR(3)` | NO — Required foreign key referencing `master.currency(currency_code)`. | FK -> `master.currency(currency_code)`, UNIQUE | ISO 4217 three-letter currency code. | `Sensitive` |
@@ -1288,7 +1295,7 @@ Commercial wallet ledgers (append-only), idempotent transactions, invoices, paym
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `billing.wallet_ledger_entry`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `billing.wallet_ledger_entry`. | `Internal` |
 | `wallet_id` | `UUID` | NO — Required foreign key referencing `billing.wallet(id)`. | FK -> `billing.wallet(id)`, UNIQUE | Foreign key linking `wallet id` to `billing.wallet(id)`. | `Sensitive` |
 | `entry_type_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `entry type key` to `master.lookup_value(lookup_key)`. | `Internal` |
 | `amount` | `NUMERIC({'precision': 16, 'scale': 2})` | NO — Mandatory business field. | — | Stores amount for `wallet ledger entry`. | `Sensitive` |
@@ -1314,7 +1321,7 @@ Tenant feature entitlements, seat allocations, and registered device limits.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `licensing.licence`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, UNIQUE, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `licensing.licence`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant(id)`. | FK -> `tenant.tenant(id)`, UNIQUE | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `plan_id` | `UUID` | NO — Required foreign key referencing `billing.subscription_plan(id)`. | FK -> `billing.subscription_plan(id)` | Foreign key linking `plan id` to `billing.subscription_plan(id)`. | `Internal` |
 | `licence_status_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)`, DEFAULT `'licence_status.active'::text` | Foreign key linking `licence status key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -1328,7 +1335,7 @@ Tenant feature entitlements, seat allocations, and registered device limits.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `licensing.registered_device`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `licensing.registered_device`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)`, UNIQUE | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `device_fingerprint_hash` | `CHAR(64)` | NO — Mandatory business field. | UNIQUE | Stores device fingerprint hash for `registered device`. | `Sensitive` |
 | `device_type_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `device type key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -1344,7 +1351,7 @@ Tenant feature entitlements, seat allocations, and registered device limits.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `licensing.seat_allocation`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `licensing.seat_allocation`. | `Internal` |
 | `tenant_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)` | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `licence_id` | `UUID` | NO — Required foreign key referencing `licensing.licence(tenant_id)`. | FK -> `licensing.licence(tenant_id)`, UNIQUE | Foreign key linking `licence id` to `licensing.licence(tenant_id)`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `tenant.tenant_membership(user_account_id)`. | FK -> `tenant.tenant_membership(user_account_id)`, UNIQUE | Reference to the global person/user account in `identity.user_account`. | `Personal` |
@@ -1359,7 +1366,7 @@ Tenant feature entitlements, seat allocations, and registered device limits.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `licensing.subscription_period`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `licensing.subscription_period`. | `Internal` |
 | `licence_id` | `UUID` | NO — Required foreign key referencing `licensing.licence(id)`. | FK -> `licensing.licence(id)` | Foreign key linking `licence id` to `licensing.licence(id)`. | `Internal` |
 | `period_start` | `TIMESTAMPTZ` | NO — Mandatory business field. | — | Stores period start for `subscription period`. | `Internal` |
 | `period_end` | `TIMESTAMPTZ` | NO — Mandatory business field. | — | Stores period end for `subscription period`. | `Internal` |
@@ -1371,7 +1378,7 @@ Tenant feature entitlements, seat allocations, and registered device limits.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `licensing.user_session`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `licensing.user_session`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)` | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `registered_device_id` | `UUID` | NO — Required foreign key referencing `licensing.registered_device(id)`. | FK -> `licensing.registered_device(id)` | Foreign key linking `registered device id` to `licensing.registered_device(id)`. | `Internal` |
 | `tenant_id` | `UUID` | YES — `NULL` for platform-wide/global records not owned by a single tenant. | FK -> `tenant.tenant(id)` | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
@@ -1394,7 +1401,7 @@ Notification templates, user preferences, outbox messages, and delivery tracking
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `communication.notification_delivery`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `communication.notification_delivery`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)` | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `notification_type_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `notification type key` to `master.lookup_value(lookup_key)`. | `Internal` |
 | `channel_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)` | Foreign key linking `channel key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -1416,7 +1423,7 @@ Notification templates, user preferences, outbox messages, and delivery tracking
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `communication.notification_preference`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `communication.notification_preference`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)`, UNIQUE | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `notification_type_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)`, UNIQUE | Foreign key linking `notification type key` to `master.lookup_value(lookup_key)`. | `Internal` |
 | `channel_key` | `TEXT` | NO — Required foreign key referencing `master.lookup_value(lookup_key)`. | FK -> `master.lookup_value(lookup_key)`, UNIQUE | Foreign key linking `channel key` to `master.lookup_value(lookup_key)`. | `Internal` |
@@ -1436,7 +1443,7 @@ External webhook endpoints, inbound/outbound sync jobs, and API integration logs
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `integration.external_record_map`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `integration.external_record_map`. | `Internal` |
 | `source_system` | `VARCHAR(80)` | NO — Mandatory business field. | UNIQUE | Stores source system for `external record map`. | `Internal` |
 | `entity_type` | `VARCHAR(80)` | NO — Mandatory business field. | UNIQUE | Stores entity type for `external record map`. | `Internal` |
 | `source_record_id` | `VARCHAR(180)` | NO — Mandatory business field. | UNIQUE | Stores source record id for `external record map`. | `Internal` |
@@ -1454,7 +1461,7 @@ External webhook endpoints, inbound/outbound sync jobs, and API integration logs
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate UUID primary key for `integration.inbox_event`. | `Internal` |
+| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate `BIGINT` primary key for `integration.inbox_event`. | `Internal` |
 | `provider_code` | `VARCHAR(80)` | NO — Required controlled lookup/status code. | UNIQUE | Stores provider code for `inbox event`. | `Internal` |
 | `provider_event_id` | `VARCHAR(180)` | NO — Mandatory business field. | UNIQUE | Stores provider event id for `inbox event`. | `Internal` |
 | `event_type` | `VARCHAR(120)` | NO — Mandatory business field. | — | Stores event type for `inbox event`. | `Internal` |
@@ -1472,7 +1479,7 @@ External webhook endpoints, inbound/outbound sync jobs, and API integration logs
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate UUID primary key for `integration.outbox_event`. | `Internal` |
+| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate `BIGINT` primary key for `integration.outbox_event`. | `Internal` |
 | `aggregate_type` | `VARCHAR(100)` | NO — Mandatory business field. | — | Stores aggregate type for `outbox event`. | `Internal` |
 | `aggregate_id` | `VARCHAR(180)` | NO — Mandatory business field. | — | Stores aggregate id for `outbox event`. | `Internal` |
 | `event_type` | `VARCHAR(120)` | NO — Mandatory business field. | — | Stores event type for `outbox event`. | `Internal` |
@@ -1492,7 +1499,7 @@ External webhook endpoints, inbound/outbound sync jobs, and API integration logs
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate UUID primary key for `integration.sync_conflict`. | `Internal` |
+| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate `BIGINT` primary key for `integration.sync_conflict`. | `Internal` |
 | `source_system` | `VARCHAR(80)` | NO — Mandatory business field. | — | Stores source system for `sync conflict`. | `Internal` |
 | `entity_type` | `VARCHAR(80)` | NO — Mandatory business field. | — | Stores entity type for `sync conflict`. | `Internal` |
 | `source_record_id` | `VARCHAR(180)` | NO — Mandatory business field. | — | Stores source record id for `sync conflict`. | `Internal` |
@@ -1511,7 +1518,7 @@ External webhook endpoints, inbound/outbound sync jobs, and API integration logs
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate UUID primary key for `integration.sync_event`. | `Internal` |
+| `id` | `BIGINT` | NO — Primary key; uniquely identifies every row. | PK, IDENTITY | Surrogate `BIGINT` primary key for `integration.sync_event`. | `Internal` |
 | `source_system` | `VARCHAR(80)` | NO — Mandatory business field. | — | Stores source system for `sync event`. | `Internal` |
 | `entity_type` | `VARCHAR(80)` | NO — Mandatory business field. | — | Stores entity type for `sync event`. | `Internal` |
 | `source_record_id` | `VARCHAR(180)` | YES — Optional field; omitted when not applicable. | — | Stores source record id for `sync event`. | `Internal` |
@@ -1582,7 +1589,7 @@ Customer support tickets, messages, and escalation metadata.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `support.faq_article`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `support.faq_article`. | `Internal` |
 | `article_key` | `VARCHAR(120)` | NO — Required controlled lookup/status code. | UNIQUE | Controlled vocabulary key from `master.lookup_value` representing article. | `Internal` |
 | `language_code` | `VARCHAR(15)` | NO — Required controlled lookup/status code. | DEFAULT `'en'::character varying` | Stores language code for `faq article`. | `Internal` |
 | `title` | `VARCHAR(240)` | NO — Mandatory business field. | — | Stores title for `faq article`. | `Internal` |
@@ -1597,7 +1604,7 @@ Customer support tickets, messages, and escalation metadata.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `support.support_ticket`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `support.support_ticket`. | `Internal` |
 | `tenant_id` | `UUID` | YES — `NULL` for platform-wide/global records not owned by a single tenant. | FK -> `tenant.tenant(id)` | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `requester_user_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)` | Foreign key linking `requester user id` to `identity.user_account(id)`. | `Internal` |
 | `subject` | `VARCHAR(200)` | NO — Mandatory business field. | — | Stores subject for `support ticket`. | `Internal` |
@@ -1622,7 +1629,7 @@ Community forums, posts, reactions, and peer engagement.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `community.community_post`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `community.community_post`. | `Internal` |
 | `author_user_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)` | Foreign key linking `author user id` to `identity.user_account(id)`. | `Internal` |
 | `tenant_id` | `UUID` | YES — `NULL` for platform-wide/global records not owned by a single tenant. | FK -> `tenant.tenant(id)` | Owning tenant workspace identifier for multi-tenant isolation and RLS scoping. | `Internal` |
 | `language_code` | `VARCHAR(15)` | NO — Required controlled lookup/status code. | DEFAULT `'en'::character varying` | Stores language code for `community post`. | `Internal` |
@@ -1639,7 +1646,7 @@ Community forums, posts, reactions, and peer engagement.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `community.community_reaction`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `community.community_reaction`. | `Internal` |
 | `post_id` | `UUID` | NO — Required foreign key referencing `community.community_post(id)`. | FK -> `community.community_post(id)`, UNIQUE | Foreign key linking `post id` to `community.community_post(id)`. | `Internal` |
 | `user_account_id` | `UUID` | NO — Required foreign key referencing `identity.user_account(id)`. | FK -> `identity.user_account(id)`, UNIQUE | Reference to the global person/user account in `identity.user_account`. | `Personal` |
 | `reaction_code` | `VARCHAR(30)` | NO — Required controlled lookup/status code. | UNIQUE | Stores reaction code for `community reaction`. | `Internal` |
@@ -1657,7 +1664,7 @@ Learning courses, enrollments, assessments, and micro-credentials.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `learning.course_catalog`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `learning.course_catalog`. | `Internal` |
 | `provider_code` | `VARCHAR(80)` | YES — Optional field; omitted when not applicable. | UNIQUE | Stores provider code for `course catalog`. | `Internal` |
 | `external_course_id` | `VARCHAR(180)` | YES — Populated only when linked to an external IdP or third-party integration. | UNIQUE | Stores external course id for `course catalog`. | `Internal` |
 | `course_name` | `VARCHAR(220)` | NO — Mandatory business field. | — | Stores course name for `course catalog`. | `Internal` |
@@ -1673,7 +1680,7 @@ Learning courses, enrollments, assessments, and micro-credentials.
 
 | Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate UUID primary key for `learning.course_enrolment`. | `Internal` |
+| `id` | `UUID` | NO — Primary key; uniquely identifies every row. | PK, DEFAULT `gen_random_uuid()` | Surrogate `UUID` primary key for `learning.course_enrolment`. | `Internal` |
 | `candidate_profile_id` | `UUID` | NO — Required foreign key referencing `profile.candidate_profile(id)`. | FK -> `profile.candidate_profile(id)`, UNIQUE | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `course_id` | `UUID` | NO — Required foreign key referencing `learning.course_catalog(id)`. | FK -> `learning.course_catalog(id)`, UNIQUE | Foreign key linking `course id` to `learning.course_catalog(id)`. | `Internal` |
 | `enrolment_status` | `VARCHAR(40)` | NO — Mandatory business field. | — | Stores enrolment status for `course enrolment`. | `Internal` |

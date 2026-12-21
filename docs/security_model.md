@@ -57,6 +57,7 @@ The context function is a server-side contract. It does not validate an external
 - `talentra_worker`: private background worker for queues; not exposed to clients.
 - migration owner: isolated operator/CI credential; only role allowed to apply schema DDL.
 - Neon project owner: only for branch/project administration; not used by the running API.
+- `talentra_app` may insert operational `security.error_event` rows but cannot read, update, or delete them. Error messages and metadata must be redacted before insert; do not log credentials, tokens, raw identity values, or unbounded request bodies.
 
 The app role does not receive direct wallet-ledger writes, session/device writes, audit-history mutation, gig-assignment insertion or wallet-credit execution. Those are controlled through functions or trusted workers.
 
@@ -77,4 +78,5 @@ The app role does not receive direct wallet-ledger writes, session/device writes
 - Restrict access to `app.*` GUC-setting functions to trusted backend connections; use a stronger verified-context design if exposing direct SQL clients or a third-party PostgREST endpoint.
 - Add dedicated, narrow functions for every workflow that needs privileged writes rather than broad table grants.
 - Add immutable audit retention, encryption/key management, deletion/anonymisation workflows, consent-purpose catalogues, data-residency controls and legal review before launch.
+- `security.error_event` currently relies on least-privilege grants rather than RLS. If additional runtime roles or tenant-visible error reporting are introduced, add a reviewed policy/migration rather than granting broad table reads.
 - Add automated policy tests for every actor/resource pair and negative access case.

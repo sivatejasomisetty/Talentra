@@ -112,9 +112,9 @@ DOMAIN_RULES: list[dict[str, str]] = [
     },
     {
         "title": "Campus records stay tenant-scoped",
-        "rule": "Campus departments, programs, batches, placement drives, and eligibility rows are scoped to a university tenant.",
-        "enforcement": "Tenant foreign keys and RLS policies",
-        "evidence": "campus schema; migration V021",
+        "rule": "Campus records are scoped to a university tenant; linked jobs retain their employer owner, and placement eligibility requires an active affiliation, live placement-purpose consent, and no candidate block.",
+        "enforcement": "Composite foreign keys, authorization trigger, and RLS policies",
+        "evidence": "campus schema; migrations V021-V022",
     },
     {
         "title": "India phone format",
@@ -517,8 +517,8 @@ SAMPLE_VALUES: dict[tuple[str, str, str], str] = {
     ("learning", "course_catalog", "course_url"): "https://learning.example.invalid/postgresql-foundations",
     ("learning", "course_enrolment", "enrolment_status"): "in_progress",
     ("learning", "course_enrolment", "certificate_reference"): "CERT-SYNTH-2026-001",
-    ("public", "tal_schema_migration", "version"): "V021",
-    ("public", "tal_schema_migration", "file_name"): "V021__campus_hierarchy_and_market_data.sql",
+    ("public", "tal_schema_migration", "version"): "V022",
+    ("public", "tal_schema_migration", "file_name"): "V022__campus_consent_and_cross_tenant_integrity.sql",
     ("public", "tal_schema_migration", "checksum"): hashlib.sha256(b"talentra-synthetic-migration-checksum").hexdigest(),
 }
 
@@ -991,6 +991,7 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
             "### Analytics",
             "",
             "The interactive HTML is a static catalog with illustrative synthetic sample values; it does not connect to a database or calculate live business totals. Copy the read-only SQL examples in the HTML and run them against a database to analyze its current rows; query results remain subject to the caller's RLS and grants.",
+            "The HTML table inspector shows captured schema metadata only. Row counts and disk size are marked unavailable because the page does not connect to a live database.",
             "",
             "| View | Purpose | Measures |",
             "| --- | --- | --- |",
@@ -1142,6 +1143,30 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                 )
 
             md_lines.append("")
+            index_groups: dict[str, dict[str, Any]] = {}
+            for index in idx_by_table.get((s, t_name), []):
+                group = index_groups.setdefault(
+                    index["name"],
+                    {
+                        "name": index["name"],
+                        "type": index["index_type"],
+                        "unique": bool(index["unique"]),
+                        "columns": [],
+                    },
+                )
+                group["columns"].append(
+                    (int(index.get("column_position", 0)), index["column"])
+                )
+
+            table_indexes = [
+                {
+                    **index,
+                    "columns": [
+                        column for _, column in sorted(index["columns"])
+                    ],
+                }
+                for index in index_groups.values()
+            ]
             schema_entry["tables"].append(
                 {
                     "schema": s,
@@ -1149,6 +1174,7 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                     "fqName": fq,
                     "kind": kind,
                     "rls": rls_badge,
+                    "indexes": table_indexes,
                     "checks": chks,
                     "exclusions": excls,
                     "columns": table_cols_out,
@@ -1288,6 +1314,56 @@ def build_html(payload: dict[str, Any]) -> str:
     .dictionary-table td.sample {{ min-width: 240px; color: #d1fae5; }}
     .dictionary-table td.rule {{ min-width: 240px; }}
     .dictionary-table td.reference {{ min-width: 220px; }}
+    .table-link {{
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--accent);
+      cursor: pointer;
+      font: inherit;
+      text-align: left;
+      text-decoration: underline;
+      text-decoration-color: rgba(56, 189, 248, 0.35);
+      text-underline-offset: 3px;
+    }}
+    .table-link:hover {{ color: #bae6fd; }}
+    .table-dialog {{
+      width: min(940px, calc(100vw - 32px));
+      max-width: none;
+      max-height: 92vh;
+      padding: 0;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+    }}
+    .table-dialog::backdrop {{ background: rgba(3, 8, 20, 0.78); backdrop-filter: blur(4px); }}
+    .table-dialog-body {{ max-height: 92vh; overflow: auto; padding: 20px; }}
+    .table-dialog-header {{ display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }}
+    .table-dialog-title {{ margin: 10px 0 4px; font-size: 1.35rem; }}
+    .table-dialog-meta {{ display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }}
+    .table-dialog-close {{
+      width: 34px;
+      height: 34px;
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-2);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1.2rem;
+    }}
+    .table-dialog-close:hover {{ color: var(--text); border-color: var(--accent); }}
+    .detail-stats {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 18px 0; }}
+    .detail-section {{ margin-top: 20px; }}
+    .detail-section h3 {{ margin: 0 0 9px; font-size: 0.95rem; }}
+    .detail-table-scroll {{ max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 9px; }}
+    .detail-table-scroll th {{ position: sticky; top: 0; z-index: 1; background: #19243a; }}
+    .detail-table-scroll table {{ min-width: 700px; }}
+    .detail-list {{ display: grid; gap: 7px; padding: 0; margin: 0; list-style: none; }}
+    .detail-list li {{ padding: 9px 11px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }}
+    .detail-note {{ margin: 18px 0 0; padding: 10px 12px; border-left: 3px solid var(--amber); background: rgba(251,191,36,0.08); border-radius: 5px; font-size: 0.8rem; color: var(--muted); }}
     .catalog-heading {{ margin: 20px 0 8px; }}
     details.analytics-panel {{ margin: 20px 0; }}
     details.analytics-panel > summary {{
@@ -1432,6 +1508,10 @@ def build_html(payload: dict[str, Any]) -> str:
       .layout {{ grid-template-columns: 1fr; }}
       aside {{ position: static; height: auto; }}
     }}
+    @media (max-width: 620px) {{
+      .detail-stats {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+      .table-dialog-body {{ padding: 14px; }}
+    }}
     .nav-link {{ text-decoration: none; }}
   </style>
 </head>
@@ -1494,6 +1574,37 @@ def build_html(payload: dict[str, Any]) -> str:
       </details>
     </main>
   </div>
+  <dialog id="table-detail" class="table-dialog" aria-labelledby="detail-name">
+    <div class="table-dialog-body">
+      <div class="table-dialog-header">
+        <div>
+          <div id="detail-meta" class="table-dialog-meta"></div>
+          <h2 id="detail-name" class="table-dialog-title"></h2>
+          <p id="detail-description" class="section-intro"></p>
+        </div>
+        <button id="close-table-detail" class="table-dialog-close" type="button" aria-label="Close table details">×</button>
+      </div>
+      <div id="detail-stats" class="detail-stats"></div>
+      <section class="detail-section">
+        <h3 id="detail-column-heading"></h3>
+        <div class="detail-table-scroll">
+          <table>
+            <thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Keys</th><th>Reference</th></tr></thead>
+            <tbody id="detail-columns"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="detail-section">
+        <h3>Indexes</h3>
+        <ul id="detail-indexes" class="detail-list"></ul>
+      </section>
+      <section class="detail-section">
+        <h3>Checks and exclusions</h3>
+        <ul id="detail-constraints" class="detail-list"></ul>
+      </section>
+      <p class="detail-note">This is captured schema metadata ({snapshot_range}), not a live database connection. Record counts and disk size are unavailable here; use a read-only query on the intended database to obtain current values.</p>
+    </div>
+  </dialog>
   <script>
     const DICT = {data_json};
     let activeSchema = "ALL";
@@ -1544,6 +1655,16 @@ def build_html(payload: dict[str, Any]) -> str:
       document.getElementById("search").addEventListener("input", render);
       document.getElementById("sens-filter").addEventListener("change", render);
       document.getElementById("export-csv").addEventListener("click", exportCsv);
+      document.getElementById("content").addEventListener("click", event => {{
+        if (!(event.target instanceof Element)) return;
+        const button = event.target.closest("button[data-inspect-table]");
+        if (button) showTableDetail(button.dataset.inspectTable);
+      }});
+      const tableDialog = document.getElementById("table-detail");
+      document.getElementById("close-table-detail").addEventListener("click", () => tableDialog.close());
+      tableDialog.addEventListener("click", event => {{
+        if (event.target === tableDialog) tableDialog.close();
+      }});
       renderSchemaAnalytics();
       renderRuleCatalog();
       renderAnalyticsCatalog();
@@ -1593,6 +1714,49 @@ def build_html(payload: dict[str, Any]) -> str:
           <p class="muted"><strong>Evidence:</strong> ${{esc(rule.evidence)}}</p>
         </article>`;
       }}).join("");
+    }}
+
+    function showTableDetail(fqName) {{
+      const schema = DICT.schemas.find(item => item.tables.some(table => table.fqName === fqName));
+      const table = schema?.tables.find(item => item.fqName === fqName);
+      if (!schema || !table) return;
+
+      document.getElementById("detail-name").textContent = table.name;
+      document.getElementById("detail-description").textContent = schema.description;
+      document.getElementById("detail-meta").innerHTML =
+        `<span class="badge b-fk">${{esc(schema.schema.toUpperCase())}}</span>` +
+        `<span class="badge ${{table.rls.includes("Enabled") ? "b-rls" : "b-int"}}">${{esc(table.rls)}}</span>` +
+        `<span class="muted">${{esc(table.kind)}}</span>`;
+      document.getElementById("detail-stats").innerHTML = [
+        ["Records", "Not connected"],
+        ["Columns", table.columns.length],
+        ["Disk size", "Not live"],
+        ["Indexes", table.indexes.length],
+      ].map(([label, value]) => `<div class="stat"><div class="stat-val">${{esc(value)}}</div><div class="stat-lbl">${{esc(label)}}</div></div>`).join("");
+      document.getElementById("detail-column-heading").textContent = `Columns (${{table.columns.length}})`;
+      document.getElementById("detail-columns").innerHTML = table.columns.map(column => {{
+        const keys = [];
+        if (column.isPk) keys.push('<span class="badge b-pk">PK</span>');
+        if (column.fkTarget) keys.push('<span class="badge b-fk">FK</span>');
+        if (column.isUnique) keys.push('<span class="badge b-uq">UNIQUE</span>');
+        return `<tr>
+          <td><code>${{esc(column.name)}}</code></td>
+          <td><code>${{esc(column.type)}}</code></td>
+          <td>${{column.nullable ? "YES" : "NO"}}</td>
+          <td>${{keys.join(" ") || "—"}}</td>
+          <td>${{column.fkTarget ? `<code>${{esc(column.fkTarget)}}</code>` : "—"}}</td>
+        </tr>`;
+      }}).join("");
+      const indexes = table.indexes.map(index =>
+        `<li><code>${{esc(index.name)}}</code> · ${{esc(index.type)}}${{index.unique ? " · UNIQUE" : ""}} · (${{index.columns.map(esc).join(", ")}})</li>`
+      );
+      document.getElementById("detail-indexes").innerHTML = indexes.length ? indexes.join("") : "<li>No index metadata in this snapshot.</li>";
+      const constraints = [
+        ...table.checks.map(check => `CHECK: ${{check}}`),
+        ...table.exclusions.map(exclusion => `EXCLUDE: ${{exclusion}}`),
+      ].map(constraint => `<li><code>${{esc(constraint)}}</code></li>`);
+      document.getElementById("detail-constraints").innerHTML = constraints.length ? constraints.join("") : "<li>No check or exclusion constraints in this snapshot.</li>";
+      document.getElementById("table-detail").showModal();
     }}
 
     function renderAnalyticsCatalog() {{
@@ -1664,7 +1828,7 @@ def build_html(payload: dict[str, Any]) -> str:
         return `<tr>
           <td>${{index + 1}}</td>
           <td><code>${{esc(c.schema)}}</code></td>
-          <td><code>${{esc(c.table)}}</code><div class="muted">${{esc(c.kind)}}</div></td>
+          <td><button class="table-link" type="button" data-inspect-table="${{esc(c.fqName)}}" aria-haspopup="dialog">${{esc(c.table)}}</button><div class="muted">${{esc(c.kind)}}</div></td>
           <td><code>${{esc(c.name)}}</code></td>
           <td><code>${{esc(c.type)}}</code></td>
           <td title="${{esc(c.nullableReason)}}">${{c.nullable ? "Yes" : "No"}}</td>

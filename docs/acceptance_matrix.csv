@@ -6,7 +6,9 @@ Recruiter only accesses assigned jobs,Recruiter,recruitment.job_team_member + RL
 Candidate applies to published job,Candidate,recruitment.application + insert policy + trigger,seed/demo_seed.sql,Schema and fixture present; runtime not verified here
 University sees approved application only,TPO,application_visibility_grant + candidate_access_grant,tests/rls_isolation.sql,Schema and test script present; runtime not verified here
 Consultant must accept engagement,Consultant,sourcing.consultant_engagement + response function,docs/architecture.md,Schema and workflow function present; denial test pending
-Candidate can block user/company,Candidate,profile.blocked_party + access checks,Add dedicated negative test,Negative block-visibility test pending
+Candidate can block user/company,Candidate,profile.blocked_party + access checks,tests/campus_integrity_smoke.sql,Campus placement block denial covered; general candidate-profile visibility test pending
+Campus eligibility requires affiliation and consent,TPO / Candidate,campus.placement_eligibility + profile affiliation/grant + RLS,tests/campus_integrity_smoke.sql,Migration and positive/negative test source present; PostgreSQL execution pending
+Campus drive can reference employer-owned job,TPO / Employer,campus.placement_drive.job_owner_tenant_id + composite FK,tests/campus_integrity_smoke.sql,Migration and cross-tenant positive/negative test source present; PostgreSQL execution pending
 Gig worker has separate profile,Gig worker,gig.gig_worker_profile,seed/demo_seed.sql,Schema and fixture present; runtime not verified here
 Gig assignment cannot overlap same worker,Gig requester,gig.gig_assignment exclusion constraint,tests/gig_overlap_test.sql,Test script present; not executed here
 Gig capacity accepted atomically,Employer admin,gig.accept_gig_application(),tests/gig_overlap_test.sql,Test script present; concurrent execution not verified here

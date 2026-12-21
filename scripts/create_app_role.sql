@@ -5,7 +5,7 @@ DO $$ BEGIN
  END IF;
 END $$;
 DO $$ BEGIN EXECUTE format('GRANT CONNECT ON DATABASE %I TO talentra_app',current_database()); END $$;
-GRANT USAGE ON SCHEMA master,identity,security,tenant,organisation,profile,recruitment,sourcing,gig,billing,licensing,communication,integration,analytics,support,learning,community TO talentra_app;
+GRANT USAGE ON SCHEMA master,identity,security,tenant,organisation,profile,recruitment,sourcing,gig,billing,licensing,communication,integration,analytics,support,learning,community,campus,market TO talentra_app;
 
 -- Revoke default PUBLIC function execution for privileged schemas; grant exact functions to the API role below.
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA security,billing,licensing,gig,recruitment,sourcing FROM PUBLIC;
@@ -51,6 +51,9 @@ GRANT SELECT ON billing.wallet,billing.wallet_ledger_entry,billing.payment_order
 GRANT SELECT,INSERT,UPDATE ON communication.notification_preference,support.support_ticket TO talentra_app;
 GRANT SELECT ON communication.notification_delivery,support.faq_article TO talentra_app;
 GRANT SELECT ON analytics.v_application_pipeline,analytics.v_job_funnel,analytics.v_gig_request_capacity TO talentra_app;
+GRANT SELECT,INSERT,UPDATE ON campus.academic_department,campus.academic_program,campus.academic_batch,
+ campus.placement_drive,campus.placement_eligibility TO talentra_app;
+GRANT SELECT ON market.salary_benchmark,market.company_rating,market.trending_snapshot TO talentra_app;
 GRANT SELECT,INSERT ON identity.consent_record TO talentra_app;
 GRANT SELECT,INSERT ON security.audit_event TO talentra_app;
 GRANT INSERT ON security.error_event TO talentra_app;

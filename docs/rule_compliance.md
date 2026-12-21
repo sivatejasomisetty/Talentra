@@ -42,5 +42,5 @@ Status reviewed against the checked-in source on 2026-12-21. This is a static re
 
 ## Migration baseline warning
 
-The checked-in migrations reach V021, but the schema bundle and ERD metadata stop at V019. The local database and shared Neon migration ledgers were not verified in this review. Do not infer deployment state from Git: compare the intended isolated database's `public.tal_schema_migration` rows with the ordered files before applying migrations or role changes.
+The checked-in migrations reach V022, but the schema bundle and ERD metadata stop at V019. V022 adds explicit cross-tenant campus job ownership and requires candidate affiliation plus live placement-purpose consent for campus eligibility; `tests/campus_integrity_smoke.sql` covers positive, negative, revocation, block, and tenant-isolation cases. The migration and test have not been executed against PostgreSQL/Neon in this review. The local database and shared Neon migration ledgers were not verified. Do not infer deployment state from Git: compare the intended isolated database's `public.tal_schema_migration` rows with the ordered files before applying migrations or role changes.
 

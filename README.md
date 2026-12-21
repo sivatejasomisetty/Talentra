@@ -18,7 +18,7 @@ Neon branch names and database branches are independent of Git branches. Use Git
 
 ```text
 Talentra Git repository
-  migrations/V001...V021   -> ordered, immutable database migrations
+  migrations/V001...V022   -> ordered, immutable database migrations
   seed/                    -> small demo data + opt-in benchmark generator
   tests/                   -> functional, RLS and integrity checks
   benchmarks/              -> 12 measured query plans + timing runner
@@ -31,7 +31,9 @@ Neon project
   benchmark                 -> disposable large-volume test branch (or local PostgreSQL)
 ```
 
-**Never edit a migration after it has been applied anywhere.** Add a new migration using the next unused version only after comparing the repository files with `public.tal_schema_migration` on the intended development branch. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory currently ends at V021. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for V020/V021 objects.
+**Never edit a migration after it has been applied anywhere.** Add a new migration using the next unused version only after comparing the repository files with `public.tal_schema_migration` on the intended development branch. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory currently ends at V022. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for V020-V022 objects.
+
+Open [the interactive data dictionary](docs/data_dictionary.html) in a browser to browse the captured columns and open a table-details dialog with its keys, indexes, checks, and RLS status. It is a static schema snapshot; row counts and storage size are intentionally not presented as live values.
 
 ## 3. Fastest local setup (Docker)
 
@@ -103,6 +105,7 @@ The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migration
 | V019 | Tenant isolation and break-glass access for audit events |
 | V020 | Updated-at trigger coverage, gig capacity/status consistency, invoice arithmetic integrity |
 | V021 | Tenant-scoped campus placement hierarchy and curated market-data tables |
+| V022 | Cross-tenant campus job ownership and candidate-consented placement eligibility |
 
 ## 6. Demo seed vs performance seed
 
@@ -113,6 +116,8 @@ The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migration
 - Candidate profile, skill, education, consent/access link, one published job and one application.
 - Recruiter assignment, candidate-approved university visibility, accepted consultant engagement.
 - One gig request/application, plan/licence/seat allocation, wallet opening balance and ledger row.
+
+Run `psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/campus_integrity_smoke.sql` after the demo seed to check cross-tenant campus job ownership, candidate affiliation and consent, consent revocation, block enforcement, and tenant isolation. The test rolls back its fixture changes.
 
 Run it only once on a clean demo branch. IDs and emails are deterministic for reproducibility.
 

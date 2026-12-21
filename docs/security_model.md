@@ -68,7 +68,7 @@ The app role does not receive direct wallet-ledger writes, session/device writes
 - Employer/recruiter view requires a live purpose grant and a valid relationship to the tenant/job.
 - Recruiter requires a currently active job assignment.
 - Consultant requires a specifically accepted sourcing engagement and a sourced-candidate relationship.
-- University/TPO access is limited to the candidate's approved affiliation/visibility grant.
+- University/TPO application visibility is limited to an explicit application grant. Campus placement eligibility additionally requires an active university affiliation and live placement-purpose consent; revoked consent and candidate blocks hide the record (V022).
 - Active blocks override ordinary sharing relationships.
 - Platform break-glass is temporary and audited; this implementation excludes general platform-admin access to candidate PII.
 

@@ -92,6 +92,14 @@
 
 ## Repository baseline reconciliation — 2026-12-21
 
-The checked-in migrations include V001-V021. The ERD metadata and `talentra_schema.sql` snapshot cover only V001-V019, so dictionary details for V020/V021 objects are incomplete until those assets are refreshed. Neither the local database migration ledger nor the shared Neon branch ledger/runtime grants was verified in this work; compare the intended disposable target's `public.tal_schema_migration` before applying any migration or claiming it is deployed.
+The checked-in migrations include V001-V022. The ERD metadata and `talentra_schema.sql` snapshot cover only V001-V019, so dictionary details for V020-V022 objects are incomplete until those assets are refreshed. Neither the local database migration ledger nor the shared Neon branch ledger/runtime grants was verified in this work; compare the intended disposable target's `public.tal_schema_migration` before applying any migration or claiming it is deployed.
+
+## ADR-015 — Preserve campus and employer ownership boundaries
+
+**Decision:** A campus placement drive remains owned by the university tenant, while a linked job retains its employer tenant as `job_owner_tenant_id`. Placement eligibility records the specific candidate affiliation and placement-purpose consent that authorize it; placement-staff RLS also checks live consent and candidate blocks.
+
+**Reason:** A composite FK that assumes the drive and job share a tenant would reject valid employer-owned jobs shared with a university. The explicit owner reference preserves the canonical job owner, while eligibility authorization prevents a university tenant from treating affiliation alone as candidate permission.
+
+**Status:** Implemented in migration V022 and covered by `tests/campus_integrity_smoke.sql`; neither has been applied or executed against PostgreSQL/Neon in this work. Existing eligibility rows without a matching active affiliation and live placement grant remain present but are inaccessible through the application policy until reconciled.
 
 Module ownership uses the role labels in the docket, not named individuals: Phase 1 common modules are team-owned; Phase 2 assigns Administration to Member A, Organisation to Member B, and Gig to Member C; Phase 3 assigns Licences to A, Sourcing to B, and Subscriptions to C; Phase 4 items are team-owned. Replace those role labels only after the actual team confirms its assignments.

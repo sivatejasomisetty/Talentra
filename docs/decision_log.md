@@ -90,8 +90,8 @@
 
 **Status:** Adopted for checked-in seeds. The current scale generator covers core account/profile/job/application volume, not every profile child and business domain; do not claim complete module coverage from its row counts alone.
 
-## Repository baseline reconciliation — 2026-12-20
+## Repository baseline reconciliation — 2026-12-21
 
-The checked-in migration directory and schema bundle end at V019. The pending-task note references V020 and says V020 changed function grants, but that source is not present in this checkout. The live Neon migration ledger and runtime grants have not been inspected in this work. Reconcile the intended disposable branch's `public.tal_schema_migration` and obtain/review any missing migration before creating a new migration or claiming the V020 fixes are deployed.
+The checked-in migrations include V001-V021. The ERD metadata and `talentra_schema.sql` snapshot cover only V001-V019, so dictionary details for V020/V021 objects are incomplete until those assets are refreshed. Neither the local database migration ledger nor the shared Neon branch ledger/runtime grants was verified in this work; compare the intended disposable target's `public.tal_schema_migration` before applying any migration or claiming it is deployed.
 
 Module ownership uses the role labels in the docket, not named individuals: Phase 1 common modules are team-owned; Phase 2 assigns Administration to Member A, Organisation to Member B, and Gig to Member C; Phase 3 assigns Licences to A, Sourcing to B, and Subscriptions to C; Phase 4 items are team-owned. Replace those role labels only after the actual team confirms its assignments.

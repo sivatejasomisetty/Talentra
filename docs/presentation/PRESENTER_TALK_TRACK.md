@@ -55,10 +55,10 @@ Do not read every table aloud. Point out the domains that support the story you 
 
 ## 7. Current implementation status — say this accurately
 
-Based on the team's reported Neon audits and the uploaded V001–V019 schema bundle:
-- The database design and migrations V001–V019 have reportedly been applied to the isolated `talentra-dev-ksai` development branch.
-- The team reported 91 base tables, 4 views, 227 indexes, 269 foreign keys, 62 unique constraints, 81 check constraints and 3 exclusion constraints.
-- The team reported tenant/RLS, wallet idempotency and gig overlap/capacity tests passing.
+Repository status reviewed on 2026-12-21 (not live Neon verification):
+- The Git repository contains migrations V001–V021. The checked-in ERD metadata and `talentra_schema.sql` snapshot cover only V001–V019.
+- Earlier team reports described V001–V019 and reported tenant/RLS, wallet idempotency, and gig overlap/capacity tests passing; those results were not independently rerun in this session and must not be presented as current live-branch evidence.
+- The current database migration ledger, runtime grants, and row counts have not been verified.
 - A FastAPI foundation has been created; the reported test run had six passing tests and one live database test skipped because local DNS/connection configuration was unresolved.
 - The external identity provider and end-to-end authenticated API workflows are not yet complete.
 - The 1-million-candidate / 100,000-job / 5-million-application benchmark has not yet been demonstrated.

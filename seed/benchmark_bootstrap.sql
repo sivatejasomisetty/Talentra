@@ -8,8 +8,8 @@ INSERT INTO identity.user_account(id,email,preferred_language) VALUES
 ('10000000-0000-4000-8000-000000000005','benchmark.tpo@talentra.invalid','en')
 ON CONFLICT(id) DO NOTHING;
 INSERT INTO tenant.tenant(id,tenant_code,tenant_name,tenant_type_key,default_country_code) VALUES
-('10000000-0000-4000-8000-000000000101','BENCH-EMP','Benchmark Employer','tenant_type.employer','IN'),
-('10000000-0000-4000-8000-000000000102','BENCH-UNI','Benchmark University','tenant_type.university','IN')
+('10000000-0000-4000-8000-000000000101','BENCH-EMP','Nila Analytics','tenant_type.employer','IN'),
+('10000000-0000-4000-8000-000000000102','BENCH-UNI','Aarohan Institute of Technology','tenant_type.university','IN')
 ON CONFLICT(id) DO NOTHING;
 INSERT INTO tenant.tenant_membership(tenant_id,user_account_id) VALUES
 ('10000000-0000-4000-8000-000000000101','10000000-0000-4000-8000-000000000001'),
@@ -26,8 +26,8 @@ SELECT x.tenant_id,x.user_id,r.id,x.granted_by FROM (VALUES
 ) x(tenant_id,user_id,granted_by,role_code) JOIN security.role_definition r ON r.role_code=x.role_code
 ON CONFLICT DO NOTHING;
 INSERT INTO organisation.organisation(id,tenant_id,organisation_type_key,legal_name,display_name,registration_country_code,verification_status_key) VALUES
-('10000000-0000-4000-8000-000000000201','10000000-0000-4000-8000-000000000101','organisation_type.employer','Talentra Benchmark Employer Ltd','Benchmark Employer','IN','verification_status.verified'),
-('10000000-0000-4000-8000-000000000202','10000000-0000-4000-8000-000000000102','organisation_type.university','Benchmark University Trust','Benchmark University','IN','verification_status.verified')
+('10000000-0000-4000-8000-000000000201','10000000-0000-4000-8000-000000000101','organisation_type.employer','Nila Analytics India Private Limited','Nila Analytics','IN','verification_status.verified'),
+('10000000-0000-4000-8000-000000000202','10000000-0000-4000-8000-000000000102','organisation_type.university','Aarohan Institute of Technology','Aarohan Institute','IN','verification_status.verified')
 ON CONFLICT(id) DO NOTHING;
 INSERT INTO organisation.organisation_membership(tenant_id,organisation_id,user_account_id,organisation_role_key)
 VALUES
@@ -37,10 +37,10 @@ VALUES
 ON CONFLICT(organisation_id,user_account_id) DO NOTHING;
 
 INSERT INTO gig.gig_worker_profile(id,user_account_id,public_name,bio,home_country_code)
-VALUES('10000000-0000-4000-8000-000000000701','10000000-0000-4000-8000-000000000004','Benchmark Gig Worker','Synthetic gig worker for integrity checks.','IN')
+VALUES('10000000-0000-4000-8000-000000000701','10000000-0000-4000-8000-000000000004','Mira Sen (synthetic)','Presentation designer in Bengaluru specialising in clear hiring and analytics decks.','IN')
 ON CONFLICT(id) DO NOTHING;
 INSERT INTO billing.subscription_plan(plan_code,plan_name,monthly_price,currency_code,entitlements)
-VALUES('BENCH_PLAN','Benchmark Plan',0,'INR','{"users":100,"devices_per_user":3}'::jsonb)
+VALUES('BENCH_PLAN','Benchmark Hiring Plan',0,'INR','{"users":100,"devices_per_user":3}'::jsonb)
 ON CONFLICT(plan_code) DO NOTHING;
 INSERT INTO licensing.licence(id,tenant_id,plan_id,maximum_users,maximum_devices_per_user)
 SELECT '10000000-0000-4000-8000-000000000801','10000000-0000-4000-8000-000000000101',id,100,3
@@ -59,6 +59,6 @@ INSERT INTO billing.wallet_ledger_entry(wallet_id,entry_type_key,amount,balance_
 VALUES('10000000-0000-4000-8000-000000000901','wallet_entry_type.credit',1000000,1000000,'benchmark-opening-credit',encode(digest('benchmark-opening-credit-v1','sha256'),'hex'),'benchmark','opening-balance','10000000-0000-4000-8000-000000000001')
 ON CONFLICT(wallet_id,idempotency_key) DO NOTHING;
 INSERT INTO gig.gig_service_offering(gig_worker_profile_id,category_key,title,description,rate_amount,currency_code,rate_unit_key)
-VALUES('10000000-0000-4000-8000-000000000701','gig_service_category.design','Benchmark design service','Synthetic offering.',1000,'INR','gig_rate_unit.hour')
+VALUES('10000000-0000-4000-8000-000000000701','gig_service_category.design','Hiring analytics presentation design','Design an accessible presentation for a hiring funnel review.',1500,'INR','gig_rate_unit.hour')
 ON CONFLICT DO NOTHING;
 COMMIT;

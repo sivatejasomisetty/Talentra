@@ -311,21 +311,48 @@ def format_data_type(col: dict[str, Any]) -> str:
 
 
 SAMPLE_VALUES: dict[tuple[str, str, str], str] = {
+    ("master", "country", "country_name"): "India",
+    ("master", "currency", "currency_name"): "Indian Rupee",
+    ("master", "lookup_translation", "lookup_key"): "application_status.applied",
+    ("master", "lookup_value", "lookup_key"): "application_status.applied",
+    ("master", "lookup_value", "code"): "applied",
+    ("master", "skill", "canonical_name"): "Python",
+    ("master", "skill_alias", "alias_text"): "Python 3",
     ("identity", "user_account", "email"): "candidate@example.invalid",
+    ("identity", "consent_record", "policy_version"): "privacy-notice-2026-01",
+    ("identity", "consent_record", "capture_channel"): "web_signup",
+    ("identity", "consent_record", "evidence_reference"): "consent-record/synthetic-0001",
+    ("identity", "identity_verification", "verification_type"): "email",
+    ("identity", "identity_verification", "provider_subject_token"): "[redacted synthetic value]",
+    ("identity", "user_account", "external_auth_issuer"): "https://idp.example.invalid/issuer",
     ("identity", "user_account", "phone_country_code"): "IN",
     ("identity", "user_account", "phone_e164"): "+91XXXXXXXXXX (synthetic format)",
+    ("identity", "user_account", "date_of_birth"): "2003-04-12",
     ("identity", "user_account", "preferred_language"): "en",
     ("identity", "user_account", "account_status_key"): "account_status.active",
     ("tenant", "tenant", "tenant_code"): "AAROHAN-UNI",
     ("tenant", "tenant", "tenant_name"): "Aarohan Institute of Technology",
     ("tenant", "tenant", "tenant_type_key"): "tenant_type.university",
     ("tenant", "tenant", "default_country_code"): "IN",
+    ("security", "audit_event", "resource_type"): "application",
+    ("security", "audit_event", "user_agent"): "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131",
+    ("security", "error_event", "service_name"): "talentra-api",
+    ("security", "error_event", "message"): "Synthetic test event: required application field was missing.",
+    ("security", "platform_access_session", "reason"): "Review a reported tenant-isolation alert.",
+    ("security", "role_definition", "role_name"): "Recruiter",
     ("organisation", "organisation", "legal_name"): "Nila Analytics India Private Limited",
     ("organisation", "organisation", "display_name"): "Nila Analytics",
     ("organisation", "organisation", "registration_country_code"): "IN",
     ("organisation", "organisation", "verification_status_key"): "verification_status.verified",
     ("organisation", "organisation_location", "city_name"): "Bengaluru",
     ("organisation", "organisation_location", "country_code"): "IN",
+    ("organisation", "organisation_location", "location_name"): "Engineering Office",
+    ("organisation", "organisation_location", "address_line_1"): "Outer Ring Road, Bengaluru",
+    ("organisation", "organisation_location", "address_line_2"): "Karnataka, India",
+    ("organisation", "organisation_location", "region_name"): "Karnataka",
+    ("organisation", "organisation_location", "time_zone"): "Asia/Kolkata",
+    ("organisation", "organisation_membership", "organisation_role_key"): "organisation_role.admin",
+    ("organisation", "verification_event", "verification_type"): "company_registration",
     ("profile", "candidate_profile", "full_name"): "Aarav Narayan (synthetic)",
     ("profile", "candidate_profile", "headline"): "Graduate Software Engineer | Python | SQL",
     ("profile", "candidate_profile", "summary"): "Final-year computer science student seeking a backend engineering role.",
@@ -337,9 +364,13 @@ SAMPLE_VALUES: dict[tuple[str, str, str], str] = {
     ("profile", "candidate_contact", "contact_value"): "candidate@example.invalid",
     ("profile", "candidate_contact", "contact_type_key"): "contact_type.email",
     ("profile", "candidate_contact", "visibility_key"): "visibility.granted",
+    ("profile", "candidate_tenant_affiliation", "external_student_or_member_ref"): "AAROHAN-CSE-2026-001",
+    ("profile", "blocked_party", "block_reason_key"): "block_reason.unwanted_contact",
     ("profile", "candidate_education", "institution_name"): "Aarohan Institute of Technology",
     ("profile", "candidate_education", "qualification_key"): "qualification.bachelors",
     ("profile", "candidate_education", "field_of_study"): "Computer Science and Engineering",
+    ("profile", "candidate_education", "grade_value"): "8.2",
+    ("profile", "candidate_education", "grade_scale"): "10-point CGPA",
     ("profile", "candidate_education", "country_code"): "IN",
     ("profile", "candidate_experience", "organisation_name"): "Nila Analytics India Private Limited",
     ("profile", "candidate_experience", "job_title"): "Software Engineering Intern",
@@ -348,6 +379,18 @@ SAMPLE_VALUES: dict[tuple[str, str, str], str] = {
     ("profile", "candidate_skill", "years_experience"): "1.5",
     ("profile", "candidate_language", "language_code"): "en",
     ("profile", "candidate_language", "proficiency_key"): "proficiency.advanced",
+    ("profile", "candidate_project", "project_name"): "Hiring Funnel API",
+    ("profile", "candidate_project", "role_name"): "Backend developer",
+    ("profile", "candidate_project", "project_url"): "https://code.example.invalid/hiring-funnel",
+    ("profile", "candidate_project", "outcome"): "Reduced duplicate application submissions with an idempotent API endpoint.",
+    ("profile", "job_search_event", "query_text"): "graduate software engineer Bengaluru",
+    ("profile", "resume_document", "object_storage_key"): "resumes/synthetic-candidate-0001/cv-v1.pdf",
+    ("profile", "resume_document", "file_name"): "aarav_narayan_resume.pdf",
+    ("profile", "resume_document", "mime_type"): "application/pdf",
+    ("profile", "resume_template", "template_name"): "Graduate Engineer CV",
+    ("profile", "resume_template_translation", "help_text"): "Add recent education, project work, and relevant technical skills.",
+    ("profile", "self_assessment_response", "question_key"): "backend_project_experience",
+    ("profile", "v_candidate_discovery", "headline"): "Graduate Software Engineer | Python | SQL",
     ("recruitment", "job_requirement", "public_id"): "TAL-IN-BLR-2026-001",
     ("recruitment", "job_requirement", "title"): "Graduate Software Engineer",
     ("recruitment", "job_requirement", "description"): "Develop and test backend APIs for a hiring platform; collaborate with product and data teams.",
@@ -369,6 +412,20 @@ SAMPLE_VALUES: dict[tuple[str, str, str], str] = {
     ("recruitment", "application", "application_source_key"): "application_source.campus",
     ("recruitment", "application", "attempt_number"): "1",
     ("recruitment", "application", "cover_note"): "I am interested in backend engineering and have built projects with Python and PostgreSQL.",
+    ("recruitment", "application_answer", "answer_text"): "I built a course project using Python, PostgreSQL, and automated tests.",
+    ("recruitment", "application_status_event", "previous_status_key"): "application_status.applied",
+    ("recruitment", "application_status_event", "new_status_key"): "application_status.screening",
+    ("recruitment", "application_status_event", "note"): "Initial application review completed.",
+    ("recruitment", "candidate_referral", "referral_status"): "pending",
+    ("recruitment", "job_requirement", "source_system"): "talentra.demo",
+    ("recruitment", "question_option", "option_text"): "Yes, I have used PostgreSQL.",
+    ("recruitment", "questionnaire_question", "question_text"): "Describe a project where you used PostgreSQL.",
+    ("recruitment", "questionnaire_question", "question_type_key"): "question_type.text",
+    ("sourcing", "outreach_event", "channel_key"): "outreach_channel.email",
+    ("sourcing", "outreach_event", "outcome_key"): "outreach_outcome.sent",
+    ("sourcing", "outreach_event", "provider_reference"): "email-delivery/synthetic-0001",
+    ("communication", "notification_delivery", "channel_key"): "notification_channel.email",
+    ("communication", "notification_preference", "channel_key"): "notification_channel.email",
     ("gig", "gig_worker_profile", "public_name"): "Mira Sen (synthetic)",
     ("gig", "gig_worker_profile", "bio"): "Presentation designer in Bengaluru specialising in clear hiring and analytics decks.",
     ("gig", "gig_worker_profile", "home_country_code"): "IN",
@@ -386,6 +443,14 @@ SAMPLE_VALUES: dict[tuple[str, str, str], str] = {
     ("gig", "gig_request", "pricing_type_key"): "gig_pricing_type.fixed",
     ("gig", "gig_request", "price_amount"): "8000.00",
     ("gig", "gig_request", "currency_code"): "INR",
+    ("gig", "external_fulfilment_reference", "external_reference"): "FULFILMENT-SYNTH-2026-001",
+    ("gig", "external_fulfilment_reference", "external_status"): "accepted",
+    ("gig", "gig_application", "cover_note"): "I can share the first draft within two business days and include an accessible source file.",
+    ("gig", "gig_rating", "review_text"): "Delivered the presentation on time with clear charts and accessible slide layouts.",
+    ("gig", "worker_availability", "availability_status_key"): "gig_availability_status.available",
+    ("gig", "worker_availability", "available_window"): '["2026-06-15 09:00:00+05:30","2026-06-15 17:00:00+05:30")',
+    ("gig", "worker_list_entry", "list_type_key"): "gig_worker_list_type.favourite",
+    ("gig", "worker_list_entry", "note"): "Strong presentation design and reliable delivery.",
     ("billing", "wallet", "currency_code"): "INR",
     ("billing", "wallet", "available_balance"): "50000.00",
     ("billing", "wallet_ledger_entry", "entry_type_key"): "wallet_entry_type.debit",
@@ -393,6 +458,19 @@ SAMPLE_VALUES: dict[tuple[str, str, str], str] = {
     ("billing", "wallet_ledger_entry", "balance_after"): "48500.00",
     ("billing", "wallet_ledger_entry", "idempotency_key"): "invoice-payment-2026-0001",
     ("billing", "wallet_ledger_entry", "request_hash"): hashlib.sha256(b"talentra-synthetic-ledger-request").hexdigest(),
+    ("billing", "invoice", "invoice_number"): "NILA-INV-2026-001",
+    ("billing", "payment_order", "provider_order_ref"): "test-order-2026-0001",
+    ("billing", "payment_order", "idempotency_key"): "payment-order-2026-0001",
+    ("billing", "refund", "provider_ref"): "test-refund-2026-0001",
+    ("billing", "subscription_plan", "plan_name"): "Growth Hiring Plan",
+    ("billing", "wallet_ledger_entry", "reference_type"): "invoice_payment",
+    ("licensing", "registered_device", "device_type_key"): "device_type.desktop",
+    ("licensing", "registered_device", "device_name"): "Windows laptop",
+    ("licensing", "user_session", "end_reason_key"): "session_end_reason.logout",
+    ("licensing", "user_session", "ip_address"): "[redacted synthetic address]",
+    ("licensing", "user_session", "user_agent"): "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131",
+    ("communication", "notification_delivery", "provider_message_ref"): "message/synthetic-0001",
+    ("communication", "notification_delivery", "template_key"): "application_status_update",
     ("campus", "academic_department", "code"): "CSE",
     ("campus", "academic_department", "name"): "Computer Science and Engineering",
     ("campus", "academic_program", "code"): "BTECH-CSE",
@@ -416,6 +494,32 @@ SAMPLE_VALUES: dict[tuple[str, str, str], str] = {
     ("market", "salary_benchmark", "p75_amount"): "900000.00",
     ("market", "salary_benchmark", "sample_size"): "120",
     ("market", "salary_benchmark", "period_label"): "2026-Q4",
+    ("integration", "external_record_map", "source_system"): "talentra.demo",
+    ("integration", "external_record_map", "entity_type"): "application",
+    ("integration", "external_record_map", "sync_direction"): "outbound",
+    ("integration", "inbox_event", "event_type"): "payment.succeeded",
+    ("integration", "inbox_event", "last_error"): "Retry scheduled after provider timeout.",
+    ("integration", "outbox_event", "aggregate_type"): "application",
+    ("integration", "outbox_event", "event_type"): "application.submitted",
+    ("integration", "outbox_event", "idempotency_key"): "application.submitted.synthetic-0001",
+    ("integration", "outbox_event", "last_error"): "Retry scheduled after provider timeout.",
+    ("integration", "sync_conflict", "source_system"): "talentra.demo",
+    ("integration", "sync_conflict", "entity_type"): "candidate_profile",
+    ("integration", "sync_conflict", "conflict_type"): "updated_at_mismatch",
+    ("integration", "sync_event", "source_system"): "talentra.demo",
+    ("integration", "sync_event", "entity_type"): "job_requirement",
+    ("integration", "sync_event", "direction"): "outbound",
+    ("support", "faq_article", "article_key"): "candidate-profile-privacy",
+    ("support", "faq_article", "body_markdown"): "Contact details are shared only for the purpose and tenant approved by the candidate.",
+    ("support", "support_ticket", "subject"): "Candidate cannot view application status",
+    ("community", "community_post", "body"): "What helped you prepare for your first backend engineering interview?",
+    ("learning", "course_catalog", "course_name"): "Foundations of PostgreSQL for Application Developers",
+    ("learning", "course_catalog", "course_url"): "https://learning.example.invalid/postgresql-foundations",
+    ("learning", "course_enrolment", "enrolment_status"): "in_progress",
+    ("learning", "course_enrolment", "certificate_reference"): "CERT-SYNTH-2026-001",
+    ("public", "tal_schema_migration", "version"): "V021",
+    ("public", "tal_schema_migration", "file_name"): "V021__campus_hierarchy_and_market_data.sql",
+    ("public", "tal_schema_migration", "checksum"): hashlib.sha256(b"talentra-synthetic-migration-checksum").hexdigest(),
 }
 
 SAMPLE_LOOKUP_VALUES = {
@@ -462,6 +566,14 @@ SAMPLE_LOOKUP_VALUES = {
     "ticket_status_key": "ticket_status.open",
     "priority_key": "support_priority.normal",
     "access_type_key": "profile_access_type.view",
+    "organisation_role_key": "organisation_role.admin",
+    "block_reason_key": "block_reason.unwanted_contact",
+    "question_type_key": "question_type.text",
+    "outcome_key": "outreach_outcome.sent",
+    "availability_status_key": "gig_availability_status.available",
+    "list_type_key": "gig_worker_list_type.favourite",
+    "device_type_key": "device_type.desktop",
+    "end_reason_key": "session_end_reason.logout",
 }
 
 
@@ -478,7 +590,7 @@ def sample_data_for_column(
     if curated:
         return curated
 
-    if "secret" in name or "token" in name or "password" in name:
+    if any(token in name for token in ("secret", "token", "password", "tax_id", "national_id", "bank", "iban", "card", "auth_subject", "source_ip")):
         return "[redacted synthetic value]"
     if name in ("email", "email_address"):
         return "candidate@example.invalid"
@@ -487,7 +599,7 @@ def sample_data_for_column(
     if name.endswith("_key"):
         default = str(col.get("default") or "")
         literal = re.search(r"'([^']+)'", default)
-        return literal.group(1) if literal else SAMPLE_LOOKUP_VALUES.get(name, "application_status.applied")
+        return literal.group(1) if literal else SAMPLE_LOOKUP_VALUES.get(name, "[valid lookup key for this domain]")
     if name in ("country_code", "current_country_code", "home_country_code", "default_country_code", "phone_country_code"):
         return "IN"
     if name in ("currency_code", "salary_currency_code"):
@@ -500,7 +612,7 @@ def sample_data_for_column(
     if name.endswith("_at") or "timestamp" in col.get("type", "").lower():
         return "2026-06-15 09:00:00+05:30"
     if col.get("type") == "date":
-        return "2026-06-15"
+        return "2003-04-12" if name == "date_of_birth" else "2026-06-15"
     if col.get("type") == "boolean":
         return "true"
     if col.get("type") == "jsonb":
@@ -524,6 +636,10 @@ def sample_data_for_column(
         return f"{target_id.get(target, '00000000-0000-4000-8000-000000000101')} (synthetic reference)"
     if name.endswith("_code"):
         return "CSE"
+    if name in ("public_id", "job_code", "drive_code"):
+        return "TAL-IN-BLR-2026-001"
+    if name in ("website_url", "portfolio_url", "profile_url", "url"):
+        return "https://portfolio.example.invalid"
     if name.endswith("_id"):
         return "00000000-0000-4000-8000-000000000101"
     if name.endswith("_count") or name in ("capacity", "positions_available", "sample_size"):

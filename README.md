@@ -18,7 +18,7 @@ Neon branch names and database branches are independent of Git branches. Use Git
 
 ```text
 Talentra Git repository
-  migrations/V001...V019   -> ordered, immutable database migrations
+  migrations/V001...V021   -> ordered, immutable database migrations
   seed/                    -> small demo data + opt-in benchmark generator
   tests/                   -> functional, RLS and integrity checks
   benchmarks/              -> 12 measured query plans + timing runner
@@ -31,7 +31,7 @@ Neon project
   benchmark                 -> disposable large-volume test branch (or local PostgreSQL)
 ```
 
-**Never edit a migration after it has been applied anywhere.** Add a new migration using the next unused version only after comparing the repository files with `public.tal_schema_migration` on the intended development branch. The runner stores SHA-256 checksums and stops if an applied migration has changed. The checked-in migration directory currently ends at V019; the pending-task note references V020, so reconcile the branch ledger and obtain the missing migration source before applying or numbering further changes.
+**Never edit a migration after it has been applied anywhere.** Add a new migration using the next unused version only after comparing the repository files with `public.tal_schema_migration` on the intended development branch. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory currently ends at V021. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for V020/V021 objects.
 
 ## 3. Fastest local setup (Docker)
 
@@ -101,6 +101,8 @@ The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migration
 | V017 | Re-authorised gig acceptance: actor/tenant checks, row locks, audit and exclusion-safe assignment |
 | V018 | Request-context platform check and visibility-parameter correction |
 | V019 | Tenant isolation and break-glass access for audit events |
+| V020 | Updated-at trigger coverage, gig capacity/status consistency, invoice arithmetic integrity |
+| V021 | Tenant-scoped campus placement hierarchy and curated market-data tables |
 
 ## 6. Demo seed vs performance seed
 
@@ -114,7 +116,7 @@ The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migration
 
 Run it only once on a clean demo branch. IDs and emails are deterministic for reproducibility.
 
-**Benchmark seed** is separate and should be loaded only into a disposable branch/database. Safe defaults are 100,000 candidates / 10,000 jobs / 500,000 applications. The docket's full laptop-scale target is 1,000,000 candidates / 100,000 jobs / 5,000,000 applications. To explicitly request that full target:
+**Benchmark seed** is separate and should be loaded only into a disposable local database or explicitly approved isolated branch. The safe first-run defaults are 10,000 candidates / 1,000 jobs / 50,000 applications. The docket's full laptop-scale target is 1,000,000 candidates / 100,000 jobs / 5,000,000 applications. To explicitly request that full target:
 
 ```bash
 CANDIDATES=1000000 JOBS=100000 APPLICATIONS=5000000 ./scripts/seed_benchmark.sh
@@ -134,6 +136,7 @@ Run these on the seeded demo branch as the database owner unless the test says o
 
 ```bash
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/functional_smoke.sql
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/business_workflow_smoke.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/rls_isolation.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/concurrency_and_integrity.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/gig_overlap_test.sql
@@ -143,6 +146,7 @@ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f benchmarks/row_counts.sql
 Expected signals:
 
 - Functional smoke checks see the demo tenant, candidate, job, application, gig request and wallet.
+- Business workflow smoke checks assert tenant-owned application links, recruiter assignment, active university visibility consent, accepted sourcing engagement, gig capacity, ledger/balance consistency, and funnel totals.
 - RLS tests change identity/tenant context and confirm that a recruiter cannot browse all candidates, a TPO only sees explicitly granted applications, and a candidate sees their own profile.
 - Wallet idempotency debits once for a repeated request ID and rejects re-use with a different request hash.
 - Gig-overlap test accepts one assignment and rejects an overlapping assignment for the same worker without incrementing the second request's accepted count.

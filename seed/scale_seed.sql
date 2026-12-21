@@ -26,17 +26,26 @@ ON CONFLICT(id) DO NOTHING;
 INSERT INTO profile.candidate_profile(id,user_account_id,full_name,headline,summary,current_country_code,current_city_name,total_experience_months,profile_visibility_key,preferred_language)
 SELECT md5('talentra-scale-profile-'||g)::uuid,
        md5('talentra-scale-user-'||g)::uuid,
-       CASE g%8
-        WHEN 0 THEN 'కిరణ్ కుమార్ '||((g%20000)+1)
-        WHEN 1 THEN 'आरव शर्मा '||((g%20000)+1)
-        WHEN 2 THEN 'Arjun Kumar '||((g%20000)+1)
-        WHEN 3 THEN 'Priya Reddy '||((g%20000)+1)
-        WHEN 4 THEN 'Ananya Iyer '||((g%20000)+1)
-        WHEN 5 THEN 'Mohammed Ali '||((g%20000)+1)
-        WHEN 6 THEN 'Sanjay Patel '||((g%20000)+1)
-        ELSE 'Candidate '||((g%20000)+1) END,
-       CASE g%4 WHEN 0 THEN 'Graduate software engineer' WHEN 1 THEN 'Data analyst' WHEN 2 THEN 'Frontend developer' ELSE 'Operations associate' END,
-       'Synthetic profile for Talentra benchmark; candidate sequence '||g,
+       CASE g%6
+        WHEN 0 THEN (ARRAY['సాయి','కిరణ్','లక్ష్మి','దీపిక','రవి','స్నేహ','వెంకట్','భార్గవి'])[((g/6)%8+1)::integer]||' '||(ARRAY['రెడ్డి','కుమార్','నాయుడు','శర్మ','రావు','దేవి','వర్మ','చౌదరి'])[((g/48)%8+1)::integer]
+        WHEN 1 THEN (ARRAY['आरव','अनन्या','विवान','सिया','अर्जुन','काव्या','रोहन','मीरा'])[((g/6)%8+1)::integer]||' '||(ARRAY['शर्मा','वर्मा','मेहता','रेड्डी','कुमार','नायर','जोशी','गुप्ता'])[((g/48)%8+1)::integer]
+        WHEN 2 THEN (ARRAY['ஆதவன்','காவ்யா','அருண்','மீனா','விக்ரம்','நந்தினி','கார்த்திக்','பிரியா'])[((g/6)%8+1)::integer]||' '||(ARRAY['ராமன்','ஐயர்','குமார்','முருகன்','ராஜன்','தேவி','நாராயணன்','செல்வன்'])[((g/48)%8+1)::integer]
+        WHEN 3 THEN (ARRAY['ಆದಿತ್ಯ','ಅನನ್ಯಾ','ವಿವೇಕ್','ದೀಪಾ','ಅರ್ಜುನ್','ಕಾವ್ಯಾ','ರೋಹನ್','ಮೀರಾ'])[((g/6)%8+1)::integer]||' '||(ARRAY['ಶೆಟ್ಟಿ','ರಾವ್','ಕುಮಾರ್','ನಾಯರ್','ರೆಡ್ಡಿ','ಮೂರ್ತಿ','ಪಟೇಲ್','ಗೌಡ'])[((g/48)%8+1)::integer]
+        WHEN 4 THEN (ARRAY['Aarav','Ishita','Vivaan','Ananya','Arjun','Kavya','Rohan','Mira'])[((g/6)%8+1)::integer]||' '||(ARRAY['Narayan','Iyer','Mehta','Reddy','Shah','Nair','Patel','Sen'])[((g/48)%8+1)::integer]
+        ELSE (ARRAY['আর্য','অনন্যা','ঋত্বিক','মেঘা','অর্জুন','কাব্য','রোহন','মীরা'])[((g/6)%8+1)::integer]||' '||(ARRAY['সেন','দাস','রায়','চক্রবর্তী','কুমার','বসু','নায়ার','প্যাটেল'])[((g/48)%8+1)::integer]
+       END,
+       CASE g%6 WHEN 0 THEN 'Graduate Software Engineer | Python | PostgreSQL'
+        WHEN 1 THEN 'Data Analyst | SQL | Python'
+        WHEN 2 THEN 'Frontend Engineer | React | TypeScript'
+        WHEN 3 THEN 'Cloud Support Associate | Linux | Networking'
+        WHEN 4 THEN 'Operations Specialist | Process Improvement'
+        ELSE 'Junior Software Engineer | Java | SQL' END,
+       CASE g%6 WHEN 0 THEN 'Computer science graduate building backend APIs and database-backed products with Python and PostgreSQL.'
+        WHEN 1 THEN 'Early-career analyst turning operational data into reliable SQL reports and clear business metrics.'
+        WHEN 2 THEN 'Frontend developer focused on accessible React interfaces and dependable API integrations.'
+        WHEN 3 THEN 'Technical support professional with hands-on Linux troubleshooting and cloud operations experience.'
+        WHEN 4 THEN 'Operations associate experienced in documenting workflows, resolving exceptions, and improving service quality.'
+        ELSE 'Graduate engineer developing Java services, writing tests, and learning production database practices.' END,
        'IN', CASE g%6 WHEN 0 THEN 'Tirupati' WHEN 1 THEN 'Hyderabad' WHEN 2 THEN 'Bengaluru' WHEN 3 THEN 'Chennai' WHEN 4 THEN 'Pune' ELSE 'Delhi' END,
        (g%121), 'profile_visibility.discoverable',
        CASE g%6 WHEN 0 THEN 'te' WHEN 1 THEN 'hi' WHEN 2 THEN 'ta' WHEN 3 THEN 'kn' WHEN 4 THEN 'en' ELSE 'bn' END
@@ -44,20 +53,35 @@ FROM generate_series(1, :'candidate_count'::bigint) AS g
 ON CONFLICT(id) DO NOTHING;
 
 -- Benchmark jobs share one employer organisation, while every row remains tenant-keyed.
-INSERT INTO recruitment.job_requirement(id,tenant_id,organisation_id,public_id,title,description,job_category_key,employment_type_key,work_arrangement_key,job_status_key,seniority_key,country_code,city_name,positions_available,minimum_experience_months,maximum_experience_months,open_to_consultants,published_at,application_deadline,created_by)
+INSERT INTO recruitment.job_requirement(id,tenant_id,organisation_id,public_id,title,description,job_category_key,employment_type_key,work_arrangement_key,job_status_key,seniority_key,country_code,city_name,positions_available,minimum_experience_months,maximum_experience_months,salary_min,salary_max,salary_currency_code,salary_period_key,open_to_consultants,published_at,application_deadline,created_by)
 SELECT md5('talentra-scale-job-'||g)::uuid,
        '10000000-0000-4000-8000-000000000101'::uuid,
        '10000000-0000-4000-8000-000000000201'::uuid,
        'SCALE-JOB-'||lpad(g::text,7,'0'),
        CASE g%5 WHEN 0 THEN 'Graduate Software Engineer' WHEN 1 THEN 'Data Analyst' WHEN 2 THEN 'Frontend Engineer' WHEN 3 THEN 'Cloud Support Associate' ELSE 'Operations Specialist' END,
-       'Synthetic job requirement '||g||' for search and application query benchmarking.',
-       CASE g%4 WHEN 0 THEN 'job_category.professional_staffing' WHEN 1 THEN 'job_category.permanent' WHEN 2 THEN 'job_category.campus_fresher' ELSE 'job_category.general_staffing' END,
-       CASE g%4 WHEN 0 THEN 'employment_type.contract' WHEN 1 THEN 'employment_type.permanent' WHEN 2 THEN 'employment_type.internship' ELSE 'employment_type.temporary' END,
-       CASE g%3 WHEN 0 THEN 'work_arrangement.remote' WHEN 1 THEN 'work_arrangement.hybrid' ELSE 'work_arrangement.onsite' END,
+       CASE g%5
+        WHEN 0 THEN 'Develop backend APIs, maintain PostgreSQL workflows, and write automated tests with a product engineering team.'
+        WHEN 1 THEN 'Prepare SQL analyses, validate source data, and explain hiring and workforce trends to business partners.'
+        WHEN 2 THEN 'Build accessible React features, integrate service APIs, and collaborate on frontend quality and performance.'
+        WHEN 3 THEN 'Resolve Linux and cloud support cases, document root causes, and improve incident response runbooks.'
+        ELSE 'Coordinate hiring operations, maintain accurate records, and identify practical process improvements.' END,
+       CASE g%5 WHEN 0 THEN 'job_category.permanent' WHEN 1 THEN 'job_category.permanent'
+        WHEN 2 THEN 'job_category.professional_staffing' WHEN 3 THEN 'job_category.general_staffing'
+        ELSE 'job_category.general_staffing' END,
+       CASE g%5 WHEN 0 THEN 'employment_type.permanent' WHEN 1 THEN 'employment_type.permanent'
+        WHEN 2 THEN 'employment_type.contract' WHEN 3 THEN 'employment_type.contract'
+        ELSE 'employment_type.temporary' END,
+       CASE g%5 WHEN 0 THEN 'work_arrangement.hybrid' WHEN 1 THEN 'work_arrangement.hybrid'
+        WHEN 2 THEN 'work_arrangement.remote' WHEN 3 THEN 'work_arrangement.onsite'
+        ELSE 'work_arrangement.onsite' END,
        'job_status.published',
-       CASE g%4 WHEN 0 THEN 'seniority.entry' WHEN 1 THEN 'seniority.junior' WHEN 2 THEN 'seniority.mid' ELSE 'seniority.senior' END,
-       'IN', CASE g%5 WHEN 0 THEN 'Bengaluru' WHEN 1 THEN 'Hyderabad' WHEN 2 THEN 'Chennai' WHEN 3 THEN 'Pune' ELSE 'Remote' END,
-       1+(g%5), (g%48)*3, (g%48)*3+36, (g%3=0), now()-((g%90)::text||' days')::interval, now()+interval '30 days',
+       CASE g%5 WHEN 0 THEN 'seniority.entry' WHEN 1 THEN 'seniority.junior' WHEN 2 THEN 'seniority.junior'
+        WHEN 3 THEN 'seniority.entry' ELSE 'seniority.junior' END,
+       'IN', CASE g%5 WHEN 0 THEN 'Bengaluru' WHEN 1 THEN 'Hyderabad' WHEN 2 THEN 'Chennai' WHEN 3 THEN 'Pune' ELSE 'Delhi' END,
+       1+(g%4), CASE g%5 WHEN 0 THEN 0 WHEN 1 THEN 12 WHEN 2 THEN 6 WHEN 3 THEN 0 ELSE 12 END,
+       CASE g%5 WHEN 0 THEN 24 WHEN 1 THEN 36 WHEN 2 THEN 36 WHEN 3 THEN 12 ELSE 48 END,
+       400000+(g%6)*100000, 650000+(g%6)*150000, 'INR', 'salary_period.year',
+       (g%3=0), now()-((g%90)::text||' days')::interval, now()+interval '30 days',
        '10000000-0000-4000-8000-000000000001'::uuid
 FROM generate_series(1, :'job_count'::bigint) AS g
 ON CONFLICT(id) DO NOTHING;
@@ -103,7 +127,11 @@ FROM generate_series(1,LEAST(:'application_count'::bigint,1000)) AS g ON CONFLIC
 INSERT INTO sourcing.sourcing_request(id,tenant_id,job_requirement_id,requester_user_id,brief,target_count,due_at)
 SELECT md5('talentra-scale-sourcing-'||g)::uuid,'10000000-0000-4000-8000-000000000101'::uuid,
        md5('talentra-scale-job-'||(g*3))::uuid,'10000000-0000-4000-8000-000000000001'::uuid,
-       'Synthetic consultant sourcing brief '||g,1,now()+interval '14 days'
+       CASE g%3
+        WHEN 0 THEN 'Find an entry-level backend engineer with Python and PostgreSQL project experience.'
+        WHEN 1 THEN 'Source a data analyst with strong SQL, reporting, and stakeholder communication skills.'
+        ELSE 'Identify a frontend developer experienced in accessible React interfaces and API integration.'
+       END,1,now()+interval '14 days'
 FROM generate_series(1,LEAST((:'job_count'::bigint/3),1000)) AS g ON CONFLICT(id) DO NOTHING;
 INSERT INTO sourcing.consultant_engagement(id,tenant_id,sourcing_request_id,consultant_user_id,engagement_status_key,responded_at,accepted_at)
 SELECT md5('talentra-scale-engagement-'||g)::uuid,'10000000-0000-4000-8000-000000000101'::uuid,
@@ -120,8 +148,13 @@ FROM generate_series(1,LEAST((:'job_count'::bigint/3),:'candidate_count'::bigint
 INSERT INTO gig.gig_request(id,tenant_id,requester_organisation_id,public_id,title,description,service_category_key,request_status_key,
  start_at,end_at,capacity,pricing_type_key,price_amount,currency_code)
 SELECT md5('talentra-scale-gig-'||g)::uuid,'10000000-0000-4000-8000-000000000101'::uuid,
-       '10000000-0000-4000-8000-000000000201'::uuid,'SCALE-GIG-'||lpad(g::text,6,'0'),
-       'Synthetic gig request '||g,'Benchmark gig marketplace request.','gig_service_category.design','gig_request_status.open',
+       '10000000-0000-4000-8000-000000000201'::uuid,       'SCALE-GIG-'||lpad(g::text,6,'0'),
+       CASE g%3 WHEN 0 THEN 'Prepare a hiring funnel presentation' WHEN 1 THEN 'Review candidate profile data quality'
+        ELSE 'Design an accessible recruitment dashboard' END,
+       CASE g%3 WHEN 0 THEN 'Prepare a concise presentation of monthly application, interview, and offer metrics.'
+        WHEN 1 THEN 'Review sample candidate records for missing skills, inconsistent location values, and duplicate-like names.'
+        ELSE 'Create an accessible dashboard concept for tracking published roles and application progress.' END,
+       'gig_service_category.design','gig_request_status.open',
        now()+((g%90+10)::text||' days')::interval,now()+((g%90+11)::text||' days')::interval,
        1+(g%4),'gig_pricing_type.fixed',1000+(g%9000),'INR'
 FROM generate_series(1,1000) AS g ON CONFLICT(id) DO NOTHING;

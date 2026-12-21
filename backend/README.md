@@ -10,6 +10,6 @@ uvicorn app.main:app --reload
 ```
 
 ## Notes
-- `V001`–`V019` SQL migrations remain the sole authoritative schema source.
+- `V001`–`V021` SQL migrations remain the sole authoritative schema source. The checked-in ERD metadata snapshot currently ends at V019.
 - Never call `Base.metadata.create_all()` or run Alembic against Talentra tables.
 - Never connect the runtime API using `neondb_owner`.

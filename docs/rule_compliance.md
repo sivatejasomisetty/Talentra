@@ -1,6 +1,6 @@
 # Docket Rule Compliance and Milestone Evidence
 
-Status reviewed against the checked-in source on 2026-12-20. This is a static repository review only: no live Neon branch, migration ledger, runtime grants, database tests, large seed, or backup/restore run was inspected or executed. A script or test existing in Git is not a passing result.
+Status reviewed against the checked-in source on 2026-12-21. This is a static repository review only: no live Neon branch, verified local migration ledger, runtime grants, database tests, large seed, or backup/restore run was inspected or executed. A script or test existing in Git is not a passing result.
 
 ## Section 5 rule groups
 
@@ -33,7 +33,7 @@ Status reviewed against the checked-in source on 2026-12-20. This is a static re
 | 1-6: foundation, Profile and Jobs/Applications design | V001-V003 and architecture/data dictionary artifacts exist. | Design is present; full rule review and live validation remain. |
 | 7-10: Administration, Organisation, Gig design | V001-V004 and related security/workflow migrations exist. | Design is present; actor-specific negative tests remain incomplete. |
 | 11-14: Licences, Sourcing, Subscriptions design | V003/V005 and workflow migrations model these modules. | Design is present; concurrent device, subscription overlap, and sourcing-denial tests remain. |
-| 15-18: Notifications, Analytics, shared items | V006 and V013-V019 cover selected foundations; analytics currently has OLTP-backed views. | Partial: a star schema, complete coverage review, and signed compliance matrix remain. |
+| 15-18: Notifications, Analytics, shared items | V006 and V013-V019 cover selected foundations; V020-V021 add integrity fixes and campus/market tables; analytics currently has OLTP-backed views. | Partial: a star schema, complete coverage review, and signed compliance matrix remain. |
 | 19: seed data | `seed/demo_seed.sql` exists; `seed/scale_seed.sql` has large synthetic targets with safe wrapper defaults. | Demo fixture exists. Laptop-scale seed not run; generator does not represent every profile/module domain. |
 | 20: queries and validation | Functional, RLS, audit, concurrency, and gig SQL files plus twelve benchmark queries exist. | Scripts exist; execution evidence is not current in this report. |
 | 21: performance | `docs/benchmark_results.md` records demo-scale plans and timing. | Not complete: demo-only measurements do not satisfy laptop-scale percentiles, index before/after, or 10M/100M extrapolation. |
@@ -42,5 +42,5 @@ Status reviewed against the checked-in source on 2026-12-20. This is a static re
 
 ## Migration baseline warning
 
-The checked-in migrations and schema bundle end at V019. The pending-task note refers to V020, but no V020 migration is in this checkout. Do not infer the shared branch's state from Git: compare its migration ledger with the ordered files and obtain/review any missing migration before adding another version or applying role changes.
+The checked-in migrations reach V021, but the schema bundle and ERD metadata stop at V019. The local database and shared Neon migration ledgers were not verified in this review. Do not infer deployment state from Git: compare the intended isolated database's `public.tal_schema_migration` rows with the ordered files before applying migrations or role changes.
 

@@ -132,8 +132,8 @@ INSERT INTO billing.wallet(id,tenant_id,owner_organisation_id,currency_code,avai
 VALUES('00000000-0000-4000-8000-000000000901','00000000-0000-4000-8000-000000000102','00000000-0000-4000-8000-000000000202','INR',0)
 ON CONFLICT(id) DO NOTHING;
 WITH inserted AS (
- INSERT INTO billing.wallet_ledger_entry(wallet_id,entry_type_key,amount,balance_after,idempotency_key,request_hash,reference_type,reference_id,created_by)
- VALUES('00000000-0000-4000-8000-000000000901','wallet_entry_type.credit',5000,5000,'demo-opening-credit',encode(digest('demo-opening-credit','sha256'),'hex'),'demo','opening-balance','00000000-0000-4000-8000-000000000004')
+ INSERT INTO billing.wallet_ledger_entry(wallet_id,currency_code,entry_type_key,amount,balance_after,idempotency_key,request_hash,reference_type,reference_id,created_by)
+ VALUES('00000000-0000-4000-8000-000000000901','INR','wallet_entry_type.credit',5000,5000,'demo-opening-credit',encode(digest('demo-opening-credit','sha256'),'hex'),'demo','opening-balance','00000000-0000-4000-8000-000000000004')
  ON CONFLICT(wallet_id,idempotency_key) DO NOTHING RETURNING wallet_id
 )
 UPDATE billing.wallet w SET available_balance=5000,updated_at=now() FROM inserted i WHERE w.id=i.wallet_id;

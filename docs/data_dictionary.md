@@ -1,6 +1,6 @@
 # Talentra Database Data Dictionary
 
-> Generated from checked-in ERD metadata and schema SQL (schema bundle: V001 to V019; repository migrations: V001 to V022).
+> Generated from checked-in ERD metadata and schema SQL (schema bundle: V001 to V019; repository migrations: V001 to V024).
 > This is a checked-in snapshot, not a live Neon introspection. Confirm the target branch migration ledger before relying on it.
 
 ## Overview
@@ -39,9 +39,10 @@
 | Recruiter job scope | Recruiter access to job and candidate pipeline data requires an active assignment to that job. | RLS policy plus backend authorization | recruitment.job_team_member; migrations V007, V009 |
 | Consultant candidate access | Candidate submissions require an accepted sourcing engagement; candidate blocks must deny access. | Workflow trigger, grants, and backend policy | sourcing.consultant_engagement; sourcing.sourced_candidate; migrations V009, V011 |
 | Gig capacity and worker conflicts | Acceptances lock the request and update capacity atomically; an assigned worker cannot have overlapping active time windows. | Workflow function and GiST exclusion constraint | gig.accept_gig_application(); gig.gig_assignment; migrations V004, V017, V020 |
-| Wallet history and idempotency | Wallet changes use idempotency keys and append-only ledger entries; corrections use compensating entries. | Transactional function and least-privilege grants | billing.wallet_ledger_entry; billing.debit_wallet(); migrations V005, V010, V016 |
+| Wallet history and idempotency | Wallet changes use idempotency keys and append-only ledger entries; each entry currency must match its wallet, and corrections use compensating entries. | Transactional functions, append-only trigger, and composite currency foreign key | billing.wallet_ledger_entry; billing.debit_wallet(); migrations V005, V010, V016, V023-V024 |
 | Subscription periods do not overlap | Active subscription periods for a licence are prevented from overlapping. | GiST exclusion constraint | licensing.subscription_period; migration V005 |
-| Campus records stay tenant-scoped | Campus records are scoped to a university tenant; linked jobs retain their employer owner, and placement eligibility requires an active affiliation, live placement-purpose consent, and no candidate block. | Composite foreign keys, authorization trigger, and RLS policies | campus schema; migrations V021-V022 |
+| Campus records stay tenant-scoped | Campus records are scoped to a university tenant; linked jobs retain their employer owner, and placement eligibility requires an active affiliation, live placement-purpose consent, and no candidate block. | Composite foreign keys, authorization trigger, and RLS policies | campus schema; migrations V021-V023 |
+| Job and gig lifecycle transitions | Job updates require the next row version and a legal status transition; gig assignments allow only legal transitions, release capacity on cancellation, and may be rated only after completion. | Optimistic-lock and lifecycle triggers | recruitment.job_requirement; gig.gig_assignment; gig.gig_rating; migrations V023-V024 |
 | India phone format | For country code IN, phone values must use E.164 with the +91 dialing prefix. IN is the ISO country code, not the dialing prefix. | Documented policy only; country-to-prefix match is not enforced by the current DDL | identity.user_account.phone_country_code, phone_e164; profile.candidate_contact.contact_value |
 
 ### Analytics
@@ -55,7 +56,7 @@ The HTML table inspector shows captured schema metadata only. Row counts and dis
 | `analytics.v_application_pipeline` | Application counts by job and status, with first and latest submission timestamps. | `application_count, first_application_at, latest_application_at` |
 | `analytics.v_gig_request_capacity` | Gig request state, time window, capacity, accepted workers, and remaining capacity. | `capacity, accepted_count, remaining_capacity` |
 
-> **Snapshot coverage:** column details come from schema bundle V001 to V019; repository migrations currently run through V001 to V022. Refresh the ERD snapshot before treating objects added after the bundle as covered.
+> **Snapshot coverage:** column details come from schema bundle V001 to V019; repository migrations currently run through V001 to V024. Refresh the ERD snapshot before treating objects added after the bundle as covered.
 
 ## Schemas
 

@@ -13,7 +13,7 @@ VALUES
 ('00000000-0000-4000-8000-000000000714','00000000-0000-4000-8000-000000000102','00000000-0000-4000-8000-000000000712','00000000-0000-4000-8000-000000000701')
 ON CONFLICT(id) DO NOTHING;
 DO $$
-DECLARE v_assignment uuid;
+DECLARE v_assignment uuid; v_second_assignment uuid;
 BEGIN
  v_assignment:=gig.accept_gig_application('00000000-0000-4000-8000-000000000713','00000000-0000-4000-8000-000000000004');
  BEGIN
@@ -24,5 +24,42 @@ BEGIN
  IF (SELECT accepted_count FROM gig.gig_request WHERE id='00000000-0000-4000-8000-000000000712')<>0 THEN
   RAISE EXCEPTION 'Capacity increment was not rolled back after overlap violation';
  END IF;
+
+ BEGIN
+  INSERT INTO gig.gig_rating(gig_assignment_id,rater_user_id,rating,review_text)
+  VALUES(v_assignment,'00000000-0000-4000-8000-000000000004',5,'premature synthetic rating test');
+  RAISE EXCEPTION 'Expected rating before completion to fail';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+
+ UPDATE gig.gig_assignment
+ SET assignment_status_key='gig_assignment_status.in_progress'
+ WHERE id=v_assignment;
+ UPDATE gig.gig_assignment
+ SET assignment_status_key='gig_assignment_status.completed'
+ WHERE id=v_assignment;
+ INSERT INTO gig.gig_rating(gig_assignment_id,rater_user_id,rating,review_text)
+ VALUES(v_assignment,'00000000-0000-4000-8000-000000000004',5,'completed synthetic rating test');
+
+ v_second_assignment:=gig.accept_gig_application('00000000-0000-4000-8000-000000000714','00000000-0000-4000-8000-000000000004');
+ UPDATE gig.gig_assignment
+ SET assignment_status_key='gig_assignment_status.in_progress'
+ WHERE id=v_second_assignment;
+ UPDATE gig.gig_assignment
+ SET assignment_status_key='gig_assignment_status.cancelled'
+ WHERE id=v_second_assignment;
+
+ IF (SELECT accepted_count FROM gig.gig_request WHERE id='00000000-0000-4000-8000-000000000712')<>0
+    OR (SELECT request_status_key FROM gig.gig_request WHERE id='00000000-0000-4000-8000-000000000712')<>'gig_request_status.open' THEN
+  RAISE EXCEPTION 'Cancelled assignment did not release and reopen request capacity';
+ END IF;
+
+ BEGIN
+  UPDATE gig.gig_assignment
+  SET assignment_status_key='gig_assignment_status.assigned'
+  WHERE id=v_second_assignment;
+  RAISE EXCEPTION 'Expected cancelled assignment to remain terminal';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
 END $$;
 ROLLBACK;

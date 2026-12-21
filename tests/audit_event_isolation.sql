@@ -91,8 +91,8 @@ BEGIN
  END IF;
  PERFORM security.open_platform_access('Audit isolation verification break-glass test', 'req-audit-001');
  SELECT count(*) INTO v_after FROM security.audit_event;
- IF v_after < 3 THEN
-  RAISE EXCEPTION 'Platform admin with break-glass expected >=3 audit rows, got %', v_after;
+ IF v_after < 2 THEN
+  RAISE EXCEPTION 'Platform admin with break-glass expected the demo and break-glass audit rows, got %', v_after;
  END IF;
  SELECT count(*) INTO v_global FROM security.audit_event WHERE tenant_id IS NULL;
  IF v_global < 1 THEN

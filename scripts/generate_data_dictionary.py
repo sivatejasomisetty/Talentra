@@ -100,9 +100,9 @@ DOMAIN_RULES: list[dict[str, str]] = [
     },
     {
         "title": "Wallet history and idempotency",
-        "rule": "Wallet changes use idempotency keys and append-only ledger entries; corrections use compensating entries.",
-        "enforcement": "Transactional function and least-privilege grants",
-        "evidence": "billing.wallet_ledger_entry; billing.debit_wallet(); migrations V005, V010, V016",
+        "rule": "Wallet changes use idempotency keys and append-only ledger entries; each entry currency must match its wallet, and corrections use compensating entries.",
+        "enforcement": "Transactional functions, append-only trigger, and composite currency foreign key",
+        "evidence": "billing.wallet_ledger_entry; billing.debit_wallet(); migrations V005, V010, V016, V023-V024",
     },
     {
         "title": "Subscription periods do not overlap",
@@ -114,7 +114,13 @@ DOMAIN_RULES: list[dict[str, str]] = [
         "title": "Campus records stay tenant-scoped",
         "rule": "Campus records are scoped to a university tenant; linked jobs retain their employer owner, and placement eligibility requires an active affiliation, live placement-purpose consent, and no candidate block.",
         "enforcement": "Composite foreign keys, authorization trigger, and RLS policies",
-        "evidence": "campus schema; migrations V021-V022",
+        "evidence": "campus schema; migrations V021-V023",
+    },
+    {
+        "title": "Job and gig lifecycle transitions",
+        "rule": "Job updates require the next row version and a legal status transition; gig assignments allow only legal transitions, release capacity on cancellation, and may be rated only after completion.",
+        "enforcement": "Optimistic-lock and lifecycle triggers",
+        "evidence": "recruitment.job_requirement; gig.gig_assignment; gig.gig_rating; migrations V023-V024",
     },
     {
         "title": "India phone format",

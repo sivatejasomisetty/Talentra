@@ -88,8 +88,6 @@ ALTER TABLE billing.wallet_ledger_entry
     ADD COLUMN currency_code char(3) REFERENCES master.currency(currency_code);
 
 -- Temporarily bypass V023 append-only trigger to backfill currency_code on existing rows
-BEGIN;
-
 ALTER TABLE billing.wallet_ledger_entry
     DISABLE TRIGGER trg_wallet_ledger_immutable;
 
@@ -107,8 +105,6 @@ ALTER TABLE billing.wallet_ledger_entry
     ADD CONSTRAINT fk_wallet_ledger_wallet_currency
         FOREIGN KEY (wallet_id, currency_code)
         REFERENCES billing.wallet(id, currency_code) ON DELETE RESTRICT;
-
-COMMIT;
 
 -- Sync debit_wallet() and credit_wallet() to populate currency_code
 CREATE OR REPLACE FUNCTION billing.debit_wallet(

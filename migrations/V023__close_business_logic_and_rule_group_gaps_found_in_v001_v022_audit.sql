@@ -1,4 +1,4 @@
--- V023: Close business-logic and Rule-Group gaps found in V001-V022 audit.
+-- V023: Close business-logic and rule-group gaps found in the V001-V022 audit.
 
 -- 1) Attach missing set_updated_at() trigger to communication.notification_preference
 DROP TRIGGER IF EXISTS trg_notification_preference_set_updated_at ON communication.notification_preference;

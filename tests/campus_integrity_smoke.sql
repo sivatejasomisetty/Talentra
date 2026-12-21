@@ -13,14 +13,17 @@ DECLARE
     v_grant_id uuid;
 BEGIN
     INSERT INTO campus.placement_drive(
-        id, tenant_id, drive_code, title, job_requirement_id, job_owner_tenant_id
+        id, tenant_id, drive_code, title, job_requirement_id, job_owner_tenant_id,
+        min_cgpa, max_active_backlogs
     ) VALUES (
         v_drive_id,
         '00000000-0000-4000-8000-000000000101',
         'TEST-CROSS-TENANT-DRIVE',
         'Cross-tenant job ownership test',
         '00000000-0000-4000-8000-000000000401',
-        '00000000-0000-4000-8000-000000000102'
+        '00000000-0000-4000-8000-000000000102',
+        7.50,
+        2
     );
 
     BEGIN
@@ -135,7 +138,7 @@ BEGIN
 
     INSERT INTO campus.placement_eligibility(
         id, tenant_id, placement_drive_id, academic_batch_id, candidate_profile_id,
-        candidate_tenant_affiliation_id, candidate_access_grant_id
+        candidate_tenant_affiliation_id, candidate_access_grant_id, cgpa, active_backlogs
     ) VALUES (
         v_eligibility_id,
         '00000000-0000-4000-8000-000000000101',
@@ -143,8 +146,52 @@ BEGIN
         v_batch_id,
         '00000000-0000-4000-8000-000000000301',
         v_affiliation_id,
-        v_grant_id
+        v_grant_id,
+        8.20,
+        1
     );
+
+    BEGIN
+        INSERT INTO campus.placement_eligibility(
+            tenant_id, placement_drive_id, academic_batch_id, candidate_profile_id,
+            candidate_tenant_affiliation_id, candidate_access_grant_id,
+            cgpa, active_backlogs, eligibility_status
+        ) VALUES (
+            '00000000-0000-4000-8000-000000000101',
+            v_drive_id,
+            v_batch_id,
+            '00000000-0000-4000-8000-000000000301',
+            v_affiliation_id,
+            v_grant_id,
+            7.49,
+            1,
+            'eligible'
+        );
+        RAISE EXCEPTION 'Expected below-cutoff CGPA to fail';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+
+    BEGIN
+        INSERT INTO campus.placement_eligibility(
+            tenant_id, placement_drive_id, academic_batch_id, candidate_profile_id,
+            candidate_tenant_affiliation_id, candidate_access_grant_id,
+            cgpa, active_backlogs, eligibility_status
+        ) VALUES (
+            '00000000-0000-4000-8000-000000000101',
+            v_drive_id,
+            v_batch_id,
+            '00000000-0000-4000-8000-000000000301',
+            v_affiliation_id,
+            v_grant_id,
+            8.00,
+            3,
+            'eligible'
+        );
+        RAISE EXCEPTION 'Expected excess active backlogs to fail';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
 
     BEGIN
         INSERT INTO campus.placement_eligibility(

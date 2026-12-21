@@ -31,7 +31,7 @@ Neon project
   benchmark                 -> disposable large-volume test branch (or local PostgreSQL)
 ```
 
-**Never edit a migration after it has been applied anywhere.** Add a new migration using the next unused version only after comparing the repository files with `public.tal_schema_migration` on the intended development branch. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory currently ends at V022. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for V020-V022 objects.
+**Never edit a migration after it has been applied anywhere.** Add a new migration using the next unused version only after comparing the repository files with `public.tal_schema_migration` on the intended development branch. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory currently ends at V024. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for V020-V024 objects.
 
 Open [the interactive data dictionary](docs/data_dictionary.html) in a browser to browse the captured columns and open a table-details dialog with its keys, indexes, checks, and RLS status. It is a static schema snapshot; row counts and storage size are intentionally not presented as live values.
 
@@ -145,6 +145,8 @@ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/business_workflow_smoke.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/rls_isolation.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/concurrency_and_integrity.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/gig_overlap_test.sql
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/campus_integrity_smoke.sql
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/audit_event_isolation.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f benchmarks/row_counts.sql
 ```
 
@@ -155,6 +157,9 @@ Expected signals:
 - RLS tests change identity/tenant context and confirm that a recruiter cannot browse all candidates, a TPO only sees explicitly granted applications, and a candidate sees their own profile.
 - Wallet idempotency debits once for a repeated request ID and rejects re-use with a different request hash.
 - Gig-overlap test accepts one assignment and rejects an overlapping assignment for the same worker without incrementing the second request's accepted count.
+- Campus integrity checks reject placement eligibility below the placement drive's CGPA/backlog cutoffs.
+- Concurrency/integrity checks cover job row-version transitions, wallet-currency matching, and append-only history; gig-overlap checks cover rating only after completion and capacity release on cancellation.
+- Audit-event isolation checks exercise tenant boundaries, write restrictions, and break-glass visibility.
 
 Some tests use the demo IDs and are not designed to run after a large benchmark seed on the same branch. Use separate demo and benchmark branches.
 

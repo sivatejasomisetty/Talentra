@@ -55,8 +55,8 @@ ON CONFLICT DO NOTHING;
 INSERT INTO billing.wallet(id,tenant_id,owner_organisation_id,currency_code,available_balance)
 VALUES('10000000-0000-4000-8000-000000000901','10000000-0000-4000-8000-000000000101','10000000-0000-4000-8000-000000000201','INR',1000000)
 ON CONFLICT(id) DO NOTHING;
-INSERT INTO billing.wallet_ledger_entry(wallet_id,entry_type_key,amount,balance_after,idempotency_key,request_hash,reference_type,reference_id,created_by)
-VALUES('10000000-0000-4000-8000-000000000901','wallet_entry_type.credit',1000000,1000000,'benchmark-opening-credit',encode(digest('benchmark-opening-credit-v1','sha256'),'hex'),'benchmark','opening-balance','10000000-0000-4000-8000-000000000001')
+INSERT INTO billing.wallet_ledger_entry(wallet_id,currency_code,entry_type_key,amount,balance_after,idempotency_key,request_hash,reference_type,reference_id,created_by)
+VALUES('10000000-0000-4000-8000-000000000901','INR','wallet_entry_type.credit',1000000,1000000,'benchmark-opening-credit',encode(digest('benchmark-opening-credit-v1','sha256'),'hex'),'benchmark','opening-balance','10000000-0000-4000-8000-000000000001')
 ON CONFLICT(wallet_id,idempotency_key) DO NOTHING;
 INSERT INTO gig.gig_service_offering(gig_worker_profile_id,category_key,title,description,rate_amount,currency_code,rate_unit_key)
 VALUES('10000000-0000-4000-8000-000000000701','gig_service_category.design','Hiring analytics presentation design','Design an accessible presentation for a hiring funnel review.',1500,'INR','gig_rate_unit.hour')

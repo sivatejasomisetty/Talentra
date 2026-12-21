@@ -66,6 +66,163 @@ SCHEMA_ORDER = [
     "public",
 ]
 
+DOMAIN_RULES: list[dict[str, str]] = [
+    {
+        "title": "Canonical person-owned candidate profile",
+        "rule": "A user has at most one canonical candidate profile; university and employer data stays tenant-owned.",
+        "enforcement": "Database constraint and tenant model",
+        "evidence": "profile.candidate_profile.user_account_id UNIQUE; tenant_id-scoped workspace tables",
+    },
+    {
+        "title": "One canonical application per hiring relationship",
+        "rule": "Applications belong to the job-owning tenant. University visibility uses explicit candidate-approved grants, not duplicate application rows.",
+        "enforcement": "Foreign keys, uniqueness, RLS, and workflow policy",
+        "evidence": "recruitment.application; application_visibility_grant; migrations V002-V003, V015",
+    },
+    {
+        "title": "Recruiter job scope",
+        "rule": "Recruiter access to job and candidate pipeline data requires an active assignment to that job.",
+        "enforcement": "RLS policy plus backend authorization",
+        "evidence": "recruitment.job_team_member; migrations V007, V009",
+    },
+    {
+        "title": "Consultant candidate access",
+        "rule": "Candidate submissions require an accepted sourcing engagement; candidate blocks must deny access.",
+        "enforcement": "Workflow trigger, grants, and backend policy",
+        "evidence": "sourcing.consultant_engagement; sourcing.sourced_candidate; migrations V009, V011",
+    },
+    {
+        "title": "Gig capacity and worker conflicts",
+        "rule": "Acceptances lock the request and update capacity atomically; an assigned worker cannot have overlapping active time windows.",
+        "enforcement": "Workflow function and GiST exclusion constraint",
+        "evidence": "gig.accept_gig_application(); gig.gig_assignment; migrations V004, V017, V020",
+    },
+    {
+        "title": "Wallet history and idempotency",
+        "rule": "Wallet changes use idempotency keys and append-only ledger entries; corrections use compensating entries.",
+        "enforcement": "Transactional function and least-privilege grants",
+        "evidence": "billing.wallet_ledger_entry; billing.debit_wallet(); migrations V005, V010, V016",
+    },
+    {
+        "title": "Subscription periods do not overlap",
+        "rule": "Active subscription periods for a licence are prevented from overlapping.",
+        "enforcement": "GiST exclusion constraint",
+        "evidence": "licensing.subscription_period; migration V005",
+    },
+    {
+        "title": "Campus records stay tenant-scoped",
+        "rule": "Campus departments, programs, batches, placement drives, and eligibility rows are scoped to a university tenant.",
+        "enforcement": "Tenant foreign keys and RLS policies",
+        "evidence": "campus schema; migration V021",
+    },
+    {
+        "title": "India phone format",
+        "rule": "For country code IN, phone values must use E.164 with the +91 dialing prefix. IN is the ISO country code, not the dialing prefix.",
+        "enforcement": "Documented policy only; country-to-prefix match is not enforced by the current DDL",
+        "evidence": "identity.user_account.phone_country_code, phone_e164; profile.candidate_contact.contact_value",
+    },
+]
+
+ANALYTICS_VIEWS: list[dict[str, str]] = [
+    {
+        "name": "analytics.v_job_funnel",
+        "purpose": "Application volume and shortlist, interview, offer, and join counts by tenant and job.",
+        "measure": "total_applications, shortlisted, interviews, offers, joined",
+    },
+    {
+        "name": "analytics.v_application_pipeline",
+        "purpose": "Application counts by job and status, with first and latest submission timestamps.",
+        "measure": "application_count, first_application_at, latest_application_at",
+    },
+    {
+        "name": "analytics.v_gig_request_capacity",
+        "purpose": "Gig request state, time window, capacity, accepted workers, and remaining capacity.",
+        "measure": "capacity, accepted_count, remaining_capacity",
+    },
+]
+
+ANALYTICS_QUERIES: list[dict[str, str]] = [
+    {
+        "title": "Recruitment funnel by job",
+        "description": "Compare application volume and progression through shortlist, interview, offer, and joining.",
+        "sql": """SELECT tenant_id, job_requirement_id, total_applications, shortlisted,
+       interviews, offers, joined
+FROM analytics.v_job_funnel
+ORDER BY total_applications DESC
+LIMIT 50;""",
+    },
+    {
+        "title": "Application pipeline by status",
+        "description": "Inspect status mix and submission recency for each job.",
+        "sql": """SELECT tenant_id, job_requirement_id, application_status_key, application_count,
+       first_application_at, latest_application_at
+FROM analytics.v_application_pipeline
+ORDER BY latest_application_at DESC NULLS LAST
+LIMIT 100;""",
+    },
+    {
+        "title": "Open gig capacity",
+        "description": "Find upcoming open gigs and their remaining worker capacity.",
+        "sql": """SELECT tenant_id, gig_request_id, title, capacity, accepted_count,
+       remaining_capacity, start_at, end_at
+FROM analytics.v_gig_request_capacity
+WHERE request_status_key = 'gig_request_status.open'
+  AND start_at > now()
+ORDER BY start_at
+LIMIT 100;""",
+    },
+    {
+        "title": "Duplicate-like candidate names",
+        "description": "A data-quality check useful for the synthetic benchmark; names are deliberately repeated.",
+        "sql": """SELECT lower(full_name) AS normalized_name, count(*) AS profile_count
+FROM profile.candidate_profile
+GROUP BY lower(full_name)
+HAVING count(*) > 1
+ORDER BY profile_count DESC
+LIMIT 100;""",
+    },
+    {
+        "title": "Profile access by purpose, last 30 days",
+        "description": "Review recent candidate-profile access events by tenant and access type.",
+        "sql": """SELECT tenant_id, access_type_key, count(*) AS access_count
+FROM recruitment.profile_access_event
+WHERE occurred_at >= now() - interval '30 days'
+GROUP BY tenant_id, access_type_key
+ORDER BY access_count DESC;""",
+    },
+    {
+        "title": "Campus placement outcomes (V021)",
+        "description": "Summarize evaluated candidates by tenant, placement drive, and eligibility status. Requires migration V021.",
+        "sql": """SELECT pd.tenant_id, pd.drive_code, pd.title, pe.eligibility_status,
+       count(*) AS candidate_count, round(avg(pe.cgpa), 2) AS average_cgpa
+FROM campus.placement_drive pd
+JOIN campus.placement_eligibility pe
+  ON pe.placement_drive_id = pd.id AND pe.tenant_id = pd.tenant_id
+GROUP BY pd.tenant_id, pd.drive_code, pd.title, pe.eligibility_status
+ORDER BY pd.tenant_id, pd.drive_code, pe.eligibility_status;""",
+    },
+    {
+        "title": "India salary benchmarks (V021)",
+        "description": "Compare compensation percentiles by role, city, experience band, and reporting period. Requires migration V021.",
+        "sql": """SELECT role_title, city, experience_band, currency_code, period_label,
+       p25_amount, p50_amount, p75_amount, sample_size
+FROM market.salary_benchmark
+WHERE country_code = 'IN'
+ORDER BY period_label DESC, role_title, city NULLS FIRST
+LIMIT 100;""",
+    },
+    {
+        "title": "Trending demand by snapshot (V021)",
+        "description": "Inspect ranked skills, roles, cities, and industries for a selected market snapshot. Requires migration V021.",
+        "sql": """SELECT snapshot_date, entity_type, entity_key, country_code,
+       demand_count, growth_pct, rank_position
+FROM market.trending_snapshot
+WHERE country_code = 'IN'
+ORDER BY snapshot_date DESC, rank_position
+LIMIT 100;""",
+    },
+]
+
 
 def migration_ranges() -> tuple[str, str]:
     versions = sorted(
@@ -442,9 +599,47 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
         "- The current `identity.user_account` check validates generic E.164 syntax but does not check the country/prefix pair. `profile.candidate_contact.contact_value` is free text and has no phone-specific database validation. The India rule is documented policy, not yet a database-enforced constraint.",
         "- Nullable reasons and sensitivity labels are generated using column metadata and naming heuristics. They are present for each documented column, but a domain owner must review their meaning; generated annotations are not proof of policy compliance.",
         "",
+        "## Rules and Analytics",
+        "",
+        "### Required attributes",
+        "",
+        "`NOT NULL` columns are required in stored rows. A column is listed as **Must supply** only when it is `NOT NULL` and has no database default or identity generation; **Database supplies** fields can be omitted from an INSERT. Nullable fields are optional. These rules describe the checked-in schema snapshot, not validation of live records.",
+        "",
+        "### Domain rule catalog",
+        "",
+        "| Rule | Invariant | Enforcement | Evidence |",
+        "| --- | --- | --- | --- |",
+    ]
+    for rule in DOMAIN_RULES:
+        md_lines.append(
+            f"| {rule['title']} | {rule['rule']} | {rule['enforcement']} | {rule['evidence']} |"
+        )
+    md_lines.extend(
+        [
+            "",
+            "### Analytics",
+            "",
+            "The interactive HTML computes schema-level requiredness, nullability, sensitivity, and constraint coverage from this static metadata. It does not connect to a database or calculate live business totals. Copy the read-only SQL examples in the HTML and run them against a database to analyze its current rows; query results remain subject to the caller's RLS and grants.",
+            "",
+            "| View | Purpose | Measures |",
+            "| --- | --- | --- |",
+        ]
+    )
+    for view in ANALYTICS_VIEWS:
+        md_lines.append(f"| `{view['name']}` | {view['purpose']} | `{view['measure']}` |")
+    md_lines.extend(
+        [
+            "",
+            f"> **Snapshot coverage:** required-attribute details come from schema bundle {snapshot_range}; repository migrations currently run through {repository_range}. Refresh the ERD snapshot before treating objects added after the bundle as covered.",
+            "",
+        ]
+    )
+    md_lines.extend(
+        [
         "## Schemas",
         "",
-    ]
+        ]
+    )
 
     for s in ordered_schemas:
         s_tables = tables_by_schema[s]
@@ -542,6 +737,11 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                         "name": c_name,
                         "type": dtype,
                         "nullable": bool(col.get("nullable")),
+                        "insertRequired": (
+                            not bool(col.get("nullable"))
+                            and not bool(col.get("default"))
+                            and not bool(col.get("is_identity"))
+                        ),
                         "nullReason": null_reason,
                         "isPk": is_pk,
                         "fkTarget": fk_target,
@@ -581,6 +781,9 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
         },
         "snapshotRange": snapshot_range,
         "repositoryRange": repository_range,
+        "domainRules": DOMAIN_RULES,
+        "analyticsViews": ANALYTICS_VIEWS,
+        "analyticsQueries": ANALYTICS_QUERIES,
         "schemas": structured_schemas,
     }
     return payload, "\n".join(md_lines)
@@ -646,6 +849,76 @@ def build_html(payload: dict[str, Any]) -> str:
       padding: 12px 14px;
       margin-bottom: 18px;
     }}
+    .section-card {{
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 20px 0;
+    }}
+    .section-card h2 {{ margin: 0 0 6px; font-size: 1.2rem; }}
+    .section-intro {{ color: var(--muted); margin: 0 0 14px; font-size: 0.88rem; }}
+    .notice {{
+      border-left: 4px solid var(--amber);
+      background: rgba(251,191,36,0.08);
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin: 10px 0 16px;
+      font-size: 0.86rem;
+    }}
+    .rule-grid, .analytics-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      margin: 12px 0 18px;
+    }}
+    .rule-card, .analytics-card {{
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--panel-2);
+      padding: 12px;
+      min-width: 0;
+    }}
+    .rule-card h3, .analytics-card h3 {{ font-size: 0.95rem; margin: 0 0 6px; }}
+    .rule-card p, .analytics-card p {{ margin: 6px 0; font-size: 0.83rem; }}
+    .required-controls {{ display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }}
+    .required-controls input, .required-controls select {{
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }}
+    .required-controls input {{ flex: 1; min-width: 230px; }}
+    .required-table {{
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin: 8px 0;
+      overflow: hidden;
+    }}
+    .required-table summary {{
+      padding: 10px 12px;
+      background: var(--panel-2);
+      cursor: pointer;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }}
+    .required-table table {{ min-width: 700px; }}
+    .table-scroll {{ overflow-x: auto; }}
+    .query-card pre {{
+      white-space: pre-wrap;
+      overflow-x: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 0.78rem;
+    }}
+    .query-actions {{ display: flex; align-items: center; gap: 10px; }}
+    .query-status {{ font-size: 0.78rem; color: var(--muted); }}
+    .bar-row {{ display: grid; grid-template-columns: 130px 1fr 44px; gap: 8px; align-items: center; margin: 7px 0; font-size: 0.8rem; }}
+    .bar-track {{ height: 9px; background: var(--bg); border-radius: 8px; overflow: hidden; }}
+    .bar-fill {{ height: 100%; background: var(--accent); }}
     .stats {{
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -767,6 +1040,7 @@ def build_html(payload: dict[str, Any]) -> str:
       .layout {{ grid-template-columns: 1fr; }}
       aside {{ position: static; height: auto; }}
     }}
+    .nav-link {{ text-decoration: none; }}
   </style>
 </head>
 <body>
@@ -774,13 +1048,38 @@ def build_html(payload: dict[str, Any]) -> str:
     <aside>
       <div style="font-weight:700; font-size:1.05rem; margin-bottom:4px;">Talentra Data Dictionary</div>
       <div class="muted" style="font-size:0.8rem; margin-bottom:14px;">PostgreSQL 18 · schema {snapshot_range}</div>
+      <a class="schema-btn nav-link" href="#rules-analytics">Rules &amp; Analytics</a>
       <button class="schema-btn active" data-schema="ALL"><span>All Schemas</span><span id="cnt-all" class="muted"></span></button>
       <div id="schema-nav"></div>
     </aside>
     <main>
       <h1>Talentra Database Data Dictionary</h1>
       <div class="subtitle">Plain-English catalog of checked-in schema metadata: {snapshot_range}; repository migrations: {repository_range}. This is not a live Neon snapshot.</div>
-      <div class="domain-rules"><strong>India phone rule:</strong> when the ISO country is <code>IN</code>, E.164 phone values must begin with <code>+91</code>. <strong>Current gap:</strong> the checked-in table constraint validates generic E.164 syntax but does not compare the country field with the prefix; candidate contact values are free text. Treat this as a documented rule until a reviewed migration and tests enforce it.</div>
+      <div class="domain-rules"><strong>India phone rule:</strong> when the ISO country is <code>IN</code>, E.164 phone values must begin with <code>+91</code>. This country-to-prefix rule is documented policy, not enforced by the current schema. Use the rules catalog below to distinguish database-enforced invariants from application policy.</div>
+      <section id="rules-analytics" class="section-card">
+        <h2>Rules &amp; Analytics</h2>
+        <p class="section-intro">Required-on-insert attributes, business-rule enforcement status, and practical analytics for the database team.</p>
+        <div class="notice"><strong>Static snapshot:</strong> the dictionary metadata covers {snapshot_range}, while repository migrations run through {repository_range}. Rules and required fields introduced after the snapshot may be missing below. Metadata analytics run locally in this page; business SQL examples are provided to copy and run against a database. This page does not connect to Neon and does not show live row counts.</div>
+        <h3>Schema analytics</h3>
+        <div class="stats" id="schema-analytics"></div>
+        <div id="sensitivity-chart" aria-label="Column sensitivity distribution"></div>
+        <h3>Required attributes by table</h3>
+        <p class="section-intro"><strong>Must supply</strong> means NOT NULL with no default or identity. <strong>Database supplies</strong> means NOT NULL but generated/defaulted. Nullable columns are optional. The inventory excludes views.</p>
+        <div class="required-controls">
+          <input id="required-search" type="search" placeholder="Filter required attributes by schema, table, column, or type..." />
+          <select id="required-schema"><option value="ALL">All schemas</option></select>
+        </div>
+        <div id="required-results" class="muted" style="font-size:0.84rem; margin-bottom:8px;"></div>
+        <div id="required-attributes"></div>
+        <h3>Business rules and enforcement</h3>
+        <p class="section-intro">These summaries are based on the checked-in migrations and policy notes. RLS is defense in depth; backend authentication and authorization remain required.</p>
+        <div id="rule-catalog" class="rule-grid"></div>
+        <h3>Business analytics views</h3>
+        <div id="analytics-views" class="analytics-grid"></div>
+        <h3>Read-only SQL examples</h3>
+        <p class="section-intro">Run these examples with a role authorized for the underlying data. Results depend on the target branch, loaded rows, and RLS policies.</p>
+        <div id="analytics-queries" class="analytics-grid"></div>
+      </section>
       <div class="stats" id="stats"></div>
       <div class="controls">
         <input id="search" type="search" placeholder="Search table, column, FK target, or description (e.g. salary_min, idempotency_key, audit_event)..." />
@@ -828,9 +1127,9 @@ def build_html(payload: dict[str, Any]) -> str:
         `<button class="schema-btn" data-schema="${{sc.schema}}"><span>${{sc.schema}}</span><span class="muted">${{sc.tables.length}}</span></button>`
       ).join("");
 
-      document.querySelectorAll(".schema-btn").forEach(btn => {{
+      document.querySelectorAll("button.schema-btn[data-schema]").forEach(btn => {{
         btn.addEventListener("click", () => {{
-          document.querySelectorAll(".schema-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll("button.schema-btn[data-schema]").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
           activeSchema = btn.dataset.schema;
           render();
@@ -849,7 +1148,135 @@ def build_html(payload: dict[str, Any]) -> str:
       document.getElementById("search").addEventListener("input", render);
       document.getElementById("sens-filter").addEventListener("change", render);
       document.getElementById("export-csv").addEventListener("click", exportCsv);
+      document.getElementById("required-search").addEventListener("input", renderRequiredAttributes);
+      document.getElementById("required-schema").addEventListener("change", renderRequiredAttributes);
+      renderSchemaAnalytics();
+      renderRequiredAttributes();
+      renderRuleCatalog();
+      renderAnalyticsCatalog();
       render();
+    }}
+
+    function getBaseTables() {{
+      return DICT.schemas.flatMap(sc => sc.tables.filter(t => t.kind === "BASE TABLE"));
+    }}
+
+    function renderSchemaAnalytics() {{
+      const baseTables = getBaseTables();
+      const baseColumns = baseTables.flatMap(t => t.columns);
+      const allColumns = DICT.schemas.flatMap(sc => sc.tables.flatMap(t => t.columns));
+      const requiredInputs = baseColumns.filter(c => !c.nullable && c.insertRequired).length;
+      const dbSupplied = baseColumns.filter(c => !c.nullable && !c.insertRequired).length;
+      const nullable = baseColumns.filter(c => c.nullable).length;
+      const checks = baseTables.reduce((n, t) => n + t.checks.length, 0);
+      const exclusions = baseTables.reduce((n, t) => n + t.exclusions.length, 0);
+      const rlsTables = baseTables.filter(t => t.rls.includes("Enabled")).length;
+      document.getElementById("schema-analytics").innerHTML = [
+        ["Must-supply fields", requiredInputs],
+        ["Database-supplied required", dbSupplied],
+        ["Nullable table fields", nullable],
+        ["Tables with RLS enabled", rlsTables],
+        ["Checks + exclusions", checks + exclusions],
+      ].map(([label, value]) => `<div class="stat"><div class="stat-val">${{value}}</div><div class="stat-lbl">${{label}}</div></div>`).join("");
+
+      const sensitivity = {{}};
+      for (const column of allColumns) sensitivity[column.sensitivity] = (sensitivity[column.sensitivity] || 0) + 1;
+      const max = Math.max(1, ...Object.values(sensitivity));
+      document.getElementById("sensitivity-chart").innerHTML =
+        `<div class="muted" style="font-size:0.8rem; margin:4px 0;">Column sensitivity distribution (includes view columns)</div>` +
+        Object.entries(sensitivity).sort((a, b) => b[1] - a[1]).map(([label, value]) =>
+          `<div class="bar-row"><span>${{esc(label)}}</span><div class="bar-track"><div class="bar-fill" style="width:${{Math.round(value / max * 100)}}%"></div></div><span>${{value}}</span></div>`
+        ).join("");
+
+      const schemaSelect = document.getElementById("required-schema");
+      schemaSelect.innerHTML = `<option value="ALL">All schemas</option>` + DICT.schemas.map(sc =>
+        `<option value="${{esc(sc.schema)}}">${{esc(sc.schema)}}</option>`
+      ).join("");
+    }}
+
+    function renderRequiredAttributes() {{
+      const query = document.getElementById("required-search").value.trim().toLowerCase();
+      const schemaFilter = document.getElementById("required-schema").value;
+      const matchingTables = [];
+      for (const sc of DICT.schemas) {{
+        if (schemaFilter !== "ALL" && sc.schema !== schemaFilter) continue;
+        for (const table of sc.tables) {{
+          if (table.kind !== "BASE TABLE") continue;
+          const required = table.columns.filter(c => !c.nullable);
+          const matching = required.filter(c => {{
+            if (!query) return true;
+            return [table.fqName, c.name, c.type, c.description].some(v => String(v).toLowerCase().includes(query));
+          }});
+          if (matching.length) matchingTables.push({{ table, columns: matching }});
+        }}
+      }}
+      const fieldCount = matchingTables.reduce((n, item) => n + item.columns.length, 0);
+      document.getElementById("required-results").textContent =
+        `Showing ${{fieldCount}} required row attributes across ${{matchingTables.length}} tables`;
+      document.getElementById("required-attributes").innerHTML = matchingTables.map(({{
+        table, columns
+      }}) => {{
+        const mustSupply = columns.filter(c => c.insertRequired).length;
+        const supplied = columns.length - mustSupply;
+        return `<details class="required-table">
+          <summary>${{esc(table.fqName)}} — ${{mustSupply}} must supply, ${{supplied}} database-supplied</summary>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Attribute</th><th>Type</th><th>Insert rule</th><th>Keys/default</th><th>Meaning</th></tr></thead>
+            <tbody>${{columns.map(c => `<tr>
+              <td><code>${{esc(c.name)}}</code></td>
+              <td><code>${{esc(c.type)}}</code></td>
+              <td>${{c.insertRequired ? '<span class="badge b-per">Must supply</span>' : '<span class="badge b-rls">Database supplies</span>'}}</td>
+              <td>${{c.isPk ? '<span class="badge b-pk">PK</span> ' : ''}}${{c.fkTarget ? `<span class="badge b-fk">FK</span> ` : ''}}${{c.isUnique ? '<span class="badge b-uq">UNIQUE</span> ' : ''}}${{c.default ? `<span class="muted">DEFAULT ${{esc(c.default)}}</span>` : c.isIdentity ? '<span class="muted">IDENTITY</span>' : ''}}</td>
+              <td>${{esc(c.description)}}</td>
+            </tr>`).join("")}}</tbody>
+          </table></div>
+        </details>`;
+      }}).join("") || `<div class="muted">No required attributes match this filter.</div>`;
+    }}
+
+    function renderRuleCatalog() {{
+      document.getElementById("rule-catalog").innerHTML = DICT.domainRules.map(rule => {{
+        const isDocumented = rule.enforcement.toLowerCase().includes("documented policy only");
+        return `<article class="rule-card">
+          <h3>${{esc(rule.title)}}</h3>
+          <p>${{esc(rule.rule)}}</p>
+          <p><span class="badge ${{isDocumented ? "b-per" : "b-rls"}}">${{esc(rule.enforcement)}}</span></p>
+          <p class="muted"><strong>Evidence:</strong> ${{esc(rule.evidence)}}</p>
+        </article>`;
+      }}).join("");
+    }}
+
+    function renderAnalyticsCatalog() {{
+      document.getElementById("analytics-views").innerHTML = DICT.analyticsViews.map(view => `
+        <article class="analytics-card">
+          <h3><code>${{esc(view.name)}}</code></h3>
+          <p>${{esc(view.purpose)}}</p>
+          <p class="muted"><strong>Measures:</strong> ${{esc(view.measure)}}</p>
+        </article>
+      `).join("");
+      document.getElementById("analytics-queries").innerHTML = DICT.analyticsQueries.map((query, index) => `
+        <article class="analytics-card query-card">
+          <h3>${{esc(query.title)}}</h3>
+          <p>${{esc(query.description)}}</p>
+          <pre><code>${{esc(query.sql)}}</code></pre>
+          <div class="query-actions">
+            <button class="pill copy-query" data-query="${{index}}">Copy read-only SQL</button>
+            <span class="query-status" id="query-status-${{index}}" aria-live="polite"></span>
+          </div>
+        </article>
+      `).join("");
+      document.querySelectorAll(".copy-query").forEach(button => {{
+        button.addEventListener("click", async event => {{
+          const index = Number(event.currentTarget.dataset.query);
+          const status = document.getElementById(`query-status-${{index}}`);
+          try {{
+            await navigator.clipboard.writeText(DICT.analyticsQueries[index].sql);
+            status.textContent = "Copied.";
+          }} catch (error) {{
+            status.textContent = `Copy failed: ${{error instanceof Error ? error.message : String(error)}}`;
+          }}
+        }});
+      }});
     }}
 
     function getFiltered() {{

@@ -1,6 +1,6 @@
 # Talentra Database Data Dictionary
 
-> Generated from checked-in ERD metadata and schema SQL (schema bundle: V001 to V019; repository migrations: V001 to V019).
+> Generated from checked-in ERD metadata and schema SQL (schema bundle: V001 to V019; repository migrations: V001 to V021).
 > This is a checked-in snapshot, not a live Neon introspection. Confirm the target branch migration ledger before relying on it.
 
 ## Overview
@@ -27,6 +27,38 @@
 - Phone numbers are stored as E.164 values, including the international dialing prefix. When `phone_country_code` is `IN` (ISO 3166-1 alpha-2), `phone_e164` must start with `+91`; store `IN` in the country field, not `91` or `+91`. Do not apply the India prefix rule to users whose country is not `IN`.
 - The current `identity.user_account` check validates generic E.164 syntax but does not check the country/prefix pair. `profile.candidate_contact.contact_value` is free text and has no phone-specific database validation. The India rule is documented policy, not yet a database-enforced constraint.
 - Nullable reasons and sensitivity labels are generated using column metadata and naming heuristics. They are present for each documented column, but a domain owner must review their meaning; generated annotations are not proof of policy compliance.
+
+## Rules and Analytics
+
+### Required attributes
+
+`NOT NULL` columns are required in stored rows. A column is listed as **Must supply** only when it is `NOT NULL` and has no database default or identity generation; **Database supplies** fields can be omitted from an INSERT. Nullable fields are optional. These rules describe the checked-in schema snapshot, not validation of live records.
+
+### Domain rule catalog
+
+| Rule | Invariant | Enforcement | Evidence |
+| --- | --- | --- | --- |
+| Canonical person-owned candidate profile | A user has at most one canonical candidate profile; university and employer data stays tenant-owned. | Database constraint and tenant model | profile.candidate_profile.user_account_id UNIQUE; tenant_id-scoped workspace tables |
+| One canonical application per hiring relationship | Applications belong to the job-owning tenant. University visibility uses explicit candidate-approved grants, not duplicate application rows. | Foreign keys, uniqueness, RLS, and workflow policy | recruitment.application; application_visibility_grant; migrations V002-V003, V015 |
+| Recruiter job scope | Recruiter access to job and candidate pipeline data requires an active assignment to that job. | RLS policy plus backend authorization | recruitment.job_team_member; migrations V007, V009 |
+| Consultant candidate access | Candidate submissions require an accepted sourcing engagement; candidate blocks must deny access. | Workflow trigger, grants, and backend policy | sourcing.consultant_engagement; sourcing.sourced_candidate; migrations V009, V011 |
+| Gig capacity and worker conflicts | Acceptances lock the request and update capacity atomically; an assigned worker cannot have overlapping active time windows. | Workflow function and GiST exclusion constraint | gig.accept_gig_application(); gig.gig_assignment; migrations V004, V017, V020 |
+| Wallet history and idempotency | Wallet changes use idempotency keys and append-only ledger entries; corrections use compensating entries. | Transactional function and least-privilege grants | billing.wallet_ledger_entry; billing.debit_wallet(); migrations V005, V010, V016 |
+| Subscription periods do not overlap | Active subscription periods for a licence are prevented from overlapping. | GiST exclusion constraint | licensing.subscription_period; migration V005 |
+| Campus records stay tenant-scoped | Campus departments, programs, batches, placement drives, and eligibility rows are scoped to a university tenant. | Tenant foreign keys and RLS policies | campus schema; migration V021 |
+| India phone format | For country code IN, phone values must use E.164 with the +91 dialing prefix. IN is the ISO country code, not the dialing prefix. | Documented policy only; country-to-prefix match is not enforced by the current DDL | identity.user_account.phone_country_code, phone_e164; profile.candidate_contact.contact_value |
+
+### Analytics
+
+The interactive HTML computes schema-level requiredness, nullability, sensitivity, and constraint coverage from this static metadata. It does not connect to a database or calculate live business totals. Copy the read-only SQL examples in the HTML and run them against a database to analyze its current rows; query results remain subject to the caller's RLS and grants.
+
+| View | Purpose | Measures |
+| --- | --- | --- |
+| `analytics.v_job_funnel` | Application volume and shortlist, interview, offer, and join counts by tenant and job. | `total_applications, shortlisted, interviews, offers, joined` |
+| `analytics.v_application_pipeline` | Application counts by job and status, with first and latest submission timestamps. | `application_count, first_application_at, latest_application_at` |
+| `analytics.v_gig_request_capacity` | Gig request state, time window, capacity, accepted workers, and remaining capacity. | `capacity, accepted_count, remaining_capacity` |
+
+> **Snapshot coverage:** required-attribute details come from schema bundle V001 to V019; repository migrations currently run through V001 to V021. Refresh the ERD snapshot before treating objects added after the bundle as covered.
 
 ## Schemas
 

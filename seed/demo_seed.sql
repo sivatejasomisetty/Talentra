@@ -2,13 +2,13 @@
 BEGIN;
 INSERT INTO identity.user_account(id,email,preferred_language) VALUES
 ('00000000-0000-4000-8000-000000000001','platform.admin@talentra.demo','en'),
-('00000000-0000-4000-8000-000000000002','university.admin@talentra.demo','en'),
-('00000000-0000-4000-8000-000000000003','tpo@talentra.demo','en'),
-('00000000-0000-4000-8000-000000000004','employer.admin@talentra.demo','en'),
-('00000000-0000-4000-8000-000000000005','recruiter@talentra.demo','en'),
-('00000000-0000-4000-8000-000000000006','consultant@talentra.demo','en'),
-('00000000-0000-4000-8000-000000000007','candidate@talentra.demo','en'),
-('00000000-0000-4000-8000-000000000008','gig.worker@talentra.demo','en')
+('00000000-0000-4000-8000-000000000002','university.admin@example.invalid','en'),
+('00000000-0000-4000-8000-000000000003','tpo@example.invalid','en'),
+('00000000-0000-4000-8000-000000000004','employer.admin@example.invalid','en'),
+('00000000-0000-4000-8000-000000000005','recruiter@example.invalid','en'),
+('00000000-0000-4000-8000-000000000006','consultant@example.invalid','en'),
+('00000000-0000-4000-8000-000000000007','candidate@example.invalid','en'),
+('00000000-0000-4000-8000-000000000008','gig.worker@example.invalid','en')
 ON CONFLICT(id) DO NOTHING;
 
 INSERT INTO security.platform_role_grant(user_account_id,role_definition_id,granted_by)

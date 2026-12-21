@@ -11,6 +11,7 @@ Outputs:
 from __future__ import annotations
 
 import html
+import hashlib
 import json
 import re
 from collections import defaultdict
@@ -297,11 +298,257 @@ def format_data_type(col: dict[str, Any]) -> str:
     prec = col.get("precision")
     if base in ("VARCHAR", "CHAR") and max_len and str(max_len) != "null":
         base = f"{base}({max_len})"
+    elif base == "NUMERIC" and isinstance(prec, dict):
+        precision = prec.get("precision")
+        scale = prec.get("scale")
+        if precision is not None and scale is not None:
+            base = f"{base}({precision},{scale})"
     elif base == "NUMERIC" and prec and str(prec) != "null":
         base = f"{base}({prec})"
     if col.get("is_array"):
         base = f"{base}[]"
     return base
+
+
+SAMPLE_VALUES: dict[tuple[str, str, str], str] = {
+    ("identity", "user_account", "email"): "candidate@example.invalid",
+    ("identity", "user_account", "phone_country_code"): "IN",
+    ("identity", "user_account", "phone_e164"): "+91XXXXXXXXXX (synthetic format)",
+    ("identity", "user_account", "preferred_language"): "en",
+    ("identity", "user_account", "account_status_key"): "account_status.active",
+    ("tenant", "tenant", "tenant_code"): "AAROHAN-UNI",
+    ("tenant", "tenant", "tenant_name"): "Aarohan Institute of Technology",
+    ("tenant", "tenant", "tenant_type_key"): "tenant_type.university",
+    ("tenant", "tenant", "default_country_code"): "IN",
+    ("organisation", "organisation", "legal_name"): "Nila Analytics India Private Limited",
+    ("organisation", "organisation", "display_name"): "Nila Analytics",
+    ("organisation", "organisation", "registration_country_code"): "IN",
+    ("organisation", "organisation", "verification_status_key"): "verification_status.verified",
+    ("organisation", "organisation_location", "city_name"): "Bengaluru",
+    ("organisation", "organisation_location", "country_code"): "IN",
+    ("profile", "candidate_profile", "full_name"): "Aarav Narayan (synthetic)",
+    ("profile", "candidate_profile", "headline"): "Graduate Software Engineer | Python | SQL",
+    ("profile", "candidate_profile", "summary"): "Final-year computer science student seeking a backend engineering role.",
+    ("profile", "candidate_profile", "current_country_code"): "IN",
+    ("profile", "candidate_profile", "current_city_name"): "Bengaluru",
+    ("profile", "candidate_profile", "total_experience_months"): "0",
+    ("profile", "candidate_profile", "profile_visibility_key"): "profile_visibility.discoverable",
+    ("profile", "candidate_profile", "profile_completion_score"): "72.50",
+    ("profile", "candidate_contact", "contact_value"): "candidate@example.invalid",
+    ("profile", "candidate_contact", "contact_type_key"): "contact_type.email",
+    ("profile", "candidate_contact", "visibility_key"): "visibility.granted",
+    ("profile", "candidate_education", "institution_name"): "Aarohan Institute of Technology",
+    ("profile", "candidate_education", "qualification_key"): "qualification.bachelors",
+    ("profile", "candidate_education", "field_of_study"): "Computer Science and Engineering",
+    ("profile", "candidate_education", "country_code"): "IN",
+    ("profile", "candidate_experience", "organisation_name"): "Nila Analytics India Private Limited",
+    ("profile", "candidate_experience", "job_title"): "Software Engineering Intern",
+    ("profile", "candidate_experience", "description"): "Built and tested an internal hiring workflow API.",
+    ("profile", "candidate_skill", "proficiency_key"): "proficiency.working",
+    ("profile", "candidate_skill", "years_experience"): "1.5",
+    ("profile", "candidate_language", "language_code"): "en",
+    ("profile", "candidate_language", "proficiency_key"): "proficiency.advanced",
+    ("recruitment", "job_requirement", "public_id"): "TAL-IN-BLR-2026-001",
+    ("recruitment", "job_requirement", "title"): "Graduate Software Engineer",
+    ("recruitment", "job_requirement", "description"): "Develop and test backend APIs for a hiring platform; collaborate with product and data teams.",
+    ("recruitment", "job_requirement", "job_category_key"): "job_category.permanent",
+    ("recruitment", "job_requirement", "employment_type_key"): "employment_type.permanent",
+    ("recruitment", "job_requirement", "work_arrangement_key"): "work_arrangement.hybrid",
+    ("recruitment", "job_requirement", "job_status_key"): "job_status.published",
+    ("recruitment", "job_requirement", "seniority_key"): "seniority.entry",
+    ("recruitment", "job_requirement", "country_code"): "IN",
+    ("recruitment", "job_requirement", "city_name"): "Bengaluru",
+    ("recruitment", "job_requirement", "positions_available"): "2",
+    ("recruitment", "job_requirement", "minimum_experience_months"): "0",
+    ("recruitment", "job_requirement", "maximum_experience_months"): "24",
+    ("recruitment", "job_requirement", "salary_min"): "600000.00",
+    ("recruitment", "job_requirement", "salary_max"): "900000.00",
+    ("recruitment", "job_requirement", "salary_currency_code"): "INR",
+    ("recruitment", "job_requirement", "salary_period_key"): "salary_period.year",
+    ("recruitment", "application", "application_status_key"): "application_status.applied",
+    ("recruitment", "application", "application_source_key"): "application_source.campus",
+    ("recruitment", "application", "attempt_number"): "1",
+    ("recruitment", "application", "cover_note"): "I am interested in backend engineering and have built projects with Python and PostgreSQL.",
+    ("gig", "gig_worker_profile", "public_name"): "Mira Sen (synthetic)",
+    ("gig", "gig_worker_profile", "bio"): "Presentation designer in Bengaluru specialising in clear hiring and analytics decks.",
+    ("gig", "gig_worker_profile", "home_country_code"): "IN",
+    ("gig", "gig_service_offering", "title"): "Hiring analytics presentation design",
+    ("gig", "gig_service_offering", "description"): "Design a concise, accessible presentation for a hiring analytics review.",
+    ("gig", "gig_service_offering", "rate_amount"): "1500.00",
+    ("gig", "gig_service_offering", "currency_code"): "INR",
+    ("gig", "gig_request", "public_id"): "TAL-GIG-BLR-2026-001",
+    ("gig", "gig_request", "title"): "Prepare a hiring analytics presentation",
+    ("gig", "gig_request", "description"): "Prepare a 10-slide presentation summarising monthly hiring funnel metrics.",
+    ("gig", "gig_request", "service_category_key"): "gig_service_category.design",
+    ("gig", "gig_request", "request_status_key"): "gig_request_status.open",
+    ("gig", "gig_request", "capacity"): "1",
+    ("gig", "gig_request", "accepted_count"): "0",
+    ("gig", "gig_request", "pricing_type_key"): "gig_pricing_type.fixed",
+    ("gig", "gig_request", "price_amount"): "8000.00",
+    ("gig", "gig_request", "currency_code"): "INR",
+    ("billing", "wallet", "currency_code"): "INR",
+    ("billing", "wallet", "available_balance"): "50000.00",
+    ("billing", "wallet_ledger_entry", "entry_type_key"): "wallet_entry_type.debit",
+    ("billing", "wallet_ledger_entry", "amount"): "-1500.00",
+    ("billing", "wallet_ledger_entry", "balance_after"): "48500.00",
+    ("billing", "wallet_ledger_entry", "idempotency_key"): "invoice-payment-2026-0001",
+    ("billing", "wallet_ledger_entry", "request_hash"): hashlib.sha256(b"talentra-synthetic-ledger-request").hexdigest(),
+    ("campus", "academic_department", "code"): "CSE",
+    ("campus", "academic_department", "name"): "Computer Science and Engineering",
+    ("campus", "academic_program", "code"): "BTECH-CSE",
+    ("campus", "academic_program", "name"): "B.Tech Computer Science and Engineering",
+    ("campus", "academic_program", "degree_level"): "UG",
+    ("campus", "academic_program", "duration_years"): "4",
+    ("campus", "academic_batch", "batch_label"): "CSE 2026",
+    ("campus", "academic_batch", "start_year"): "2022",
+    ("campus", "academic_batch", "graduation_year"): "2026",
+    ("campus", "placement_drive", "drive_code"): "DRIVE-2026-03",
+    ("campus", "placement_drive", "title"): "2026 Graduate Engineering Drive",
+    ("campus", "placement_drive", "drive_status"): "open",
+    ("campus", "placement_eligibility", "eligibility_status"): "eligible",
+    ("market", "salary_benchmark", "role_title"): "Graduate Software Engineer",
+    ("market", "salary_benchmark", "country_code"): "IN",
+    ("market", "salary_benchmark", "city"): "Bengaluru",
+    ("market", "salary_benchmark", "experience_band"): "0-2y",
+    ("market", "salary_benchmark", "currency_code"): "INR",
+    ("market", "salary_benchmark", "p25_amount"): "500000.00",
+    ("market", "salary_benchmark", "p50_amount"): "700000.00",
+    ("market", "salary_benchmark", "p75_amount"): "900000.00",
+    ("market", "salary_benchmark", "sample_size"): "120",
+    ("market", "salary_benchmark", "period_label"): "2026-Q4",
+}
+
+SAMPLE_LOOKUP_VALUES = {
+    "tenant_status_key": "tenant_status.active",
+    "membership_status_key": "membership_status.active",
+    "organisation_type_key": "organisation_type.employer",
+    "verification_status_key": "verification_status.verified",
+    "profile_visibility_key": "profile_visibility.discoverable",
+    "profile_status_key": "profile_status.active",
+    "contact_type_key": "contact_type.email",
+    "visibility_key": "visibility.granted",
+    "qualification_key": "qualification.bachelors",
+    "proficiency_key": "proficiency.working",
+    "affiliation_type_key": "affiliation_type.student",
+    "purpose_key": "grant_purpose.placement_support",
+    "job_category_key": "job_category.permanent",
+    "employment_type_key": "employment_type.permanent",
+    "work_arrangement_key": "work_arrangement.hybrid",
+    "job_status_key": "job_status.published",
+    "seniority_key": "seniority.entry",
+    "salary_period_key": "salary_period.year",
+    "member_role_key": "job_member_role.recruiter",
+    "application_status_key": "application_status.applied",
+    "application_source_key": "application_source.campus",
+    "engagement_status_key": "engagement_status.accepted",
+    "sourced_candidate_status_key": "sourced_candidate_status.submitted",
+    "gig_worker_status_key": "gig_worker_status.active",
+    "service_category_key": "gig_service_category.design",
+    "category_key": "gig_service_category.design",
+    "rate_unit_key": "gig_rate_unit.fixed",
+    "request_status_key": "gig_request_status.open",
+    "pricing_type_key": "gig_pricing_type.fixed",
+    "gig_application_status_key": "gig_application_status.applied",
+    "wallet_status_key": "wallet_status.active",
+    "entry_type_key": "wallet_entry_type.debit",
+    "invoice_status_key": "invoice_status.issued",
+    "payment_status_key": "payment_status.succeeded",
+    "licence_status_key": "licence_status.active",
+    "notification_type_key": "notification_type.application_update",
+    "channel_key": "notification_channel.email",
+    "delivery_status_key": "notification_delivery_status.queued",
+    "outbox_status_key": "outbox_status.pending",
+    "inbox_status_key": "inbox_status.received",
+    "ticket_status_key": "ticket_status.open",
+    "priority_key": "support_priority.normal",
+    "access_type_key": "profile_access_type.view",
+}
+
+
+def sample_data_for_column(
+    schema: str,
+    table: str,
+    col: dict[str, Any],
+    fk_target: str | None,
+    is_pk: bool,
+) -> str:
+    """Return a representative synthetic example; never a live person or credential."""
+    name = col["name"].lower()
+    curated = SAMPLE_VALUES.get((schema, table, name))
+    if curated:
+        return curated
+
+    if "secret" in name or "token" in name or "password" in name:
+        return "[redacted synthetic value]"
+    if name in ("email", "email_address"):
+        return "candidate@example.invalid"
+    if name in ("phone_e164", "phone_number", "phone"):
+        return "+91XXXXXXXXXX (synthetic format)"
+    if name.endswith("_key"):
+        default = str(col.get("default") or "")
+        literal = re.search(r"'([^']+)'", default)
+        return literal.group(1) if literal else SAMPLE_LOOKUP_VALUES.get(name, "application_status.applied")
+    if name in ("country_code", "current_country_code", "home_country_code", "default_country_code", "phone_country_code"):
+        return "IN"
+    if name in ("currency_code", "salary_currency_code"):
+        return "INR"
+    if name.endswith("_language") or name in ("language_code", "preferred_language"):
+        return "en"
+    if "hash" in name or name.endswith("_checksum"):
+        digest = hashlib.sha256(f"talentra-synthetic:{schema}.{table}.{name}".encode()).hexdigest()
+        return digest
+    if name.endswith("_at") or "timestamp" in col.get("type", "").lower():
+        return "2026-06-15 09:00:00+05:30"
+    if col.get("type") == "date":
+        return "2026-06-15"
+    if col.get("type") == "boolean":
+        return "true"
+    if col.get("type") == "jsonb":
+        return '{"source":"synthetic-demo","purpose":"job_application"}'
+    if col.get("type") == "uuid":
+        return "00000000-0000-4000-8000-000000000001"
+    if is_pk and col.get("type") in ("bigint", "integer", "smallint"):
+        return "1001"
+    if fk_target and col.get("type") == "uuid":
+        target = fk_target.split("(", 1)[0]
+        target_id = {
+            "identity.user_account": "00000000-0000-4000-8000-000000000001",
+            "profile.candidate_profile": "00000000-0000-4000-8000-000000000301",
+            "tenant.tenant": "00000000-0000-4000-8000-000000000101",
+            "organisation.organisation": "00000000-0000-4000-8000-000000000201",
+            "recruitment.job_requirement": "00000000-0000-4000-8000-000000000401",
+            "recruitment.application": "00000000-0000-4000-8000-000000000501",
+            "gig.gig_worker_profile": "00000000-0000-4000-8000-000000000701",
+            "billing.wallet": "00000000-0000-4000-8000-000000000901",
+        }
+        return f"{target_id.get(target, '00000000-0000-4000-8000-000000000101')} (synthetic reference)"
+    if name.endswith("_code"):
+        return "CSE"
+    if name.endswith("_id"):
+        return "00000000-0000-4000-8000-000000000101"
+    if name.endswith("_count") or name in ("capacity", "positions_available", "sample_size"):
+        return "1"
+    if name.startswith(("min_", "maximum_", "max_")) or name.endswith(("_amount", "_price", "_rate", "_salary")):
+        return "750000.00"
+    if name in ("start_year", "graduation_year"):
+        return "2026"
+    if name in ("title", "job_title", "role_title"):
+        return "Graduate Software Engineer"
+    if name in ("name", "display_name", "public_name", "full_name"):
+        return "Aarav Narayan (synthetic)"
+    if name in ("legal_name", "organisation_name"):
+        return "Nila Analytics India Private Limited"
+    if name == "institution_name":
+        return "Aarohan Institute of Technology"
+    if name in ("description", "summary", "brief"):
+        return "Synthetic example for a backend hiring workflow."
+    if name in ("city", "city_name", "current_city_name"):
+        return "Bengaluru"
+    if col.get("type") in ("text", "character varying", "character"):
+        return f"[illustrative {humanize_identifier(name)} value]"
+    if col.get("type") in ("numeric", "integer", "bigint", "smallint", "double precision"):
+        return "1"
+    return "[synthetic example]"
 
 
 def classify_sensitivity(schema: str, table: str, col_name: str) -> str:
@@ -528,19 +775,31 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
     for pk in meta.get("pk_info", []):
         pk_map[(pk["schema"], pk["table"])].add(pk["column"])
 
-    fk_map: dict[tuple[str, str, str], str] = {}
+    fk_refs: dict[tuple[str, str, str], set[str]] = defaultdict(set)
+    fk_deletes: dict[tuple[str, str, str], set[str]] = defaultdict(set)
     for fk in meta.get("fk_info", []):
-        fk_map[(fk["schema"], fk["table"], fk["column"])] = (
-            f"{fk['reference_schema']}.{fk['reference_table']}({fk['reference_column']})"
-        )
+        key = (fk["schema"], fk["table"], fk["column"])
+        fk_refs[key].add(f"{fk['reference_schema']}.{fk['reference_table']}({fk['reference_column']})")
+        delete_match = re.search(r"\bON\s+DELETE\s+(CASCADE|SET\s+NULL|SET\s+DEFAULT|RESTRICT|NO\s+ACTION)\b", fk.get("fk_def", ""), re.I)
+        fk_deletes[key].add(re.sub(r"\s+", " ", delete_match.group(1).upper()) if delete_match else "NO ACTION")
+    fk_map = {key: "; ".join(sorted(refs)) for key, refs in fk_refs.items()}
+    fk_delete_map = {key: "; ".join(sorted(actions)) for key, actions in fk_deletes.items()}
 
-    uq_cols: dict[tuple[str, str], set[str]] = defaultdict(set)
+    unique_indexes: dict[tuple[str, str, str], list[tuple[int, str]]] = defaultdict(list)
     idx_by_table: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for idx in meta.get("indexes", []):
         key = (idx["schema"], idx["table"])
         idx_by_table[key].append(idx)
         if idx.get("unique") and not str(idx.get("name", "")).endswith("_pkey"):
-            uq_cols[key].add(idx["column"])
+            unique_indexes[(idx["schema"], idx["table"], idx["name"])].append(
+                (int(idx.get("column_position", 0)), idx["column"])
+            )
+    unique_constraints: dict[tuple[str, str, str], list[str]] = defaultdict(list)
+    for (schema, table, index_name), index_columns in unique_indexes.items():
+        columns = [column for _, column in sorted(index_columns)]
+        label = "UNIQUE" if len(columns) == 1 else f"UNIQUE ({', '.join(columns)})"
+        for column in columns:
+            unique_constraints[(schema, table, column)].append(label)
 
     chk_by_table: dict[tuple[str, str], list[str]] = defaultdict(list)
     for chk in meta.get("check_constraints", []):
@@ -601,10 +860,6 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
         "",
         "## Rules and Analytics",
         "",
-        "### Required attributes",
-        "",
-        "`NOT NULL` columns are required in stored rows. A column is listed as **Must supply** only when it is `NOT NULL` and has no database default or identity generation; **Database supplies** fields can be omitted from an INSERT. Nullable fields are optional. These rules describe the checked-in schema snapshot, not validation of live records.",
-        "",
         "### Domain rule catalog",
         "",
         "| Rule | Invariant | Enforcement | Evidence |",
@@ -619,7 +874,7 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
             "",
             "### Analytics",
             "",
-            "The interactive HTML computes schema-level requiredness, nullability, sensitivity, and constraint coverage from this static metadata. It does not connect to a database or calculate live business totals. Copy the read-only SQL examples in the HTML and run them against a database to analyze its current rows; query results remain subject to the caller's RLS and grants.",
+            "The interactive HTML is a static catalog with illustrative synthetic sample values; it does not connect to a database or calculate live business totals. Copy the read-only SQL examples in the HTML and run them against a database to analyze its current rows; query results remain subject to the caller's RLS and grants.",
             "",
             "| View | Purpose | Measures |",
             "| --- | --- | --- |",
@@ -630,7 +885,7 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
     md_lines.extend(
         [
             "",
-            f"> **Snapshot coverage:** required-attribute details come from schema bundle {snapshot_range}; repository migrations currently run through {repository_range}. Refresh the ERD snapshot before treating objects added after the bundle as covered.",
+            f"> **Snapshot coverage:** column details come from schema bundle {snapshot_range}; repository migrations currently run through {repository_range}. Refresh the ERD snapshot before treating objects added after the bundle as covered.",
             "",
         ]
     )
@@ -696,8 +951,8 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
             md_lines.extend(
                 [
                     "",
-                    "| Column | Type | Nullable & Reason | Keys / Constraints | Description | Sensitivity |",
-                    "| --- | --- | --- | --- | --- | --- |",
+                    "| Schema | Table | Column | Data type | Nullable | Default | Key | References | On delete | Rule / check | Sample data | Description | Sensitivity |",
+                    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
                 ]
             )
 
@@ -706,19 +961,27 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                 c_name = col["name"]
                 is_pk = c_name in pk_map.get((s, t_name), set())
                 fk_target = fk_map.get((s, t_name, c_name))
-                is_uq = c_name in uq_cols.get((s, t_name), set())
+                unique_keys = unique_constraints.get((s, t_name, c_name), [])
+                is_uq = bool(unique_keys)
                 dtype = format_data_type(col)
                 null_reason = describe_nullability(col, is_pk, fk_target)
                 sens = classify_sensitivity(s, t_name, c_name)
                 desc = describe_column(s, t_name, col, is_pk, fk_target)
+                column_checks = [
+                    expression
+                    for expression in chks
+                    if re.search(rf"(?<![A-Za-z0-9_]){re.escape(c_name)}(?![A-Za-z0-9_])", expression, re.I)
+                ]
+                check_rule = "; ".join(column_checks) or "—"
+                sample_data = sample_data_for_column(s, t_name, col, fk_target, is_pk)
 
                 tags: list[str] = []
                 if is_pk:
                     tags.append("PK")
                 if fk_target:
-                    tags.append(f"FK -> `{fk_target}`")
+                    tags.append("FK")
                 if is_uq:
-                    tags.append("UNIQUE")
+                    tags.extend(unique_keys)
                 if col.get("is_identity"):
                     tags.append("IDENTITY")
                 if col.get("default"):
@@ -729,7 +992,11 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                     return val.replace("|", "\\|").replace("\n", " ")
 
                 md_lines.append(
-                    f"| `{c_name}` | `{dtype}` | {esc_md(null_reason)} | {esc_md(constraints_str)} | {esc_md(desc)} | `{sens}` |"
+                    f"| `{s}` | `{t_name}` | `{c_name}` | `{dtype}` | "
+                    f"{'YES' if col.get('nullable') else 'NO'} | {esc_md(col.get('default') or '—')} | "
+                    f"{esc_md(constraints_str)} | {esc_md(fk_target or '—')} | "
+                    f"{esc_md(fk_delete_map.get((s, t_name, c_name), '—') if fk_target else '—')} | "
+                    f"{esc_md(check_rule)} | {esc_md(sample_data)} | {esc_md(desc)} | `{sens}` |"
                 )
 
                 table_cols_out.append(
@@ -737,6 +1004,7 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                         "name": c_name,
                         "type": dtype,
                         "nullable": bool(col.get("nullable")),
+                        "nullableReason": null_reason,
                         "insertRequired": (
                             not bool(col.get("nullable"))
                             and not bool(col.get("default"))
@@ -746,8 +1014,12 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                         "isPk": is_pk,
                         "fkTarget": fk_target,
                         "isUnique": is_uq,
+                        "uniqueConstraints": unique_keys,
                         "isIdentity": bool(col.get("is_identity")),
                         "default": col.get("default") or "",
+                        "deleteRule": fk_delete_map.get((s, t_name, c_name), "") if fk_target else "",
+                        "checkRule": check_rule,
+                        "sampleData": sample_data,
                         "description": desc,
                         "sensitivity": sens,
                     }
@@ -881,30 +1153,34 @@ def build_html(payload: dict[str, Any]) -> str:
     }}
     .rule-card h3, .analytics-card h3 {{ font-size: 0.95rem; margin: 0 0 6px; }}
     .rule-card p, .analytics-card p {{ margin: 6px 0; font-size: 0.83rem; }}
-    .required-controls {{ display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }}
-    .required-controls input, .required-controls select {{
-      background: var(--panel-2);
+    .table-scroll {{
+      width: 100%;
+      overflow: auto;
+      max-height: 72vh;
       border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-size: 0.9rem;
+      border-radius: 10px;
+      background: var(--panel);
     }}
-    .required-controls input {{ flex: 1; min-width: 230px; }}
-    .required-table {{
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      margin: 8px 0;
-      overflow: hidden;
+    .dictionary-table {{ min-width: 1900px; }}
+    .dictionary-table th {{
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #19243a;
     }}
-    .required-table summary {{
-      padding: 10px 12px;
-      background: var(--panel-2);
+    .dictionary-table td {{ max-width: 360px; }}
+    .dictionary-table td.sample {{ min-width: 240px; color: #d1fae5; }}
+    .dictionary-table td.rule {{ min-width: 240px; }}
+    .dictionary-table td.reference {{ min-width: 220px; }}
+    .catalog-heading {{ margin: 20px 0 8px; }}
+    details.analytics-panel {{ margin: 20px 0; }}
+    details.analytics-panel > summary {{
       cursor: pointer;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 1.05rem;
+      padding: 4px 0;
     }}
-    .required-table table {{ min-width: 700px; }}
-    .table-scroll {{ overflow-x: auto; }}
+    .analytic-content {{ padding-top: 10px; }}
     .query-card pre {{
       white-space: pre-wrap;
       overflow-x: auto;
@@ -1055,34 +1331,10 @@ def build_html(payload: dict[str, Any]) -> str:
     <main>
       <h1>Talentra Database Data Dictionary</h1>
       <div class="subtitle">Plain-English catalog of checked-in schema metadata: {snapshot_range}; repository migrations: {repository_range}. This is not a live Neon snapshot.</div>
-      <div class="domain-rules"><strong>India phone rule:</strong> when the ISO country is <code>IN</code>, E.164 phone values must begin with <code>+91</code>. This country-to-prefix rule is documented policy, not enforced by the current schema. Use the rules catalog below to distinguish database-enforced invariants from application policy.</div>
-      <section id="rules-analytics" class="section-card">
-        <h2>Rules &amp; Analytics</h2>
-        <p class="section-intro">Required-on-insert attributes, business-rule enforcement status, and practical analytics for the database team.</p>
-        <div class="notice"><strong>Static snapshot:</strong> the dictionary metadata covers {snapshot_range}, while repository migrations run through {repository_range}. Rules and required fields introduced after the snapshot may be missing below. Metadata analytics run locally in this page; business SQL examples are provided to copy and run against a database. This page does not connect to Neon and does not show live row counts.</div>
-        <h3>Schema analytics</h3>
-        <div class="stats" id="schema-analytics"></div>
-        <div id="sensitivity-chart" aria-label="Column sensitivity distribution"></div>
-        <h3>Required attributes by table</h3>
-        <p class="section-intro"><strong>Must supply</strong> means NOT NULL with no default or identity. <strong>Database supplies</strong> means NOT NULL but generated/defaulted. Nullable columns are optional. The inventory excludes views.</p>
-        <div class="required-controls">
-          <input id="required-search" type="search" placeholder="Filter required attributes by schema, table, column, or type..." />
-          <select id="required-schema"><option value="ALL">All schemas</option></select>
-        </div>
-        <div id="required-results" class="muted" style="font-size:0.84rem; margin-bottom:8px;"></div>
-        <div id="required-attributes"></div>
-        <h3>Business rules and enforcement</h3>
-        <p class="section-intro">These summaries are based on the checked-in migrations and policy notes. RLS is defense in depth; backend authentication and authorization remain required.</p>
-        <div id="rule-catalog" class="rule-grid"></div>
-        <h3>Business analytics views</h3>
-        <div id="analytics-views" class="analytics-grid"></div>
-        <h3>Read-only SQL examples</h3>
-        <p class="section-intro">Run these examples with a role authorized for the underlying data. Results depend on the target branch, loaded rows, and RLS policies.</p>
-        <div id="analytics-queries" class="analytics-grid"></div>
-      </section>
+      <div class="notice"><strong>Sample values:</strong> illustrative synthetic examples for onboarding and schema understanding, not production data or a seed script. Emails use the reserved <code>.invalid</code> domain; identifiers are illustrative references. The dictionary is static and does not display live database rows.</div>
       <div class="stats" id="stats"></div>
       <div class="controls">
-        <input id="search" type="search" placeholder="Search table, column, FK target, or description (e.g. salary_min, idempotency_key, audit_event)..." />
+        <input id="search" type="search" placeholder="Search schema, table, column, reference, rule, sample, or description..." />
         <select id="sens-filter">
           <option value="ALL">All Sensitivity</option>
           <option value="Sensitive">Sensitive</option>
@@ -1095,7 +1347,35 @@ def build_html(payload: dict[str, Any]) -> str:
         <button class="pill" id="export-csv">Export Filtered CSV</button>
       </div>
       <div id="results-meta" class="muted" style="font-size:0.85rem; margin-bottom:12px;"></div>
-      <div id="content"></div>
+      <div class="table-scroll">
+        <table class="dictionary-table">
+          <thead><tr>
+            <th>#</th><th>Schema</th><th>Table</th><th>Column</th><th>Data type</th>
+            <th>Nullable</th><th>Default</th><th>Key</th><th>References</th>
+            <th>On delete</th><th>Rule / check</th><th>Sample data</th>
+            <th>Description</th><th>Sensitivity</th>
+          </tr></thead>
+          <tbody id="content"></tbody>
+        </table>
+      </div>
+      <details id="rules-analytics" class="section-card analytics-panel">
+        <summary>Rules &amp; Analytics</summary>
+        <div class="analytic-content">
+        <p class="section-intro">Business rules and read-only analytics for developers joining or changing project teams.</p>
+        <div class="notice"><strong>Static snapshot:</strong> the dictionary metadata covers {snapshot_range}, while repository migrations run through {repository_range}. Objects introduced after the snapshot may be missing below. Metadata analytics run locally in this page; business SQL examples are provided to copy and run against a database. This page does not connect to Neon and does not show live row counts.</div>
+        <h3>Schema analytics</h3>
+        <div class="stats" id="schema-analytics"></div>
+        <div id="sensitivity-chart" aria-label="Column sensitivity distribution"></div>
+        <h3>Business rules and enforcement</h3>
+        <p class="section-intro">These summaries are based on the checked-in migrations and policy notes. RLS is defense in depth; backend authentication and authorization remain required.</p>
+        <div id="rule-catalog" class="rule-grid"></div>
+        <h3>Business analytics views</h3>
+        <div id="analytics-views" class="analytics-grid"></div>
+        <h3>Read-only SQL examples</h3>
+        <p class="section-intro">Run these examples with a role authorized for the underlying data. Results depend on the target branch, loaded rows, and RLS policies.</p>
+        <div id="analytics-queries" class="analytics-grid"></div>
+        </div>
+      </details>
     </main>
   </div>
   <script>
@@ -1148,10 +1428,7 @@ def build_html(payload: dict[str, Any]) -> str:
       document.getElementById("search").addEventListener("input", render);
       document.getElementById("sens-filter").addEventListener("change", render);
       document.getElementById("export-csv").addEventListener("click", exportCsv);
-      document.getElementById("required-search").addEventListener("input", renderRequiredAttributes);
-      document.getElementById("required-schema").addEventListener("change", renderRequiredAttributes);
       renderSchemaAnalytics();
-      renderRequiredAttributes();
       renderRuleCatalog();
       renderAnalyticsCatalog();
       render();
@@ -1188,50 +1465,6 @@ def build_html(payload: dict[str, Any]) -> str:
           `<div class="bar-row"><span>${{esc(label)}}</span><div class="bar-track"><div class="bar-fill" style="width:${{Math.round(value / max * 100)}}%"></div></div><span>${{value}}</span></div>`
         ).join("");
 
-      const schemaSelect = document.getElementById("required-schema");
-      schemaSelect.innerHTML = `<option value="ALL">All schemas</option>` + DICT.schemas.map(sc =>
-        `<option value="${{esc(sc.schema)}}">${{esc(sc.schema)}}</option>`
-      ).join("");
-    }}
-
-    function renderRequiredAttributes() {{
-      const query = document.getElementById("required-search").value.trim().toLowerCase();
-      const schemaFilter = document.getElementById("required-schema").value;
-      const matchingTables = [];
-      for (const sc of DICT.schemas) {{
-        if (schemaFilter !== "ALL" && sc.schema !== schemaFilter) continue;
-        for (const table of sc.tables) {{
-          if (table.kind !== "BASE TABLE") continue;
-          const required = table.columns.filter(c => !c.nullable);
-          const matching = required.filter(c => {{
-            if (!query) return true;
-            return [table.fqName, c.name, c.type, c.description].some(v => String(v).toLowerCase().includes(query));
-          }});
-          if (matching.length) matchingTables.push({{ table, columns: matching }});
-        }}
-      }}
-      const fieldCount = matchingTables.reduce((n, item) => n + item.columns.length, 0);
-      document.getElementById("required-results").textContent =
-        `Showing ${{fieldCount}} required row attributes across ${{matchingTables.length}} tables`;
-      document.getElementById("required-attributes").innerHTML = matchingTables.map(({{
-        table, columns
-      }}) => {{
-        const mustSupply = columns.filter(c => c.insertRequired).length;
-        const supplied = columns.length - mustSupply;
-        return `<details class="required-table">
-          <summary>${{esc(table.fqName)}} — ${{mustSupply}} must supply, ${{supplied}} database-supplied</summary>
-          <div class="table-scroll"><table>
-            <thead><tr><th>Attribute</th><th>Type</th><th>Insert rule</th><th>Keys/default</th><th>Meaning</th></tr></thead>
-            <tbody>${{columns.map(c => `<tr>
-              <td><code>${{esc(c.name)}}</code></td>
-              <td><code>${{esc(c.type)}}</code></td>
-              <td>${{c.insertRequired ? '<span class="badge b-per">Must supply</span>' : '<span class="badge b-rls">Database supplies</span>'}}</td>
-              <td>${{c.isPk ? '<span class="badge b-pk">PK</span> ' : ''}}${{c.fkTarget ? `<span class="badge b-fk">FK</span> ` : ''}}${{c.isUnique ? '<span class="badge b-uq">UNIQUE</span> ' : ''}}${{c.default ? `<span class="muted">DEFAULT ${{esc(c.default)}}</span>` : c.isIdentity ? '<span class="muted">IDENTITY</span>' : ''}}</td>
-              <td>${{esc(c.description)}}</td>
-            </tr>`).join("")}}</tbody>
-          </table></div>
-        </details>`;
-      }}).join("") || `<div class="muted">No required attributes match this filter.</div>`;
     }}
 
     function renderRuleCatalog() {{
@@ -1286,15 +1519,18 @@ def build_html(payload: dict[str, Any]) -> str:
       for (const sc of DICT.schemas) {{
         if (activeSchema !== "ALL" && sc.schema !== activeSchema) continue;
         for (const tbl of sc.tables) {{
-          const tableMatches = q && (tbl.fqName.toLowerCase().includes(q) || sc.description.toLowerCase().includes(q));
-          const cols = tbl.columns.filter(c => {{
-            if (sens !== "ALL" && c.sensitivity !== sens) return false;
-            if (keyFilter === "PK" && !c.isPk) return false;
-            if (keyFilter === "FK" && !c.fkTarget) return false;
-            if (!q || tableMatches) return true;
-            return c.name.toLowerCase().includes(q) || c.description.toLowerCase().includes(q) || (c.fkTarget || "").toLowerCase().includes(q) || c.type.toLowerCase().includes(q);
-          }});
-          if (cols.length) out.push({{ ...tbl, columns: cols }});
+          for (const c of tbl.columns) {{
+            if (sens !== "ALL" && c.sensitivity !== sens) continue;
+            if (keyFilter === "PK" && !c.isPk) continue;
+            if (keyFilter === "FK" && !c.fkTarget) continue;
+            const row = {{ ...c, schema: sc.schema, table: tbl.name, fqName: tbl.fqName, kind: tbl.kind }};
+            if (q) {{
+              const haystack = [sc.schema, tbl.name, tbl.fqName, c.name, c.type, c.fkTarget,
+                c.default, c.checkRule, c.sampleData, c.description].join(" ").toLowerCase();
+              if (!haystack.includes(q)) continue;
+            }}
+            out.push(row);
+          }}
         }}
       }}
       return out;
@@ -1302,59 +1538,39 @@ def build_html(payload: dict[str, Any]) -> str:
 
     function render() {{
       const list = getFiltered();
-      const colCount = list.reduce((a, t) => a + t.columns.length, 0);
-      document.getElementById("results-meta").textContent = `Showing ${{list.length}} tables/views and ${{colCount}} columns`;
-      document.getElementById("content").innerHTML = list.map(t => `
-        <section class="table-card">
-          <div class="table-head">
-            <div class="table-title">${{esc(t.fqName)}} <span class="muted" style="font-weight:400; font-size:0.8rem;">(${{t.kind}})</span></div>
-            <div class="table-meta">
-              <span class="badge b-rls">${{esc(t.rls)}}</span>
-              ${{t.exclusions.length ? `<span class="badge b-uq">GiST Exclusion</span>` : ""}}
-              ${{t.checks.length ? `<span class="badge b-int">${{t.checks.length}} Checks</span>` : ""}}
-            </div>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Column</th>
-                <th>Type</th>
-                <th>Nullable &amp; Reason</th>
-                <th>Keys / Constraints</th>
-                <th>Description</th>
-                <th>Sensitivity</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${{t.columns.map(c => `
-                <tr>
-                  <td><code>${{esc(c.name)}}</code></td>
-                  <td><code>${{esc(c.type)}}</code></td>
-                  <td>${{esc(c.nullReason)}}</td>
-                  <td>
-                    ${{c.isPk ? '<span class="badge b-pk">PK</span> ' : ''}}
-                    ${{c.fkTarget ? `<span class="badge b-fk">FK → ${{esc(c.fkTarget)}}</span> ` : ''}}
-                    ${{c.isUnique ? '<span class="badge b-uq">UNIQUE</span> ' : ''}}
-                    ${{c.default ? `<span class="muted" style="font-size:0.78rem;">DEFAULT ${{esc(c.default)}}</span>` : ''}}
-                    ${{!c.isPk && !c.fkTarget && !c.isUnique && !c.default ? '<span class="muted">—</span>' : ''}}
-                  </td>
-                  <td>${{esc(c.description)}}</td>
-                  <td>${{sensBadge(c.sensitivity)}}</td>
-                </tr>
-              `).join("")}}
-            </tbody>
-          </table>
-        </section>
-      `).join("");
+      document.getElementById("results-meta").textContent = `Showing ${{list.length}} of ${{DICT.summary.columns}} column definitions`;
+      document.getElementById("content").innerHTML = list.map((c, index) => {{
+        const keyParts = [];
+        if (c.isPk) keyParts.push('<span class="badge b-pk">PK</span>');
+        if (c.fkTarget) keyParts.push('<span class="badge b-fk">FK</span>');
+        if (c.isUnique) keyParts.push(`<span class="badge b-uq" title="${{esc(c.uniqueConstraints.join("; "))}}">UNIQUE</span>`);
+        if (c.isIdentity) keyParts.push('<span class="badge b-int">IDENTITY</span>');
+        return `<tr>
+          <td>${{index + 1}}</td>
+          <td><code>${{esc(c.schema)}}</code></td>
+          <td><code>${{esc(c.table)}}</code><div class="muted">${{esc(c.kind)}}</div></td>
+          <td><code>${{esc(c.name)}}</code></td>
+          <td><code>${{esc(c.type)}}</code></td>
+          <td title="${{esc(c.nullableReason)}}">${{c.nullable ? "Yes" : "No"}}</td>
+          <td><code>${{esc(c.default || "—")}}</code></td>
+          <td>${{keyParts.join(" ") || "—"}}</td>
+          <td class="reference">${{c.fkTarget ? `<code>${{esc(c.fkTarget)}}</code>` : "—"}}</td>
+          <td>${{esc(c.deleteRule || "—")}}</td>
+          <td class="rule">${{c.checkRule === "—" ? "—" : `<code>${{esc(c.checkRule)}}</code>`}}</td>
+          <td class="sample"><code>${{esc(c.sampleData)}}</code></td>
+          <td>${{esc(c.description)}}</td>
+          <td>${{sensBadge(c.sensitivity)}}</td>
+        </tr>`;
+      }}).join("");
     }}
 
     function exportCsv() {{
       const list = getFiltered();
-      const rows = [["table", "column", "type", "nullable", "null_reason", "pk", "fk_target", "unique", "default", "description", "sensitivity"]];
-      for (const t of list) {{
-        for (const c of t.columns) {{
-          rows.push([t.fqName, c.name, c.type, c.nullable ? "YES" : "NO", c.nullReason, c.isPk, c.fkTarget || "", c.isUnique, c.default, c.description, c.sensitivity]);
-        }}
+      const rows = [["schema", "table", "column", "data_type", "nullable", "default", "key", "references", "on_delete", "rule_check", "sample_data", "description", "sensitivity"]];
+      for (const c of list) {{
+        const key = [c.isPk ? "PK" : "", c.fkTarget ? "FK" : "", c.isUnique ? "UNIQUE" : "", c.isIdentity ? "IDENTITY" : ""].filter(Boolean).join(" ");
+        rows.push([c.schema, c.table, c.name, c.type, c.nullable ? "YES" : "NO", c.default,
+          key, c.fkTarget || "", c.deleteRule || "", c.checkRule, c.sampleData, c.description, c.sensitivity]);
       }}
       const csv = rows.map(r => r.map(v => `"${{String(v).replace(/"/g, '""')}}"`).join(",")).join("\\n");
       const blob = new Blob([csv], {{ type: "text/csv;charset=utf-8;" }});

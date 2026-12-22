@@ -172,6 +172,8 @@ Some tests use the demo IDs and are not designed to run after a large benchmark 
 
 ## 8. Live workspace analytics dashboard
 
+Follow the [Vercel deployment guide](docs/vercel_deployment.md) to publish the Next.js dashboard separately from ChartDB.
+
 Next.js serves the measured synthetic PostgreSQL report directly at /benchmark and at / when no workspace API is configured. The 22 December snapshot contains 3,100,000 applications, 100,000 jobs and 1,000,000 profiles. See frontend/README.md for the release workflow.
 
 

@@ -1,5 +1,7 @@
 # Talentra hiring dashboard
 
+See the [Vercel deployment guide](../docs/vercel_deployment.md) for publishing the public benchmark, enabling sign-in and rolling back a release.
+
 Use this folder as the Vercel project root. Run npm ci, npm run build and npm start. For development use npm run dev. With no API configured, / and /benchmark show the dated synthetic benchmark. With an API configured, / opens the sign-in flow and /benchmark remains the public benchmark. The separate operations dashboard remains in benchmarks/analytics_dashboard.html.
 
 For authenticated use, configure TALENTRA_API_ORIGIN at build time with the trusted HTTPS FastAPI origin. Rebuild after changes. Next forwards /auth/browser, /api/v1/me and /api/v1/analytics/overview. Keep PostgreSQL and provider credentials in FastAPI. Register the exact frontend root URL including trailing slash as an additional OIDC callback. Configure the public browser client, identity links, memberships and role grants as described in docs/team_access.md. This view covers hiring analytics. Personal counts appear after sign-in. Use #overview, #sources, #activity, #demand or #jobs to link to a report. Each recipient still needs access.

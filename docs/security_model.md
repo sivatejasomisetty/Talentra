@@ -34,7 +34,7 @@
 ## Request context sequence
 
 1. Verify the access token outside PostgreSQL.
-2. Resolve the immutable account ID and allowed tenant on the server. Never trust a user ID supplied by the browser as identity proof.
+2. Resolve the immutable account ID from the verified OIDC issuer/subject on the server using `security.resolve_external_identity()`, and let `security.set_request_context()` validate the selected tenant membership. Never trust a user ID supplied by the browser as identity proof.
 3. Start a database transaction.
 4. Call `security.set_request_context(user_id, tenant_id)` inside the transaction.
 5. Run parameterized SQL in the same transaction.
@@ -71,6 +71,7 @@ The app role does not receive direct wallet-ledger writes, session/device writes
 - University/TPO application visibility is limited to an explicit application grant. Campus placement eligibility additionally requires an active university affiliation and live placement-purpose consent; revoked consent and candidate blocks hide the record (V022).
 - Active blocks override ordinary sharing relationships.
 - Platform break-glass is temporary and audited; this implementation excludes general platform-admin access to candidate PII.
+- The live analytics endpoint emits aggregates only, checks an allowed workspace role, and does not return candidate identifiers or profile fields. Its registered-candidate metric represents active workspace affiliations, not global account signups.
 
 ## Limits / production hardening still needed
 

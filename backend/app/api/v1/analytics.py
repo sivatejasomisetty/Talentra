@@ -82,6 +82,7 @@ def get_analytics_overview(
                   AND affiliation_status_key = 'affiliation_status.active'
                   AND (start_date IS NULL OR start_date <= CURRENT_DATE)
                   AND (end_date IS NULL OR end_date >= CURRENT_DATE)
+                  AND NOT security.is_blocked_from_candidate(candidate_profile_id)
                 """
             ),
             params,
@@ -135,6 +136,7 @@ def get_analytics_overview(
               AND affiliation_status_key = 'affiliation_status.active'
               AND (start_date IS NULL OR start_date <= CURRENT_DATE)
               AND (end_date IS NULL OR end_date >= CURRENT_DATE)
+              AND NOT security.is_blocked_from_candidate(candidate_profile_id)
               AND created_at >= date_trunc('month', CURRENT_DATE) - interval '11 months'
             GROUP BY date_trunc('month', created_at)
             ORDER BY month_sort

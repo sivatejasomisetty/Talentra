@@ -102,4 +102,12 @@ The checked-in migrations include V001-V022. The ERD metadata and `talentra_sche
 
 **Status:** Implemented in migration V022 and covered by `tests/campus_integrity_smoke.sql`; neither has been applied or executed against PostgreSQL/Neon in this work. Existing eligibility rows without a matching active affiliation and live placement grant remain present but are inaccessible through the application policy until reconciled.
 
+## ADR-016 — Tenant-scoped live analytics
+
+**Decision:** Serve dashboard aggregates through the private FastAPI backend. Verify OIDC identity, resolve the internal account through a narrow database function, check tenant role and RLS context, and return no candidate-level data to the browser.
+
+**Reason:** A file upload/export flow is not a live operational dashboard, and direct browser database access would expose credentials and bypass the backend authorization boundary. Registrations are defined as active candidate affiliations within the selected tenant; global account totals require a separate platform-authorized analytics design.
+
+**Status:** Implemented in the API and dashboard source. Migration V025 and runtime integration have not been applied or validated against a live database; the hosting Talentra app must supply the authenticated token callback and selected tenant.
+
 Module ownership uses the role labels in the docket, not named individuals: Phase 1 common modules are team-owned; Phase 2 assigns Administration to Member A, Organisation to Member B, and Gig to Member C; Phase 3 assigns Licences to A, Sourcing to B, and Subscriptions to C; Phase 4 items are team-owned. Replace those role labels only after the actual team confirms its assignments.

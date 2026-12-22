@@ -103,3 +103,13 @@ def test_analytics_overview_denies_non_analytics_workspace_roles():
         )
 
     assert response.status_code == 403
+
+
+def test_analytics_dashboard_is_served_without_snapshot_upload():
+    with TestClient(create_app()) as client:
+        response = client.get("/analytics")
+
+    assert response.status_code == 200
+    assert "cache-control" in response.headers
+    assert "/api/v1/analytics/overview" in response.text
+    assert "snapshot-file" not in response.text

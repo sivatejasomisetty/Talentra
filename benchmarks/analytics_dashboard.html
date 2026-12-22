@@ -270,6 +270,7 @@
     #results td {text-align:left}
     #matrix {display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
     #matrix button {background:#e3e1d8;color:#534f46;font:14px monospace;border:none;padding:10px 0}
+    #matrix [data-seen="running"] {background:#ed5929;color:#17120d;font-weight:bold;outline:2px solid #17120d}
     #matrix [data-seen="1"] {background:#5046cd;color:white}
     #matrix [data-seen="0"] {background:#fcd7bd;color:#633510}
     #matrix button:is(:hover,:focus) {outline:2px solid black}
@@ -331,7 +332,7 @@
       <h1>Five million <em>applications.</em></h1>
       <p>Local PostgreSQL &nbsp; / &nbsp; talentra_bench &nbsp; / &nbsp; 50,000 applications per batch</p>
       <div class="feature">
-        <div><div class="kicker">Batch endpoints visible</div><strong id="seen">—</strong>
+        <div><div class="kicker" id="load-kind">Batch endpoints visible</div><strong id="seen">—</strong>
           <p id="checked">Waiting for a local capture.</p>
           <label for="receipt" class="secondary">Choose a capture</label>
           <input type="file" id="receipt" accept=".json" aria-label="Open load capture">
@@ -345,6 +346,7 @@
         <p id="verdict"></p><table class="data-table"><thead><tr><th>Measure</th><th>Expected</th><th>Observed</th><th>Result</th></tr></thead><tbody id="results"></tbody></table>
       </section>
       <h2>Check the import</h2>
+      <p>To follow the Windows loader, choose <b>Follow local file</b> and select <b>local-runner.json</b> from benchmarks. A highlighted square shows the running command. Other batches remain unchecked until a database capture is opened.</p>
       <p>In a separate idle psql session on the local benchmark, run the command below. Reopen the resulting file to update this view.</p>
       <code>\i D:/Downloads/Talentra/benchmarks/capture_load.sql</code>
       <p>After the loader exits, run the slower check below and choose <b>local-audit.json</b>. This reads millions of rows. Allow time and disk space for the full scan.</p>
@@ -750,7 +752,34 @@
     el('load-tab').onclick = ()=>switchView(true);
     el('hiring-tab').onclick = ()=>switchView(false);
     const number = n => n.toLocaleString('en-US');
+    function drawRunner(info) {
+      if(typeof info.checked!=='string'||!Number.isFinite(Date.parse(info.checked))||
+         !Number.isSafeInteger(info.writers)||info.writers<0) throw Error();
+      const batch=info.batch;
+      if(info.writers===1 && (!batch || !Number.isInteger(batch.first)||!Number.isInteger(batch.last)
+         ||batch.first<1||batch.last>5000000||batch.last%50000||batch.last-batch.first!==49999
+         ||typeof batch.started!=='string'||!Number.isFinite(Date.parse(batch.started)))) throw Error();
+      drawLoad(null);
+      const age=(Date.now()-Date.parse(info.checked))/1000;
+      const stale=age>45 || age< -60;
+      el('load-kind').textContent=stale?'Last observation · stale':'Windows loader · process sample';
+      el('checked').textContent=new Date(info.checked).toLocaleString()+' · command only · commits unknown';
+      if(info.writers!==1) {
+        el('diagnostic').textContent=info.writers?'Multiple matching commands. Check for duplicate loaders.':'No matching command. Check the terminal and run the database audit after loading.';
+        return;
+      }
+      const index=batch.last/50000;
+      el('seen').textContent=index+' / 100';
+      const cell=el('matrix').children[index-1];
+      cell.dataset.seen='running';
+      cell.title=number(batch.first)+' – '+number(batch.last)+' · observed command';
+      el('batch').textContent=cell.title;
+      const elapsed=Math.max(0,Math.floor((Date.parse(info.checked)-Date.parse(batch.started))/60000));
+      el('diagnostic').textContent='Batch '+index+' started '+elapsed+' min before this observation. '+(stale?'Restart the watcher for a fresh sample.':'');
+    }
     function drawLoad(info) {
+      if(info?.source==='local-runner') return drawRunner(info);
+      el('load-kind').textContent='Batch endpoints visible';
       if(info && (info.source!=='talentra_bench'||typeof info.markers!=='string'||!/^[01]{100}$/.test(info.markers)
         ||!Number.isSafeInteger(info.bytes)||info.bytes<0||typeof info.active!=='boolean'
         ||typeof info.checked!=='string'||!Number.isFinite(Date.parse(info.checked)))) throw Error();
@@ -827,19 +856,19 @@
           const info=JSON.parse(await file.text());
           if(id!==watchId) return;
           if(!info || info.audit) throw Error();
-          if(info.checked!==last) {
+          if(info.checked!==last || (info.source==='local-runner' && Date.now()-Date.parse(info.checked)>45000)) {
             drawLoad(info);
             last=info.checked;
           }
           const age=Math.floor((Date.now()-Date.parse(info.checked))/1000);
-          el('load-message').textContent=age>150 || age< -60
-            ? 'Capture outside the last 150 seconds. Check the sampling session and clock.'
+          el('load-message').textContent=age>(info.source==='local-runner'?45:150) || age< -60
+            ? 'Capture is stale. Check the sampling session and clock.'
             : 'Following local file · checked every 5 seconds';
         } catch {
           if(id!==watchId) return;
           drawLoad(null);
           last='';
-          el('load-message').textContent='Waiting for a valid local-load.json capture.';
+          el('load-message').textContent='Waiting for a valid loader or database capture.';
         }
         timer=setTimeout(read,5000);
       }

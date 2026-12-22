@@ -172,6 +172,8 @@ Some tests use the demo IDs and are not designed to run after a large benchmark 
 
 ## 8. Live workspace analytics dashboard
 
+See the [analytics research and metric definitions](docs/analytics_product_research.md), [local import monitoring guide](docs/team_access.md) and [reusable website design prompt](docs/website_design_prompt.md). The source comparison uses the current joined status in each submission cohort. The scale generator correlates status with source, so its source rankings are unsuitable as business evidence.
+
 The dashboard is served by the private FastAPI backend at `/analytics`; it calls `GET /api/v1/analytics/overview` and does not ask users to export or upload files. The browser never receives `DATABASE_URL`. For individual sign-in, follow the [team handoff guide](docs/team_access.md). An embedded host can also supply the session before the dashboard runs.
 
 ```javascript

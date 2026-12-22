@@ -4,6 +4,14 @@
 
 The docket calls for a laptop run with 1 million profiles, 100,000 jobs and 5 million applications. Keep the existing talentra_bench loader running alone. The larger 10 million profile and 100 million application case needs extrapolation. Share aggregate evidence with the team. Keep PostgreSQL on the private host.
 
+## Follow the running Windows loader
+
+In the repository root, PowerShell can run `./scripts/watch_local_loader.ps1` in a dedicated terminal. Use `-Once` for a single sample. Run one watcher at a time. It observes local psql batch arguments every 15 seconds for the specific loopback benchmark, 50,000-row batches and 5M target. It writes only times, numeric bounds and matching process count to the ignored benchmarks/local-runner.json. A command sample cannot establish success. The last batch can disappear before the visibility grants and ANALYZE finish.
+
+Open the dashboard locally in Chrome or Edge. Under Import monitor choose **Follow local file** and pick local-runner.json. A browser without the picker can use **Choose a capture** for a one-time read. A runner sample older than 45 seconds is stale. Browser polling stops when you close the page. The Windows watcher exits after three absent samples or 24 hours. To request an earlier stop, create an empty file named benchmarks/stop-runner-watch. Remove that marker before restarting the watcher.
+
+For database visibility use a separate idle local psql session with no open transaction. Run `\i D:/Downloads/Talentra/benchmarks/watch_load.sql` and follow local-load.json. This takes eleven samples one minute apart, plus query time. It includes lock blocking, wait category and the oldest observed application insert duration. If interrupted, close that dedicated session. A long elapsed time alone does not identify a lock. Do not start another seed or terminate a writer based on an elapsed timer.
+
 ## Show the import during the demo
 
 Open benchmarks/analytics_dashboard.html and choose **Import monitor**. In a separate idle psql session with no open transaction, connected to local talentra_bench on port 5432 with visibility of the scale rows, run the following.

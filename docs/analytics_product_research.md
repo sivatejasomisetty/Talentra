@@ -15,7 +15,7 @@ The supplied 12-page docket references Section 8, but ends with the Section 7 ba
 | Docket work | Concrete evidence to deliver | State |
 |---|---|---|
 | B49, B52, B55, B58 | Analytics entities, grain, relationships, columns, keys, refresh | Logical proposal below. Warehouse implementation outstanding |
-| B61–B69 | Seed and query evidence, including analytics | Local capture plus post-load audit scripts. Record actual run results separately |
+| B60–B69 | Seed and query evidence, including analytics | Local capture plus post-load audit scripts. Record actual run results separately |
 | B70–B74 | Top ten query percentiles, index comparisons, partition strategy, 10M profile and 100M application extrapolation | Measure under a documented hardware and data profile. Report cold and warm runs separately |
 | B75–B79 | PII classification, threat model, actor isolation and audit | Add negative live tests for revoked membership, blocked candidates and dual-role recruiters |
 | B80–B82 | Timed backup, isolated restore and sign-off | Verify constraints, counts and representative authorization after restore |

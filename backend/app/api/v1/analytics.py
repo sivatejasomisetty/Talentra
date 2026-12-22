@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -123,6 +123,7 @@ def get_analytics_overview(
                 WHERE a.tenant_id = :tenant_id
             )
             SELECT
+                now() AS snapshot_at,
                 (SELECT count(*) FROM visible_jobs) AS total_jobs,
                 (SELECT count(*) FROM visible_jobs
                   WHERE job_status_key = 'job_status.published') AS published_jobs,
@@ -137,7 +138,7 @@ def get_analytics_overview(
         ),
         params,
     ).mappings().one()
-    metrics = {key: int(metrics_row[key] or 0) for key in metrics_row.keys()}
+    metrics = {key: int(value or 0) for key, value in metrics_row.items() if key != "snapshot_at"}
 
     metrics["registered_candidates"] = int(
         session.execute(
@@ -383,7 +384,7 @@ def get_analytics_overview(
     return {
         "scope": "tenant",
         "tenant_id": str(tenant_id),
-        "snapshot_at": datetime.now(timezone.utc).isoformat(),
+        "snapshot_at": metrics_row["snapshot_at"],
         "metrics": metrics,
         "applications_by_status": _chart_rows(status_rows),
         "applications_by_month": _chart_rows(applications_by_month),

@@ -52,6 +52,11 @@ const { pathToFileURL } = require('node:url');
     await page.click('#watch');
     await page.getByText(/A PostgreSQL lock/).waitFor();
     await page.click('#watch');
+    await upload({source:'local-runner',checked:load.checked,writers:1,
+      batch:{first:2950001,last:3000000,started:load.checked}});
+    await page.getByText('60 / 100',{exact:true}).waitFor();
+    assert.equal(await page.locator('#matrix [data-seen="running"]').count(),1);
+    assert.equal(await page.locator('#matrix [data-seen="1"]').count(),0);
     await upload(load);
     await page.getByText('58 / 100',{exact:true}).waitFor();
     await page.locator('#matrix button').nth(58).click();

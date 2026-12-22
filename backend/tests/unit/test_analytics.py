@@ -37,6 +37,7 @@ class FakeSession:
         if "WITH visible_jobs" in sql:
             return FakeResult(
                 {
+                    "snapshot_at": "2026-12-22T10:00:00Z",
                     "total_jobs": 2,
                     "published_jobs": 1,
                     "applications": 4,

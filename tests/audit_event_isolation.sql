@@ -2,6 +2,13 @@
 -- Requires demo_seed.sql, V019, and create_app_role.sql.
 -- Executes under talentra_app and rolls back all test data.
 BEGIN;
+INSERT INTO security.audit_event(actor_user_id, tenant_id, action_code, resource_type)
+VALUES (
+ '00000000-0000-4000-8000-000000000002',
+ '00000000-0000-4000-8000-000000000101',
+ 'test.audit.isolation_fixture',
+ 'tenant'
+);
 SET LOCAL ROLE talentra_app;
 
 -- 1) Tenant B (DEMO-EMP) admin sees Tenant B events, zero Tenant A (DEMO-UNI) events.

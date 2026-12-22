@@ -189,19 +189,161 @@ function Report({ data }) {
   );
 }
 
+function Evidence({ data }) {
+  const [percentile, choose] = useState("p95");
+  const audit = data.audit,
+    timings = data.timings;
+  const rows =
+    timings?.queries.slice().sort((a, b) => b[percentile] - a[percentile]) ||
+    [];
+  const peak = rows[0]?.[percentile] || 1;
+  return (
+    <>
+      {audit && (
+        <section className="chart-card">
+          <div className="tools">
+            <h2>
+              Snapshot <em>integrity.</em>
+            </h2>
+          </div>
+          <p>Full capture · independent of the chart filters above</p>
+          <div className="grid metrics">
+            {[
+              ["Profiles", audit.profiles],
+              ["Distinct applicants", audit.applicants],
+              ["Jobs without a team", audit.unassigned],
+              ["Invalid links", audit.broken],
+              ["Missing history", audit.missing],
+            ].map(([label, n]) => (
+              <div className="metric-card" key={label}>
+                <div className="kicker">{label}</div>
+                <div className="metric-value">{number(n)}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {timings && (
+        <section className="chart-card">
+          <div className="tools">
+            <h2>
+              Query <em>timings.</em>
+            </h2>
+            <select
+              aria-label="Execution percentile"
+              value={percentile}
+              onChange={(e) => choose(e.target.value)}
+            >
+              {["p50", "p95", "p99"].map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </div>
+          <p>
+            {rows.length} of 12 queries · {timings.runs} measured runs after one
+            warm-up · database execution only
+          </p>
+          {timings.runs < 100 && (
+            <p className="caption">
+              Small sample. High percentiles are estimates near the slowest
+              observation.
+            </p>
+          )}
+          {rows.map((r) => (
+            <div key={r.label}>
+              <p>{r.label}</p>
+              <div className="comparison-row">
+                <span>{percentile}</span>
+                <div>
+                  <i style={{ width: (100 * r[percentile]) / peak + "%" }} />
+                </div>
+                <output>{number(r[percentile])} ms</output>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+function combine(files) {
+  const pulse = files.find((f) => f.kind === "talentra-scale-v1");
+  validate(pulse);
+  const data = { ...pulse, audit: null, timings: null };
+  for (const f of files) {
+    if (f === pulse) continue;
+    if (f.audit && !data.audit) {
+      if (
+        f.checked !== data.at ||
+        f.source !== "talentra_bench" ||
+        f.audit.applications !== data.total ||
+        f.audit.jobs !== data.jobs ||
+        !["profiles", "applicants", "unassigned", "broken", "missing"].every(
+          (k) => validCount(f.audit[k]),
+        ) ||
+        f.audit.applicants > data.total ||
+        f.audit.missing > data.total ||
+        f.audit.broken > data.total ||
+        f.audit.unassigned > data.jobs
+      )
+        throw Error();
+      data.audit = f.audit;
+    } else if (f.queries && !data.timings) {
+      if (
+        f.snapshot !== data.at ||
+        !validCount(f.runs) ||
+        f.runs < 5 ||
+        f.runs > 100 ||
+        !Array.isArray(f.queries) ||
+        f.queries.length > 12 ||
+        !f.queries.length
+      )
+        throw Error();
+      for (const [i, q] of f.queries.entries()) {
+        if (
+          typeof q.label !== "string" ||
+          !q.label.startsWith("Q" + String(i + 1).padStart(2, "0") + ":") ||
+          !Array.isArray(q.execution_ms) ||
+          q.execution_ms.length !== f.runs ||
+          !q.execution_ms.every((n) => Number.isFinite(n) && n >= 0)
+        )
+          throw Error();
+        const sorted = q.execution_ms.slice().sort((a, b) => a - b);
+        for (const p of [50, 95, 99]) {
+          const pos = ((sorted.length - 1) * p) / 100,
+            lo = Math.floor(pos);
+          const v =
+            sorted[lo] + (sorted[Math.ceil(pos)] - sorted[lo]) * (pos - lo);
+          if (
+            !Number.isFinite(q["p" + p]) ||
+            q["p" + p] < 0 ||
+            Math.abs(v - q["p" + p]) > 0.00051
+          )
+            throw Error();
+        }
+      }
+      data.timings = f;
+    } else throw Error();
+  }
+  return data;
+}
+
 export default function Benchmark() {
   const [snapshot, set] = useState(null),
     [message, say] = useState("");
   async function read(e) {
-    const file = e.target.files[0];
-    if (!file) return;
+    const files = Array.from(e.target.files);
+    if (!files.length) return;
     e.target.value = "";
     set(null);
     say("Reading capture…");
     try {
-      if (file.size > 4000000) throw Error();
-      const data = JSON.parse(await file.text());
-      validate(data);
+      if (files.length > 3 || files.some((f) => f.size > 4000000))
+        throw Error();
+      const data = combine(
+        await Promise.all(files.map(async (f) => JSON.parse(await f.text()))),
+      );
       set(data);
       say("");
     } catch {
@@ -228,12 +370,23 @@ export default function Benchmark() {
         browser.
       </p>
       <div className="tools">
-        <label htmlFor="capture">Open local-pulse.json</label>
-        <input type="file" id="capture" accept=".json" onChange={read} />
+        <label htmlFor="capture">
+          Open local-pulse.json with optional matching audit and timing files
+        </label>
+        <input
+          type="file"
+          multiple
+          id="capture"
+          accept=".json"
+          onChange={read}
+        />
       </div>
       <div role="status">{message}</div>
       {snapshot ? (
-        <Report data={snapshot} />
+        <>
+          <Report data={snapshot} />
+          <Evidence data={snapshot} />
+        </>
       ) : (
         <p>
           Choose an aggregate capture to see applications by source, current

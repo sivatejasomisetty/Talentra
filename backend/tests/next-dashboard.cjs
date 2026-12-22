@@ -50,6 +50,17 @@ const assert=require('node:assert/strict')
   assert.equal(await page.locator('#headline').textContent(),'25,000')
   await page.setViewportSize({width:390,height:844})
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
+  const audit={checked:report.at,source:'talentra_bench',audit:{profiles:1000000,applicants:1000000,applications:report.total,jobs:report.jobs,unassigned:0,missing:2,broken:0}}
+  const timing={snapshot:report.at,runs:5,queries:[{label:'Q01: Search',execution_ms:[1,2,3,4,5],p50:3,p95:4.8,p99:4.96}]}
+  const evidence=()=>page.setInputFiles('#capture',[report,audit,timing].map((item,i)=>({name:i+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(item))})))
+  await evidence()
+  await page.getByText('4.8 ms').waitFor()
+  await page.selectOption('[aria-label="Execution percentile"]','p50')
+  await page.getByText('3 ms',{exact:true}).waitFor()
+  audit.checked='2020-01-01'
+  await evidence()
+  await page.getByText(/totals disagree/).waitFor()
+  assert.equal(await page.locator('#headline').count(),0)
   await upload({...report,total:1})
   await page.getByText(/totals disagree/).waitFor()
   assert.equal(await page.locator('#headline').count(),0)

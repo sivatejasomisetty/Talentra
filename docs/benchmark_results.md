@@ -115,3 +115,11 @@ Execution Time: 0.031 ms
 
 1. Run `seed/scale_seed.sql` (starting at safe defaults `100,000` candidates / `10,000` jobs / `500,000` applications) on an **isolated local PostgreSQL 18 or dedicated paid benchmark branch** — never on `production` or `talentra-dev-ksai`.
 2. Re-run `benchmarks/benchmark_runner.py` (5–10 warm runs per query) to capture p50/p95/p99 and verify `Q01`, `Q07`, and `Q12` transition cleanly to index scans at volume.
+
+## December 22, 2026 partial laptop benchmark
+
+The 21:18 IST capture for talentra_bench recorded 3,100,000 of 5,000,000 target applications, 1,000,000 distinct scale applicants, 1,000,000 profiles and 100,000 jobs. The capture found zero invalid links, zero jobs without active team assignments and zero applications without any status history. These checks do not prove complete event histories.
+
+Twelve owner-context EXPLAIN ANALYZE cases ran once for warm-up and five times for measurement. The slowest, Q05 recruiter job counts, measured 71,384.972 ms median and 73,050.666 ms p95. Inspect the plan before selecting a rewrite or index. Five observations are insufficient for a stable tail-latency estimate. See frontend/app/benchmark/results.json for the aggregate results. The unfinished visibility grant seed means a near-zero university lookup cannot establish production performance.
+
+The separate talentra_restore_qa log recorded 26 migrations and successful process exits for the demo, grant and test steps including application_mart. The log did not retain individual SELECT results or production authorization evidence.

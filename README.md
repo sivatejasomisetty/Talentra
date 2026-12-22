@@ -172,7 +172,7 @@ Some tests use the demo IDs and are not designed to run after a large benchmark 
 
 ## 8. Live workspace analytics dashboard
 
-For the partial benchmark, run \i D:/Downloads/Talentra/benchmarks/capture_pulse.sql in an idle local psql session on talentra_bench. Open the Next.js /benchmark route and select benchmarks/local-pulse.json. Filtering uses local aggregate counts by UTC submission date, current status and source. Check the timestamp. This works independently of V026 and the final benchmark audit.
+Next.js serves the measured synthetic PostgreSQL report directly at /benchmark and at / when no workspace API is configured. The 22 December snapshot contains 3,100,000 applications, 100,000 jobs and 1,000,000 profiles. See frontend/README.md for the release workflow.
 
 
 See the [analytics research and metric definitions](docs/analytics_product_research.md), [local import monitoring guide](docs/team_access.md) and [reusable website design prompt](docs/website_design_prompt.md). The source comparison uses the current joined status in each submission cohort. The scale generator correlates status with source, so its source rankings are unsuitable as business evidence.

@@ -43,6 +43,8 @@ class FakeSession:
                     "joined": 1,
                 }
             )
+        if "date_trunc('month', created_at)" in sql:
+            return FakeResult(rows=[{"label": "Jan 2026", "value": 2}])
         if "SELECT count(DISTINCT candidate_profile_id)" in sql:
             return FakeResult(8)
         if "split_part(a.application_status_key" in sql:
@@ -51,10 +53,8 @@ class FakeSession:
             )
         if "date_trunc('month', a.submitted_at)" in sql:
             return FakeResult(rows=[{"label": "Jan 2026", "value": 4}])
-        if "date_trunc('month', created_at)" in sql:
-            return FakeResult(rows=[{"label": "Jan 2026", "value": 2}])
         if "split_part(employment_type_key" in sql:
-            return FakeResult(rows=[{"label": "full_time", "value": 1}])
+            return FakeResult(rows=[{"label": "Full Time", "value": 1}])
         if "s.canonical_name" in sql:
             return FakeResult(rows=[{"label": "Python", "value": 1}])
         if "NOT EXISTS" in sql:
@@ -85,13 +85,22 @@ def test_analytics_overview_returns_workspace_aggregates_only():
     assert body["scope"] == "tenant"
     assert body["tenant_id"] == str(tenant_id)
     assert body["metrics"]["registered_candidates"] == 8
+    assert body["metrics"]["total_jobs"] == 2
     assert body["metrics"]["published_jobs"] == 1
+    assert body["metrics"]["applications"] == 4
+    assert body["metrics"]["unique_applicants"] == 3
     assert body["metrics"]["applications_per_job"] == 2.0
+    assert body["metrics"]["joined"] == 1
     assert body["applications_by_status"] == [
         {"label": "applied", "value": 3},
         {"label": "joined", "value": 1},
     ]
+    assert body["applications_by_month"] == [{"label": "Jan 2026", "value": 4}]
+    assert body["registrations_by_month"] == [{"label": "Jan 2026", "value": 2}]
+    assert body["jobs_by_employment_type"] == [{"label": "Full Time", "value": 1}]
+    assert body["top_skills_in_demand"] == [{"label": "Python", "value": 1}]
     assert body["data_quality"]["applications_missing_status_history"] == 0
+    assert body["snapshot_at"]
     assert "candidate_profile" not in body
 
 

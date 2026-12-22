@@ -8,7 +8,7 @@
   <style>
     :root {
       color-scheme: light;
-      --canvas: #f4f7f4;
+      --canvas: #f3f6fb;
       --surface: #ffffff;
       --surface-soft: #f8faf8;
       --ink: #1d302b;
@@ -32,16 +32,41 @@
     body {
       min-width: 320px;
       margin: 0;
-      background:
-        radial-gradient(ellipse at 86% 0, rgba(218, 237, 224, .52), transparent 34rem),
-        var(--canvas);
+      background: var(--canvas);
       color: var(--ink);
       font: 14px/1.5 "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
     button, input { font: inherit; }
-    .shell { max-width: 1440px; margin: 0 auto; padding: 26px clamp(18px, 4vw, 58px) 48px; }
+    .app-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar {
+      position: sticky; top: 0; height: 100vh; overflow-y: auto;
+      padding: 22px 15px 18px; border-right: 1px solid #202c41;
+      background: #101827; color: #e8edf7;
+    }
+    .sidebar-brand { display: flex; align-items: flex-start; gap: 10px; padding: 0 8px 26px; }
+    .sidebar .brand-mark { width: 35px; height: 35px; flex: 0 0 auto; border-radius: 11px; }
+    .sidebar .brand-mark svg { width: 22px; height: 22px; }
+    .sidebar .brand-name { color: #f6f8fc; font-size: 15px; }
+    .sidebar .brand-product { max-width: 150px; color: #8593a9; font-size: 9px; letter-spacing: .11em; }
+    .nav-group { margin: 0 0 23px; }
+    .nav-label { padding: 0 10px; margin-bottom: 8px; color: #77859a; font-size: 9px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+    .side-nav { display: grid; gap: 3px; }
+    .nav-link {
+      display: flex; align-items: center; gap: 10px; min-height: 37px;
+      padding: 8px 10px; border: 1px solid transparent; border-radius: 8px;
+      color: #c1cad8; font-size: 11px; font-weight: 600; text-decoration: none;
+      transition: background .15s ease, color .15s ease;
+    }
+    .nav-link:hover { background: #18243a; color: #fff; }
+    .nav-link.active { border-color: #293650; background: #202c43; color: #fff; }
+    .nav-icon { width: 17px; color: #9daac0; text-align: center; font-size: 12px; }
+    .nav-link.active .nav-icon { color: #b7a5ff; }
+    .sidebar-note { margin: 28px 5px 0; padding: 12px; border: 1px solid #27334a; border-radius: 10px; color: #aab5c5; font-size: 10px; line-height: 1.6; }
+    .sidebar-note strong { display: block; margin-bottom: 3px; color: #e1e8f2; font-size: 10px; }
+    .shell { width: 100%; max-width: 1600px; margin: 0 auto; padding: 26px clamp(22px, 4vw, 58px) 48px; }
     .topbar { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+    .breadcrumb { color: #7b69c6; font-size: 9px; font-weight: 850; letter-spacing: .16em; text-transform: uppercase; }
     .brand { display: flex; align-items: center; gap: 11px; }
     .brand-mark {
       width: 42px; height: 42px; display: grid; place-items: center;
@@ -68,10 +93,11 @@
     .load-button:hover { background: var(--green-dark); box-shadow: 0 6px 14px rgba(21, 123, 99, .2); transform: translateY(-1px); }
     .load-button:focus-within, .load-button:focus-visible { outline: 3px solid rgba(21,123,99,.25); outline-offset: 3px; }
     .load-button svg { width: 16px; height: 16px; }
+    .load-button:disabled { cursor: wait; opacity: .7; transform: none; }
 
-    .page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin: 42px 0 22px; }
-    .eyebrow { color: var(--green); font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
-    h1 { margin: 7px 0 5px; font-size: clamp(30px, 4vw, 42px); line-height: 1.1; letter-spacing: -.045em; }
+    .page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin: 17px 0 18px; }
+    .eyebrow { color: #7b69c6; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 6px 0 5px; font-size: clamp(28px, 3.1vw, 38px); line-height: 1.1; letter-spacing: -.045em; }
     .subtitle { max-width: 660px; margin: 0; color: var(--muted); font-size: 14px; }
     .report-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid #dce8df; border-radius: 99px; background: #fafffb; color: #527262; font-size: 11px; font-weight: 700; white-space: nowrap; }
     .report-badge::before { width: 7px; height: 7px; border-radius: 50%; background: #65ad7c; content: ""; }
@@ -83,18 +109,24 @@
     }
     .notice svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--green); }
     .notice strong { color: #2b5542; }
-    .upload-error {
-      margin: -7px 0 18px; padding: 13px 15px; border: 1px solid #efd6d5;
-      border-radius: 11px; background: #fff7f6; color: #91484a;
-      font-size: 11px; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap;
+    .connection-message {
+      display: flex; align-items: flex-start; gap: 10px;
+      margin: 0 0 16px; padding: 12px 15px; border: 1px solid #f0dfc8;
+      border-radius: 11px; background: #fffaf1; color: #755a32;
+      font-size: 11px; line-height: 1.65; overflow-wrap: anywhere;
     }
-    .upload-error strong { color: #78383c; }
+    .connection-message::before { width: 8px; height: 8px; flex: 0 0 auto; margin-top: 5px; border-radius: 50%; background: #d29a42; content: ""; }
+    .connection-message.connected { border-color: #dcece1; background: #f5fbf6; color: #426d51; }
+    .connection-message.connected::before { background: #65ad7c; }
+    .connection-message.failed { border-color: #efd6d5; background: #fff7f6; color: #91484a; }
+    .connection-message.failed::before { background: #bd5258; }
 
     .grid { display: grid; gap: 15px; }
-    .metrics { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0 0 16px; }
-    .charts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .lower { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, .9fr); margin-top: 16px; }
-    .card { min-width: 0; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); box-shadow: var(--shadow); }
+    .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 16px; }
+    .charts { grid-template-columns: minmax(0, 1.35fr) minmax(0, .9fr); align-items: stretch; }
+    .status-card { grid-column: 2; grid-row: 1 / span 2; }
+    .lower { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; }
+    .card { min-width: 0; border: 1px solid #e6eaf1; border-radius: 12px; background: var(--surface); box-shadow: 0 3px 12px rgba(30, 45, 70, .035); }
     .metric-card { position: relative; overflow: hidden; padding: 17px 18px 16px; }
     .metric-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .metric-label { color: var(--muted); font-size: 11px; font-weight: 700; }
@@ -110,16 +142,17 @@
     .metric-card:nth-child(4)::after { background: linear-gradient(90deg, var(--amber), transparent 78%); }
     .metric-card:nth-child(5)::after { background: linear-gradient(90deg, #56a48b, transparent 78%); }
 
-    .chart-card { padding: 18px 19px 16px; }
+    .chart-card { padding: 17px 18px 15px; }
     .card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
     .card-title { margin: 0; font-size: 14px; font-weight: 760; letter-spacing: -.01em; }
     .card-sub { margin: 3px 0 0; color: #87948d; font-size: 10px; }
-    .chart-tag { padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-soft); color: #76847d; font-size: 9px; font-weight: 700; white-space: nowrap; }
-    .chart { min-height: 218px; margin-top: 14px; }
+    .chart-tag { padding: 5px 8px; border: 1px solid #e8e5f4; border-radius: 6px; background: #f7f5fc; color: #7866b7; font-size: 8px; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
+    .chart { min-height: 205px; margin-top: 12px; }
     .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
     .chart-gridline { stroke: #edf1ee; stroke-width: 1; }
     .chart-axis-label { fill: #87948d; font-family: inherit; font-size: 10px; }
-    .status-layout { display: grid; grid-template-columns: minmax(130px, .9fr) minmax(130px, 1fr); align-items: center; gap: 12px; min-height: 218px; margin-top: 8px; }
+    .chart-empty-label { fill: #84938b; font-family: inherit; font-size: 12px; font-weight: 650; }
+    .status-layout { display: grid; grid-template-columns: minmax(110px, .9fr) minmax(100px, 1fr); align-items: center; gap: 9px; min-height: 205px; margin-top: 8px; }
     .donut-wrap { position: relative; width: min(100%, 190px); margin: 0 auto; }
     .donut-wrap svg { display: block; width: 100%; height: auto; }
     .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
@@ -138,6 +171,10 @@
     .bar { height: 100%; min-width: 2px; border-radius: inherit; background: linear-gradient(90deg, #168267, #71b89b); transition: width .45s ease; }
     .bar.blue { background: linear-gradient(90deg, #4a83bf, #87b5dc); }
     .bar.violet { background: linear-gradient(90deg, #8068bd, #b0a1dc); }
+    .empty-chart { display: grid; min-height: 180px; place-items: center; color: #87948d; font-size: 11px; }
+    .empty-chart svg { display: block; width: 100%; max-height: 190px; }
+    .empty-bars { display: grid; min-height: 178px; place-items: center; }
+    .empty-bars svg { display: block; width: 100%; height: auto; }
     .quality-list { display: grid; gap: 10px; margin-top: 19px; }
     .quality {
       display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px;
@@ -167,18 +204,32 @@
     [hidden] { display: none !important; }
     @media (max-width: 1080px) {
       .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .charts { grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr); }
       .lower { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .quality-card { grid-column: 1 / -1; }
     }
+    @media (max-width: 900px) {
+      .app-layout { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { position: relative; display: flex; align-items: center; gap: 18px; width: 100%; height: auto; overflow: hidden; padding: 12px 16px; }
+      .sidebar-brand { flex: 0 0 auto; align-items: center; padding: 0; }
+      .sidebar .brand-product { display: none; }
+      .nav-group { min-width: 0; margin: 0; }
+      .nav-group + .nav-group { display: none; }
+      .nav-label, .sidebar-note { display: none; }
+      .side-nav { display: flex; overflow-x: auto; scrollbar-width: thin; }
+      .nav-link { flex: 0 0 auto; min-height: 34px; }
+      .shell { max-width: 100%; padding-top: 21px; }
+    }
     @media (max-width: 760px) {
-      .shell { padding-top: 18px; }
-      .topbar { align-items: flex-start; }
-      .header-actions { align-items: flex-end; flex-direction: column; gap: 8px; }
-      .privacy-chip { display: none; }
-      .page-heading { align-items: flex-start; flex-direction: column; margin-top: 30px; }
-      .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .empty { grid-template-columns: 1fr; gap: 10px; }
-      .empty-art { max-width: 360px; }
+      .shell { padding: 18px 16px 32px; }
+      .topbar { align-items: flex-start; flex-direction: column; gap: 12px; }
+      .header-actions { width: 100%; justify-content: space-between; gap: 8px; }
+      .page-heading { align-items: flex-start; flex-direction: column; margin: 20px 0 16px; }
+      .charts { grid-template-columns: minmax(0, 1fr); }
+      .status-card { grid-column: auto; grid-row: auto; }
+      .lower { grid-template-columns: minmax(0, 1fr); }
+      .quality-card { grid-column: auto; }
+      .status-layout { grid-template-columns: minmax(120px, .8fr) minmax(120px, 1fr); }
     }
     @media (max-width: 560px) {
       .topbar { flex-direction: column; gap: 16px; }
@@ -187,12 +238,8 @@
       .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .metric-card { padding: 14px; }
       .metric-value { font-size: 23px; }
-      .charts { grid-template-columns: minmax(0, 1fr); }
-      .lower { grid-template-columns: minmax(0, 1fr); }
-      .quality-card { grid-column: auto; }
       .chart-card { padding: 16px 14px; }
       .status-layout { grid-template-columns: minmax(110px, .9fr) minmax(120px, 1fr); gap: 5px; }
-      .empty { padding: 24px 20px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
@@ -200,17 +247,39 @@
   </style>
 </head>
 <body>
-  <main class="shell">
-    <header class="topbar">
-      <div class="brand">
+  <div class="app-layout">
+    <aside class="sidebar" aria-label="Talentra analytics navigation">
+      <div class="sidebar-brand">
         <div class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 28 28" fill="none">
             <path d="M5 21V14.5M11 21V8M17 21v-4.5M23 21V5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
             <path d="M4 23h20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".65"/>
           </svg>
         </div>
-        <div><div class="brand-name">TALENTRA</div><div class="brand-product">HIRING INTELLIGENCE</div></div>
+        <div><div class="brand-name">TALENTRA</div><div class="brand-product">JOB SEARCH &amp; DEMAND INTELLIGENCE</div></div>
       </div>
+      <div class="nav-group">
+        <div class="nav-label">Workspace</div>
+        <nav class="side-nav">
+          <a class="nav-link active" href="#overview"><span class="nav-icon">▦</span>Overview</a>
+          <a class="nav-link" href="#applications"><span class="nav-icon">▤</span>Jobs &amp; applications</a>
+          <a class="nav-link" href="#candidates"><span class="nav-icon">◉</span>Candidate registrations</a>
+          <a class="nav-link" href="#pipeline"><span class="nav-icon">◔</span>Hiring pipeline</a>
+        </nav>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Business domains</div>
+        <nav class="side-nav">
+          <a class="nav-link" href="#applications"><span class="nav-icon">▣</span>Recruitment</a>
+          <a class="nav-link" href="#demand"><span class="nav-icon">⌕</span>Skills &amp; demand</a>
+          <a class="nav-link" href="#data-quality"><span class="nav-icon">✓</span>Data quality</a>
+        </nav>
+      </div>
+      <div class="sidebar-note"><strong>Privacy-first analytics</strong>Aggregate metrics only. Candidate details and database credentials stay server-side.</div>
+    </aside>
+    <main class="shell">
+    <header class="topbar">
+      <div class="breadcrumb">TALENTRA / COMMAND CENTRE</div>
       <div class="header-actions">
         <span class="privacy-chip">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.7 6 8.2 3.4-1.5 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m7.3 9.8 1.8 1.8 3.7-3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -224,39 +293,39 @@
       </div>
     </header>
 
-    <section class="page-heading" aria-labelledby="page-title">
+    <section id="overview" class="page-heading" aria-labelledby="page-title">
       <div>
-        <div class="eyebrow">Workspace overview · Analytics</div>
-        <h1 id="page-title">Hiring, in perspective.</h1>
-        <p class="subtitle">A live view of candidate registrations, role demand, application activity and pipeline health in this workspace.</p>
+        <div class="eyebrow">Recruitment / Workspace analytics</div>
+        <h1 id="page-title">Hiring analytics</h1>
+        <p class="subtitle">Cross-workspace view of candidate registrations, hiring activity and pipeline health.</p>
       </div>
-      <span class="report-badge">Live workspace data</span>
+      <span id="connection-badge" class="report-badge">Connecting</span>
     </section>
 
     <aside class="notice">
       <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.7 6 8.2 3.4-1.5 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 7v3.5m0 2.5h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       <span><strong>Privacy by design.</strong> The private API returns workspace-scoped aggregates only. Candidate names, contact details and database credentials never enter this page.</span>
     </aside>
-    <div id="analytics-error" class="upload-error" role="alert" hidden></div>
+    <div id="connection-message" class="connection-message" role="status" aria-live="polite"></div>
 
     <section id="dashboard" hidden aria-label="Hiring analytics dashboard">
       <div class="grid metrics" id="metrics"></div>
       <div class="grid charts">
-        <article class="card chart-card">
+        <article id="candidates" class="card chart-card">
           <div class="card-heading">
             <div><h2 class="card-title">Candidate registrations</h2><p class="card-sub">New active workspace affiliations by month</p></div>
             <span class="chart-tag">MONTHLY TREND</span>
           </div>
           <div class="chart" id="registrations-chart"></div>
         </article>
-        <article class="card chart-card">
+        <article id="applications" class="card chart-card">
           <div class="card-heading">
             <div><h2 class="card-title">Application activity</h2><p class="card-sub">Submitted applications by month</p></div>
             <span class="chart-tag">MONTHLY TREND</span>
           </div>
           <div class="chart" id="monthly-chart"></div>
         </article>
-        <article class="card chart-card">
+        <article id="pipeline" class="card chart-card status-card">
           <div class="card-heading">
             <div><h2 class="card-title">Pipeline status mix</h2><p class="card-sub">Current snapshot · not a conversion rate</p></div>
             <span class="chart-tag">APPLICATIONS</span>
@@ -265,59 +334,24 @@
         </article>
       </div>
       <div class="grid lower">
-        <article class="card chart-card">
+        <article id="demand" class="card chart-card">
           <div class="card-heading"><div><h2 class="card-title">Job mix</h2><p class="card-sub">Published roles by employment type</p></div></div>
           <div id="employment-chart" class="bar-list"></div>
         </article>
-        <article class="card chart-card">
+        <article id="skills" class="card chart-card">
           <div class="card-heading"><div><h2 class="card-title">Skills in demand</h2><p class="card-sub">Most requested skills across published jobs</p></div></div>
           <div id="skills-chart" class="bar-list"></div>
         </article>
-        <article class="card chart-card quality-card">
-          <div class="card-heading"><div><h2 class="card-title">Data quality</h2><p class="card-sub">Relationship and workflow coverage</p></div></div>
+        <article id="data-quality" class="card chart-card quality-card">
+          <div class="card-heading"><div><h2 class="card-title">Data quality</h2><p class="card-sub">Application event coverage</p></div></div>
           <div id="quality-checks" class="quality-list"></div>
         </article>
       </div>
       <p class="footer" id="scope"></p>
     </section>
 
-    <section id="empty" class="card empty" aria-labelledby="empty-title">
-      <div class="empty-copy">
-        <div class="empty-kicker">Your analytics workspace</div>
-        <h2 id="empty-title">Sign in to see your live workspace.</h2>
-        <p id="empty-message">Open this page from a signed-in Talentra workspace. Analytics are loaded securely from the private API and stay scoped to the authorized tenant.</p>
-        <div class="empty-instructions"><span class="step-number">✓</span><span>Live aggregates only — no file export or database URL required</span></div>
-      </div>
-      <div class="empty-art" aria-hidden="true">
-        <svg viewBox="0 0 440 250" fill="none">
-          <rect x="22" y="18" width="396" height="210" rx="18" fill="#F5FAF6" stroke="#E4EEE6"/>
-          <rect x="43" y="38" width="82" height="9" rx="4.5" fill="#D9E7DC"/>
-          <rect x="43" y="55" width="47" height="6" rx="3" fill="#E5EEE7"/>
-          <rect x="43" y="79" width="100" height="55" rx="9" fill="white" stroke="#E6EEE8"/>
-          <rect x="54" y="91" width="28" height="5" rx="2.5" fill="#DCE8DF"/>
-          <rect x="54" y="105" width="67" height="13" rx="4" fill="#BDDCC9"/>
-          <rect x="154" y="79" width="100" height="55" rx="9" fill="white" stroke="#E6EEE8"/>
-          <rect x="165" y="91" width="34" height="5" rx="2.5" fill="#DCE8DF"/>
-          <rect x="165" y="105" width="63" height="13" rx="4" fill="#D5D0EC"/>
-          <rect x="265" y="79" width="132" height="55" rx="9" fill="white" stroke="#E6EEE8"/>
-          <path d="M280 117c12-2 17-17 29-13s16 12 27 1 17-9 25-16 16 3 26-4" stroke="#4D9C79" stroke-width="2.5" stroke-linecap="round"/>
-          <path d="M280 120h106" stroke="#EDF2EE"/>
-          <rect x="43" y="146" width="222" height="62" rx="9" fill="white" stroke="#E6EEE8"/>
-          <path d="M57 190h192M57 173h192M57 156h192" stroke="#EFF3F0"/>
-          <path d="m62 186 31-12 30 6 32-19 31 8 28-15 28 3" stroke="#4D9C79" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M62 186 93 174l30 6 32-19 31 8 28-15 28 3v23H62v6Z" fill="url(#chart-fill)" opacity=".55"/>
-          <rect x="275" y="146" width="122" height="62" rx="9" fill="white" stroke="#E6EEE8"/>
-          <circle cx="306" cy="177" r="20" stroke="#E8F0EA" stroke-width="8"/>
-          <path d="M306 157a20 20 0 0 1 18 29" stroke="#4D9C79" stroke-width="8" stroke-linecap="round"/>
-          <path d="M324 186a20 20 0 0 1-28 7" stroke="#A697D2" stroke-width="8" stroke-linecap="round"/>
-          <rect x="338" y="164" width="43" height="5" rx="2.5" fill="#DCE8DF"/>
-          <rect x="338" y="176" width="34" height="5" rx="2.5" fill="#E8EEE9"/>
-          <rect x="338" y="188" width="39" height="5" rx="2.5" fill="#E8EEE9"/>
-          <defs><linearGradient id="chart-fill" x1="169" y1="153" x2="169" y2="202" gradientUnits="userSpaceOnUse"><stop stop-color="#83C49D"/><stop offset="1" stop-color="#83C49D" stop-opacity="0"/></linearGradient></defs>
-        </svg>
-      </div>
-    </section>
-  </main>
+    </main>
+  </div>
   <script>
     const format = (value) => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(value || 0));
     const text = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -334,7 +368,6 @@
 
     const renderBars = (id, rows, colorClass = '') => {
       const sorted = [...rows]
-        .filter((row) => Number.isFinite(Number(row.value)))
         .sort((a, b) => Number(b.value) - Number(a.value))
         .slice(0, 7);
       const max = Math.max(1, ...sorted.map((row) => Number(row.value)));
@@ -344,14 +377,26 @@
           <div class="track" role="img" aria-label="${text(row.label)}: ${format(row.value)}">
             <div class="bar ${colorClass}" style="width:${Math.max(1, Number(row.value) / max * 100)}%"></div>
           </div>
-        </div>`).join('') : '<div class="empty-chart">No rows in this series</div>');
+        </div>`).join('') : `
+        <div class="empty-bars">
+          <svg viewBox="0 0 480 178" role="img" aria-label="Bar chart waiting for live workspace data">
+            <path d="M48 18v132h410" fill="none" stroke="#dfe8e1" stroke-width="1.5"/>
+            <path d="M48 50h410M48 82h410M48 114h410" stroke="#edf2ee"/>
+            <text class="chart-empty-label" x="250" y="88" text-anchor="middle">Waiting for live workspace data</text>
+          </svg>
+        </div>`);
     };
 
     const renderLine = (id, rows, seriesName) => {
-      const series = rows
-        .filter((row) => Number.isFinite(Number(row.value)));
+      const series = rows;
       if (!series.length) {
-        setHtml(id, `<div class="empty-chart">No monthly ${text(seriesName)} data</div>`);
+        setHtml(id, `<div class="empty-chart">
+          <svg viewBox="0 0 760 220" role="img" aria-label="Monthly ${text(seriesName)} chart waiting for live workspace data">
+            <path d="M48 16v156h696" fill="none" stroke="#dfe8e1" stroke-width="1.5"/>
+            <path d="M48 47h696M48 78h696M48 109h696M48 140h696" stroke="#edf2ee"/>
+            <text class="chart-empty-label" x="396" y="96" text-anchor="middle">Waiting for live workspace data</text>
+          </svg>
+        </div>`);
         return;
       }
       const values = series.map((row) => Number(row.value));
@@ -384,16 +429,19 @@
     };
 
     const renderStatus = (rows) => {
-      const series = rows
-        .filter((row) => Number.isFinite(Number(row.value)) && Number(row.value) >= 0)
-        .sort((a, b) => Number(b.value) - Number(a.value));
+      const series = [...rows].sort((a, b) => Number(b.value) - Number(a.value));
       const total = series.reduce((sum, row) => sum + Number(row.value), 0);
-      if (!series.length || total <= 0) {
-        setHtml('status-chart', '<div class="empty-chart">No application status data</div>');
-        return;
-      }
       const radius = 57;
       const circumference = 2 * Math.PI * radius;
+      if (!series.length || total <= 0) {
+        setHtml('status-chart', `<div class="donut-wrap">
+          <svg viewBox="0 0 160 160" role="img" aria-label="Application status pie chart waiting for live workspace data">
+            <circle cx="80" cy="80" r="${radius}" fill="none" stroke="#edf2ee" stroke-width="18"/>
+          </svg>
+          <div class="donut-center"><span class="donut-total">—</span><span class="donut-caption">no data</span></div>
+        </div><div class="status-legend"><div class="empty-chart">Waiting for live workspace data</div></div>`);
+        return;
+      }
       let offset = 0;
       const arcs = series.map((row, i) => {
         const length = Number(row.value) / total * circumference;
@@ -414,14 +462,83 @@
       </div><div class="status-legend">${legend}</div>`);
     };
 
-    const render = (data) => {
-      if (!data || data.scope !== 'tenant' || !data.metrics || !Array.isArray(data.applications_by_status)) {
-        throw new Error('The analytics API returned an unsupported response.');
+    const validateOverview = (data) => {
+      if (!data || data.scope !== 'tenant' || typeof data.tenant_id !== 'string'
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.tenant_id)
+        || !data.metrics || !data.data_quality
+        || !Number.isFinite(Date.parse(data.snapshot_at))) {
+        throw new Error('The analytics API returned an invalid workspace response.');
       }
+      const countFields = [
+        'registered_candidates', 'total_jobs', 'published_jobs',
+        'applications', 'unique_applicants', 'joined',
+      ];
+      for (const field of countFields) {
+        if (!Number.isSafeInteger(data.metrics[field]) || data.metrics[field] < 0) {
+          throw new Error(`Analytics field "${field}" is missing or invalid.`);
+        }
+      }
+      if (!Number.isFinite(data.metrics.applications_per_job) || data.metrics.applications_per_job < 0
+        || !Number.isSafeInteger(data.data_quality.applications_missing_status_history)
+        || data.data_quality.applications_missing_status_history < 0
+        || data.metrics.published_jobs > data.metrics.total_jobs
+        || data.metrics.unique_applicants > data.metrics.applications
+        || data.metrics.joined > data.metrics.applications) {
+        throw new Error('The analytics API returned inconsistent totals.');
+      }
+      const chartFields = [
+        'applications_by_status', 'applications_by_month', 'registrations_by_month',
+        'jobs_by_employment_type', 'top_skills_in_demand',
+      ];
+      for (const field of chartFields) {
+        if (!Array.isArray(data[field]) || data[field].some((row) =>
+          !row || typeof row.label !== 'string' || !row.label.trim()
+          || !Number.isSafeInteger(row.value) || row.value < 0)) {
+          throw new Error(`Analytics series "${field}" is missing or invalid.`);
+        }
+      }
+      const statusesTotal = data.applications_by_status.reduce((sum, row) => sum + row.value, 0);
+      if (statusesTotal !== data.metrics.applications) {
+        throw new Error('Application status chart does not match the application total.');
+      }
+    };
+
+    const setConnectionMessage = (message, state = '') => {
+      const status = document.getElementById('connection-message');
+      status.className = `connection-message ${state}`.trim();
+      status.textContent = message;
+    };
+
+    const renderEmptyDashboard = () => {
+      const cards = [
+        ['Candidates registered', 'Active workspace affiliations', 'CR', ''],
+        ['Published jobs', 'Live roles in this workspace', 'JB', 'blue'],
+        ['Applications', 'Canonical application records', 'AP', 'violet'],
+        ['Unique applicants', 'Candidates with an application', 'UA', 'amber'],
+        ['Applications / job', 'Average across workspace roles', 'AVG', ''],
+        ['Joined', 'Applications at joined status', '✓', ''],
+      ];
+      setHtml('metrics', cards.map(([label, note, icon, tone]) => `
+        <article class="card metric-card">
+          <div class="metric-top"><span class="metric-label">${text(label)}</span><span class="metric-icon ${tone}">${text(icon)}</span></div>
+          <div class="metric-value">—</div><div class="metric-note">${text(note)}</div>
+        </article>`).join(''));
+      renderLine('registrations-chart', [], 'registrations');
+      renderLine('monthly-chart', [], 'applications');
+      renderStatus([]);
+      renderBars('employment-chart', [], 'blue');
+      renderBars('skills-chart', [], 'violet');
+      setHtml('quality-checks', '<div class="empty-chart">Connect the workspace to run data-quality checks.</div>');
+      document.getElementById('scope').textContent = 'Charts are ready; live values appear after secure workspace authentication.';
+      document.getElementById('dashboard').hidden = false;
+    };
+
+    const render = (data) => {
+      validateOverview(data);
       const m = data.metrics;
       const cards = [
         ['Candidates registered', m.registered_candidates, 'Active workspace affiliations', 'CR', ''],
-        ['Published jobs', m.published_jobs, 'Live roles in this workspace', 'JB', 'blue'],
+        ['Published jobs', m.published_jobs, `${format(m.published_jobs)} published of ${format(m.total_jobs)} total roles`, 'JB', 'blue'],
         ['Applications', m.applications, 'Canonical application records', 'AP', 'violet'],
         ['Unique applicants', m.unique_applicants, 'Candidates with an application', 'UA', 'amber'],
         ['Applications / job', m.applications_per_job, 'Average across workspace roles', 'AVG', ''],
@@ -450,26 +567,29 @@
       const dateLabel = snapshotDate && !Number.isNaN(snapshotDate.getTime())
         ? snapshotDate.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
         : 'unknown time';
-      document.getElementById('scope').textContent = `Workspace aggregate · Joined applications: ${format(m.joined)} · Updated ${dateLabel}`;
+      document.getElementById('scope').textContent = `Workspace aggregate · ${format(m.total_jobs)} total roles · ${format(m.joined)} joined applications · Updated ${dateLabel}`;
       document.getElementById('dashboard').hidden = false;
-      document.getElementById('empty').hidden = true;
-      document.getElementById('analytics-error').hidden = true;
       document.getElementById('snapshot-date').textContent = `Updated · ${dateLabel}`;
+      document.getElementById('connection-badge').textContent = 'Live workspace data';
+      setConnectionMessage('Securely connected. All charts and counts are scoped to the authorized workspace.', 'connected');
     };
 
     const loadAnalytics = async () => {
       const button = document.getElementById('refresh-analytics');
       const auth = window.TALENTRA_AUTH;
-      const errorBox = document.getElementById('analytics-error');
-      errorBox.hidden = true;
       if (!auth || typeof auth.getAccessToken !== 'function' || !auth.tenantId) {
         document.getElementById('snapshot-date').textContent = 'Sign-in required';
-        errorBox.textContent = 'Open analytics from a signed-in Talentra workspace. The host app must provide its access-token callback and current tenant ID.';
-        errorBox.hidden = false;
+        document.getElementById('connection-badge').textContent = 'Not connected';
+        const message = window.location.protocol === 'file:'
+          ? 'You opened the HTML file directly, so it cannot load workspace data. Start the private API with: python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000, then open http://127.0.0.1:8000/analytics from a signed-in Talentra workspace. The host must provide the OIDC access-token callback.'
+          : 'Sign in through the Talentra workspace to load live charts. The host app must provide its verified access-token callback and selected tenant.';
+        setConnectionMessage(message);
         return;
       }
       button.disabled = true;
       document.getElementById('snapshot-date').textContent = 'Refreshing…';
+      document.getElementById('connection-badge').textContent = 'Refreshing';
+      setConnectionMessage('Refreshing authorized workspace aggregates…');
       try {
         const accessToken = await auth.getAccessToken();
         if (!accessToken) throw new Error('Your Talentra session has expired. Sign in again and refresh.');
@@ -487,13 +607,14 @@
         render(body);
       } catch (error) {
         document.getElementById('snapshot-date').textContent = 'Analytics unavailable';
-        errorBox.textContent = error instanceof Error ? error.message : 'Could not load workspace analytics.';
-        errorBox.hidden = false;
+        document.getElementById('connection-badge').textContent = 'Unavailable';
+        setConnectionMessage(error instanceof Error ? error.message : 'Could not load workspace analytics.', 'failed');
       } finally {
         button.disabled = false;
       }
     };
 
+    renderEmptyDashboard();
     document.getElementById('refresh-analytics').addEventListener('click', loadAnalytics);
     loadAnalytics();
   </script>

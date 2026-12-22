@@ -183,7 +183,7 @@ window.TALENTRA_AUTH = {
 
 The endpoint verifies the OIDC bearer token, resolves its issuer/subject through V025, establishes transaction-local tenant context, checks the workspace role, and returns aggregates only. Candidate registrations on the dashboard are **active candidate affiliations in the selected workspace**, not global platform signups. It reports registered candidates, published jobs, applications, unique applicants, joined applications, monthly trends, job mix, skill demand, and missing status-history coverage.
 
-Run the API only after setting local `DATABASE_URL`, OIDC issuer/audience/JWKS settings, and applying migrations plus the app-role grants to an approved development database. The user's tenant membership is checked by `security.set_request_context`; the browser-provided tenant ID is not treated as identity proof. No live database query has been verified by this documentation.
+After setting local `DATABASE_URL`, OIDC issuer/audience/JWKS settings, and applying migrations plus app-role grants to an approved development database, start the API from the repository root with `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000` and open `http://127.0.0.1:8000/analytics`. The user's tenant membership is checked by `security.set_request_context`; the browser-provided tenant ID is not treated as identity proof. No live database query has been verified by this documentation.
 
 For offline benchmark analysis only, `benchmarks/analytics_snapshot.sql` remains available to export an aggregate snapshot. Verify the benchmark relationships first with:
 

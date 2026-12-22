@@ -126,7 +126,7 @@
     .connection-message.failed::before { background: #bd5258; }
 
     .grid { display: grid; gap: 15px; }
-    .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 16px; }
+    .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 16px; }
     .charts { grid-template-columns: minmax(0, 1.35fr) minmax(0, .9fr); align-items: stretch; }
     .status-card { grid-column: 2; grid-row: 1 / span 2; }
     .lower { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; }
@@ -190,6 +190,14 @@
     .quality-label { color: #718078; font-size: 9px; }
     .quality-value { margin-top: 1px; font-size: 13px; font-weight: 750; }
     .quality-caption { margin-top: 3px; color: #819087; font-size: 9px; }
+    .table-wrap { margin-top: 13px; overflow-x: auto; }
+    .data-table { width: 100%; min-width: 430px; border-collapse: collapse; text-align: left; }
+    .data-table th { padding: 8px 7px; border-bottom: 1px solid #e8eee9; color: #87948d; font-size: 9px; font-weight: 700; }
+    .data-table td { padding: 10px 7px; border-bottom: 1px solid #eff3f0; color: #5f7068; font-size: 10px; }
+    .data-table tbody tr:last-child td { border-bottom: 0; }
+    .data-table td:first-child { max-width: 190px; color: var(--ink); font-weight: 700; }
+    .data-table td:nth-last-child(-n+2), .data-table th:nth-last-child(-n+2) { text-align: right; font-variant-numeric: tabular-nums; }
+    .status-pill { display: inline-block; padding: 4px 7px; border-radius: 99px; background: #f1f5f2; color: #557063; font-size: 8px; font-weight: 700; text-transform: capitalize; }
 
     .empty {
       display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(260px, .95fr);
@@ -342,9 +350,29 @@
           <div class="card-heading"><div><h2 class="card-title">Job mix</h2><p class="card-sub">Published roles by employment type</p></div></div>
           <div id="employment-chart" class="bar-list"></div>
         </article>
+        <article class="card chart-card">
+          <div class="card-heading"><div><h2 class="card-title">Job categories</h2><p class="card-sub">Published roles by business category</p></div></div>
+          <div id="category-chart" class="bar-list"></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-heading"><div><h2 class="card-title">Hiring locations</h2><p class="card-sub">Published roles by city</p></div></div>
+          <div id="city-chart" class="bar-list"></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-heading"><div><h2 class="card-title">Application sources</h2><p class="card-sub">Where submitted applications came from</p></div></div>
+          <div id="source-chart" class="bar-list"></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-heading"><div><h2 class="card-title">Job status mix</h2><p class="card-sub">All non-deleted roles in this workspace</p></div></div>
+          <div class="status-layout" id="job-status-chart"></div>
+        </article>
         <article id="skills" class="card chart-card">
           <div class="card-heading"><div><h2 class="card-title">Skills in demand</h2><p class="card-sub">Most requested skills across published jobs</p></div></div>
           <div id="skills-chart" class="bar-list"></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-heading"><div><h2 class="card-title">Most-applied roles</h2><p class="card-sub">Application and joined counts by job · no candidate details</p></div></div>
+          <div id="top-jobs-table" class="table-wrap"></div>
         </article>
         <article id="data-quality" class="card chart-card quality-card">
           <div class="card-heading"><div><h2 class="card-title">Data quality</h2><p class="card-sub">Application event coverage</p></div></div>
@@ -432,14 +460,14 @@
       </svg>`);
     };
 
-    const renderStatus = (rows) => {
+    const renderDonut = (id, rows, unitLabel) => {
       const series = [...rows].sort((a, b) => Number(b.value) - Number(a.value));
       const total = series.reduce((sum, row) => sum + Number(row.value), 0);
       const radius = 57;
       const circumference = 2 * Math.PI * radius;
       if (!series.length || total <= 0) {
-        setHtml('status-chart', `<div class="donut-wrap">
-          <svg viewBox="0 0 160 160" role="img" aria-label="Application status pie chart waiting for live workspace data">
+        setHtml(id, `<div class="donut-wrap">
+          <svg viewBox="0 0 160 160" role="img" aria-label="${text(unitLabel)} status chart waiting for live workspace data">
             <circle cx="80" cy="80" r="${radius}" fill="none" stroke="#edf2ee" stroke-width="18"/>
           </svg>
           <div class="donut-center"><span class="donut-total">—</span><span class="donut-caption">no data</span></div>
@@ -457,13 +485,30 @@
         <div class="legend-row" style="--legend-color:${statusColors[i % statusColors.length]}">
           <span class="legend-dot"></span><span class="legend-name">${text(row.label)}</span><strong class="legend-value">${format(row.value)}</strong>
         </div>`).join('');
-      setHtml('status-chart', `<div class="donut-wrap">
-        <svg viewBox="0 0 160 160" role="img" aria-label="Application status mix donut chart">
+      setHtml(id, `<div class="donut-wrap">
+        <svg viewBox="0 0 160 160" role="img" aria-label="${text(unitLabel)} status mix donut chart">
           <circle cx="80" cy="80" r="${radius}" fill="none" stroke="#edf2ee" stroke-width="18"/>
           <g transform="rotate(-90 80 80)">${arcs}</g>
         </svg>
-        <div class="donut-center"><span class="donut-total">${format(total)}</span><span class="donut-caption">applications</span></div>
+        <div class="donut-center"><span class="donut-total">${format(total)}</span><span class="donut-caption">${text(unitLabel)}</span></div>
       </div><div class="status-legend">${legend}</div>`);
+    };
+
+    const renderTopJobs = (rows) => {
+      if (!rows.length) {
+        setHtml('top-jobs-table', '<div class="empty-chart">No job applications to display yet.</div>');
+        return;
+      }
+      setHtml('top-jobs-table', `<table class="data-table">
+        <thead><tr><th>Job</th><th>City · status</th><th>Apps</th><th>Joined</th></tr></thead>
+        <tbody>${rows.map((row) => `
+          <tr>
+            <td title="${text(row.title)}">${text(row.title)}</td>
+            <td>${text(row.city)}<br><span class="status-pill">${text(row.status)}</span></td>
+            <td>${format(row.applications)}</td>
+            <td>${format(row.joined)}</td>
+          </tr>`).join('')}</tbody>
+      </table>`);
     };
 
     const validateOverview = (data) => {
@@ -476,7 +521,7 @@
       }
       const countFields = [
         'registered_candidates', 'total_jobs', 'published_jobs',
-        'applications', 'unique_applicants', 'joined',
+        'applications', 'unique_applicants', 'joined', 'applications_last_30_days',
       ];
       for (const field of countFields) {
         if (!Number.isSafeInteger(data.metrics[field]) || data.metrics[field] < 0) {
@@ -484,16 +529,20 @@
         }
       }
       if (!Number.isFinite(data.metrics.applications_per_job) || data.metrics.applications_per_job < 0
+        || (data.metrics.median_days_to_join !== null
+          && (!Number.isFinite(data.metrics.median_days_to_join) || data.metrics.median_days_to_join < 0))
         || !Number.isSafeInteger(data.data_quality.applications_missing_status_history)
         || data.data_quality.applications_missing_status_history < 0
         || data.metrics.published_jobs > data.metrics.total_jobs
         || data.metrics.unique_applicants > data.metrics.applications
-        || data.metrics.joined > data.metrics.applications) {
+        || data.metrics.joined > data.metrics.applications
+        || data.metrics.applications_last_30_days > data.metrics.applications) {
         throw new Error('The analytics API returned inconsistent totals.');
       }
       const chartFields = [
         'applications_by_status', 'applications_by_month', 'registrations_by_month',
-        'jobs_by_employment_type', 'top_skills_in_demand',
+        'applications_by_source', 'jobs_by_status', 'jobs_by_employment_type',
+        'jobs_by_city', 'jobs_by_category', 'top_skills_in_demand',
       ];
       for (const field of chartFields) {
         if (!Array.isArray(data[field]) || data[field].some((row) =>
@@ -508,6 +557,12 @@
         .reduce((sum, row) => sum + row.value, 0);
       const publishedJobsFromTypes = data.jobs_by_employment_type
         .reduce((sum, row) => sum + row.value, 0);
+      const allJobsFromStatuses = data.jobs_by_status
+        .reduce((sum, row) => sum + row.value, 0);
+      const applicationsFromSources = data.applications_by_source
+        .reduce((sum, row) => sum + row.value, 0);
+      const publishedJobsFromCategories = data.jobs_by_category
+        .reduce((sum, row) => sum + row.value, 0);
       const computedApplicationsPerJob = data.metrics.total_jobs
         ? data.metrics.applications / data.metrics.total_jobs
         : 0;
@@ -520,8 +575,19 @@
       if (publishedJobsFromTypes !== data.metrics.published_jobs) {
         throw new Error('Employment-type chart does not match the published jobs count.');
       }
+      if (allJobsFromStatuses !== data.metrics.total_jobs
+        || applicationsFromSources !== data.metrics.applications
+        || publishedJobsFromCategories !== data.metrics.published_jobs) {
+        throw new Error('A job or application breakdown does not match its total.');
+      }
       if (Math.abs(computedApplicationsPerJob - data.metrics.applications_per_job) > 0.0051) {
         throw new Error('Applications-per-job KPI does not match application and job totals.');
+      }
+      if (!Array.isArray(data.top_jobs_by_applications) || data.top_jobs_by_applications.some((row) =>
+        !row || typeof row.title !== 'string' || typeof row.city !== 'string'
+        || typeof row.status !== 'string' || !Number.isSafeInteger(row.applications) || row.applications < 0
+        || !Number.isSafeInteger(row.joined) || row.joined < 0 || row.joined > row.applications)) {
+        throw new Error('The top-jobs table is missing or invalid.');
       }
     };
 
@@ -539,8 +605,10 @@
         ['Published jobs', m.published_jobs, `${format(m.published_jobs)} published of ${format(m.total_jobs)} total roles`, 'JB', 'blue'],
         ['Applications', m.applications, 'Canonical application records', 'AP', 'violet'],
         ['Unique applicants', m.unique_applicants, 'Candidates with an application', 'UA', 'amber'],
-        ['Applications / job', m.applications_per_job, 'Average across workspace roles', 'AVG', ''],
+        ['Applications / job', m.applications_per_job, 'Average across all workspace roles', 'AVG', ''],
         ['Joined', m.joined, 'Applications at joined status', '✓', ''],
+        ['Applications · 30 days', m.applications_last_30_days, 'Submitted in the last 30 days', '30D', 'blue'],
+        ['Median days to join', m.median_days_to_join === null ? '—' : format(m.median_days_to_join), 'From submission to first joined event', 'TTH', 'violet'],
       ];
       setHtml('metrics', cards.map(([label, value, note, icon, tone]) => `
         <article class="card metric-card">
@@ -549,9 +617,14 @@
         </article>`).join(''));
       renderLine('registrations-chart', Array.isArray(data.registrations_by_month) ? data.registrations_by_month : [], 'registrations');
       renderLine('monthly-chart', Array.isArray(data.applications_by_month) ? data.applications_by_month : [], 'applications');
-      renderStatus(data.applications_by_status);
+      renderDonut('status-chart', data.applications_by_status, 'applications');
+      renderDonut('job-status-chart', data.jobs_by_status, 'jobs');
       renderBars('employment-chart', Array.isArray(data.jobs_by_employment_type) ? data.jobs_by_employment_type : [], 'blue');
+      renderBars('category-chart', Array.isArray(data.jobs_by_category) ? data.jobs_by_category : [], '');
+      renderBars('city-chart', Array.isArray(data.jobs_by_city) ? data.jobs_by_city : [], '');
+      renderBars('source-chart', Array.isArray(data.applications_by_source) ? data.applications_by_source : [], 'blue');
       renderBars('skills-chart', Array.isArray(data.top_skills_in_demand) ? data.top_skills_in_demand : [], 'violet');
+      renderTopJobs(data.top_jobs_by_applications);
       const missingHistory = Number(data.data_quality?.applications_missing_status_history || 0);
       const checks = [
         ['Missing status history', missingHistory, 'Application pipeline audit coverage'],
@@ -598,7 +671,9 @@
         applications: 2706,
         unique_applicants: 1840,
         joined: 68,
+        applications_last_30_days: 374,
         applications_per_job: 14.55,
+        median_days_to_join: 18.5,
       },
       applications_by_status: [
         { label: 'applied', value: 850 },
@@ -619,6 +694,35 @@
         { label: 'Internship', value: 18 },
         { label: 'Part Time', value: 12 },
       ],
+      jobs_by_status: [
+        { label: 'published', value: 124 },
+        { label: 'draft', value: 28 },
+        { label: 'paused', value: 16 },
+        { label: 'closed', value: 12 },
+        { label: 'filled', value: 6 },
+      ],
+      jobs_by_city: [
+        { label: 'Bengaluru', value: 32 },
+        { label: 'Mumbai', value: 24 },
+        { label: 'Hyderabad', value: 22 },
+        { label: 'Delhi', value: 18 },
+        { label: 'Chennai', value: 16 },
+        { label: 'Pune', value: 12 },
+      ],
+      jobs_by_category: [
+        { label: 'Campus Fresher', value: 44 },
+        { label: 'Professional Staffing', value: 31 },
+        { label: 'Managed Remote', value: 18 },
+        { label: 'General Staffing', value: 17 },
+        { label: 'Apprentice', value: 14 },
+      ],
+      applications_by_source: [
+        { label: 'Direct', value: 1280 },
+        { label: 'Campus', value: 604 },
+        { label: 'Referral', value: 438 },
+        { label: 'Recruiter', value: 245 },
+        { label: 'Consultant', value: 139 },
+      ],
       top_skills_in_demand: [
         { label: 'Python', value: 46 },
         { label: 'SQL', value: 39 },
@@ -626,6 +730,13 @@
         { label: 'React', value: 27 },
         { label: 'PostgreSQL', value: 23 },
         { label: 'Data Analysis', value: 19 },
+      ],
+      top_jobs_by_applications: [
+        { title: 'Data Analyst · Graduate Programme', city: 'Bengaluru', status: 'published', applications: 452, joined: 12 },
+        { title: 'Frontend Engineer', city: 'Hyderabad', status: 'published', applications: 380, joined: 9 },
+        { title: 'Operations Associate', city: 'Mumbai', status: 'published', applications: 315, joined: 7 },
+        { title: 'Product Support Specialist', city: 'Pune', status: 'closed', applications: 284, joined: 5 },
+        { title: 'Junior Data Engineer', city: 'Chennai', status: 'published', applications: 261, joined: 4 },
       ],
       data_quality: { applications_missing_status_history: 0 },
     };

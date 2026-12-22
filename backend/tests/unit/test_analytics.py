@@ -26,8 +26,9 @@ class FakeResult:
 
 
 class FakeSession:
-    def __init__(self, analytics_role=True):
+    def __init__(self, analytics_role=True, median_days=12.5):
         self.analytics_role = analytics_role
+        self.median_days = median_days
 
     def execute(self, statement, _params=None):
         sql = str(statement)
@@ -41,8 +42,11 @@ class FakeSession:
                     "applications": 4,
                     "unique_applicants": 3,
                     "joined": 1,
+                    "applications_last_30_days": 2,
                 }
             )
+        if "percentile_cont(0.5)" in sql:
+            return FakeResult(self.median_days)
         if "date_trunc('month', created_at)" in sql:
             return FakeResult(rows=[{"label": "Jan 2026", "value": 2}])
         if "SELECT count(DISTINCT candidate_profile_id)" in sql:
@@ -55,6 +59,26 @@ class FakeSession:
             return FakeResult(rows=[{"label": "Jan 2026", "value": 4}])
         if "split_part(employment_type_key" in sql:
             return FakeResult(rows=[{"label": "Full Time", "value": 1}])
+        if "split_part(job_status_key" in sql:
+            return FakeResult(
+                rows=[{"label": "published", "value": 1}, {"label": "draft", "value": 1}]
+            )
+        if "nullif(btrim(city_name)" in sql:
+            return FakeResult(rows=[{"label": "Bengaluru", "value": 1}])
+        if "split_part(job_category_key" in sql:
+            return FakeResult(rows=[{"label": "Campus Fresher", "value": 1}])
+        if "application_source_key" in sql:
+            return FakeResult(rows=[{"label": "Direct", "value": 4}])
+        if "count(a.id) FILTER" in sql:
+            return FakeResult(
+                rows=[{
+                    "title": "Data Analyst",
+                    "city": "Bengaluru",
+                    "status": "published",
+                    "applications": 4,
+                    "joined": 1,
+                }]
+            )
         if "s.canonical_name" in sql:
             return FakeResult(rows=[{"label": "Python", "value": 1}])
         if "NOT EXISTS" in sql:
@@ -88,8 +112,10 @@ def test_analytics_overview_returns_workspace_aggregates_only():
     assert body["metrics"]["total_jobs"] == 2
     assert body["metrics"]["published_jobs"] == 1
     assert body["metrics"]["applications"] == 4
+    assert body["metrics"]["applications_last_30_days"] == 2
     assert body["metrics"]["unique_applicants"] == 3
     assert body["metrics"]["applications_per_job"] == 2.0
+    assert body["metrics"]["median_days_to_join"] == 12.5
     assert body["metrics"]["joined"] == 1
     assert body["applications_by_status"] == [
         {"label": "applied", "value": 3},
@@ -98,7 +124,21 @@ def test_analytics_overview_returns_workspace_aggregates_only():
     assert body["applications_by_month"] == [{"label": "Jan 2026", "value": 4}]
     assert body["registrations_by_month"] == [{"label": "Jan 2026", "value": 2}]
     assert body["jobs_by_employment_type"] == [{"label": "Full Time", "value": 1}]
+    assert body["jobs_by_status"] == [
+        {"label": "published", "value": 1},
+        {"label": "draft", "value": 1},
+    ]
+    assert body["jobs_by_city"] == [{"label": "Bengaluru", "value": 1}]
+    assert body["jobs_by_category"] == [{"label": "Campus Fresher", "value": 1}]
+    assert body["applications_by_source"] == [{"label": "Direct", "value": 4}]
     assert body["top_skills_in_demand"] == [{"label": "Python", "value": 1}]
+    assert body["top_jobs_by_applications"] == [{
+        "title": "Data Analyst",
+        "city": "Bengaluru",
+        "status": "published",
+        "applications": 4,
+        "joined": 1,
+    }]
     assert body["data_quality"]["applications_missing_status_history"] == 0
     assert body["snapshot_at"]
     assert "candidate_profile" not in body
@@ -112,6 +152,17 @@ def test_analytics_overview_denies_non_analytics_workspace_roles():
         )
 
     assert response.status_code == 403
+
+
+def test_analytics_overview_allows_missing_join_timing_data():
+    with _client(FakeSession(median_days=None)) as client:
+        response = client.get(
+            "/api/v1/analytics/overview",
+            headers={"X-Tenant-Id": "00000000-0000-4000-8000-000000000102"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["metrics"]["median_days_to_join"] is None
 
 
 def test_analytics_dashboard_is_served_without_snapshot_upload():

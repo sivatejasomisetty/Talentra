@@ -1,8 +1,10 @@
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -12,16 +14,64 @@ from app.auth.principal import Principal
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
+
+class ChartPoint(BaseModel):
+    label: str
+    value: int
+
+
+class TopJob(BaseModel):
+    title: str
+    city: str
+    status: str
+    applications: int
+    joined: int
+
+
+class AnalyticsMetrics(BaseModel):
+    registered_candidates: int
+    total_jobs: int
+    published_jobs: int
+    applications: int
+    unique_applicants: int
+    joined: int
+    applications_last_30_days: int
+    applications_per_job: float
+    median_days_to_join: float | None
+
+
+class AnalyticsDataQuality(BaseModel):
+    applications_missing_status_history: int
+
+
+class AnalyticsOverview(BaseModel):
+    scope: Literal["tenant"]
+    tenant_id: UUID
+    snapshot_at: datetime
+    metrics: AnalyticsMetrics
+    applications_by_status: list[ChartPoint]
+    applications_by_month: list[ChartPoint]
+    applications_by_source: list[ChartPoint]
+    registrations_by_month: list[ChartPoint]
+    jobs_by_status: list[ChartPoint]
+    jobs_by_employment_type: list[ChartPoint]
+    jobs_by_city: list[ChartPoint]
+    jobs_by_category: list[ChartPoint]
+    top_skills_in_demand: list[ChartPoint]
+    top_jobs_by_applications: list[TopJob]
+    data_quality: AnalyticsDataQuality
+
+
 def _chart_rows(rows: Sequence[Mapping[str, object]]) -> list[dict[str, str | int]]:
     return [{"label": str(row["label"]), "value": int(row["value"] or 0)} for row in rows]
 
 
-@router.get("/overview")
+@router.get("/overview", response_model=AnalyticsOverview)
 def get_analytics_overview(
     session: Session = Depends(get_db_session),
     principal: Principal = Depends(get_current_principal),
     requested_tenant_id: UUID | None = Depends(get_requested_tenant_id),
-) -> dict:
+) -> dict[str, object]:
     tenant_id = requested_tenant_id or principal.tenant_id
     if tenant_id is None:
         raise AuthorizationError("A tenant workspace is required for analytics")
@@ -52,7 +102,7 @@ def get_analytics_overview(
                   AND deleted_at IS NULL
             ),
             visible_applications AS (
-                SELECT a.candidate_profile_id, a.application_status_key
+                SELECT a.candidate_profile_id, a.application_status_key, a.submitted_at
                 FROM recruitment.application a
                 JOIN visible_jobs j ON j.id = a.job_requirement_id
                 WHERE a.tenant_id = :tenant_id
@@ -65,7 +115,9 @@ def get_analytics_overview(
                 (SELECT count(DISTINCT candidate_profile_id)
                    FROM visible_applications) AS unique_applicants,
                 (SELECT count(*) FROM visible_applications
-                  WHERE application_status_key = 'application_status.joined') AS joined
+                  WHERE application_status_key = 'application_status.joined') AS joined,
+                (SELECT count(*) FROM visible_applications
+                  WHERE submitted_at >= now() - interval '30 days') AS applications_last_30_days
             """
         ),
         params,
@@ -92,6 +144,31 @@ def get_analytics_overview(
     metrics["applications_per_job"] = round(
         metrics["applications"] / metrics["total_jobs"], 2
     ) if metrics["total_jobs"] else 0
+    median_days_to_join = session.execute(
+        text(
+            """
+            SELECT percentile_cont(0.5) WITHIN GROUP (
+                       ORDER BY extract(epoch FROM joined.joined_at - joined.submitted_at) / 86400.0
+                   ) AS median_days
+            FROM (
+                SELECT a.id, a.submitted_at, min(e.changed_at) AS joined_at
+                FROM recruitment.application a
+                JOIN recruitment.job_requirement j
+                  ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
+                JOIN recruitment.application_status_event e
+                  ON e.application_id = a.id
+                 AND e.new_status_key = 'application_status.joined'
+                WHERE a.tenant_id = :tenant_id
+                  AND j.deleted_at IS NULL
+                GROUP BY a.id, a.submitted_at
+            ) AS joined
+            """
+        ),
+        params,
+    ).scalar_one()
+    metrics["median_days_to_join"] = (
+        float(median_days_to_join) if median_days_to_join is not None else None
+    )
 
     status_rows = session.execute(
         text(
@@ -159,6 +236,85 @@ def get_analytics_overview(
         ),
         params,
     ).mappings().all()
+    job_status_rows = session.execute(
+        text(
+            """
+            SELECT split_part(job_status_key, '.', 2) AS label, count(*) AS value
+            FROM recruitment.job_requirement
+            WHERE tenant_id = :tenant_id AND deleted_at IS NULL
+            GROUP BY job_status_key
+            ORDER BY value DESC, label
+            """
+        ),
+        params,
+    ).mappings().all()
+    city_rows = session.execute(
+        text(
+            """
+            SELECT coalesce(nullif(btrim(city_name), ''), 'Location not specified') AS label,
+                   count(*) AS value
+            FROM recruitment.job_requirement
+            WHERE tenant_id = :tenant_id
+              AND job_status_key = 'job_status.published'
+              AND deleted_at IS NULL
+            GROUP BY coalesce(nullif(btrim(city_name), ''), 'Location not specified')
+            ORDER BY value DESC, label
+            LIMIT 10
+            """
+        ),
+        params,
+    ).mappings().all()
+    category_rows = session.execute(
+        text(
+            """
+            SELECT initcap(replace(split_part(job_category_key, '.', 2), '_', ' ')) AS label,
+                   count(*) AS value
+            FROM recruitment.job_requirement
+            WHERE tenant_id = :tenant_id
+              AND job_status_key = 'job_status.published'
+              AND deleted_at IS NULL
+            GROUP BY job_category_key
+            ORDER BY value DESC, label
+            """
+        ),
+        params,
+    ).mappings().all()
+    source_rows = session.execute(
+        text(
+            """
+            SELECT initcap(replace(split_part(a.application_source_key, '.', 2), '_', ' ')) AS label,
+                   count(*) AS value
+            FROM recruitment.application a
+            JOIN recruitment.job_requirement j
+              ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
+            WHERE a.tenant_id = :tenant_id AND j.deleted_at IS NULL
+            GROUP BY a.application_source_key
+            ORDER BY value DESC, label
+            """
+        ),
+        params,
+    ).mappings().all()
+    top_job_rows = session.execute(
+        text(
+            """
+            SELECT j.title,
+                   coalesce(nullif(btrim(j.city_name), ''), 'Location not specified') AS city,
+                   split_part(j.job_status_key, '.', 2) AS status,
+                   count(a.id) AS applications,
+                   count(a.id) FILTER (
+                       WHERE a.application_status_key = 'application_status.joined'
+                   ) AS joined
+            FROM recruitment.job_requirement j
+            LEFT JOIN recruitment.application a
+              ON a.job_requirement_id = j.id AND a.tenant_id = j.tenant_id
+            WHERE j.tenant_id = :tenant_id AND j.deleted_at IS NULL
+            GROUP BY j.id, j.title, j.city_name, j.job_status_key
+            ORDER BY applications DESC, j.title
+            LIMIT 10
+            """
+        ),
+        params,
+    ).mappings().all()
     skill_rows = session.execute(
         text(
             """
@@ -203,9 +359,23 @@ def get_analytics_overview(
         "metrics": metrics,
         "applications_by_status": _chart_rows(status_rows),
         "applications_by_month": _chart_rows(applications_by_month),
+        "applications_by_source": _chart_rows(source_rows),
         "registrations_by_month": _chart_rows(registrations_by_month),
+        "jobs_by_status": _chart_rows(job_status_rows),
         "jobs_by_employment_type": _chart_rows(employment_rows),
+        "jobs_by_city": _chart_rows(city_rows),
+        "jobs_by_category": _chart_rows(category_rows),
         "top_skills_in_demand": _chart_rows(skill_rows),
+        "top_jobs_by_applications": [
+            {
+                "title": str(row["title"]),
+                "city": str(row["city"]),
+                "status": str(row["status"]),
+                "applications": int(row["applications"] or 0),
+                "joined": int(row["joined"] or 0),
+            }
+            for row in top_job_rows
+        ],
         "data_quality": {
             "applications_missing_status_history": int(missing_history or 0),
         },

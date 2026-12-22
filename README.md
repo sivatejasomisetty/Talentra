@@ -181,7 +181,7 @@ window.TALENTRA_AUTH = {
 };
 ```
 
-The endpoint verifies the OIDC bearer token, resolves its issuer/subject through V025, establishes transaction-local tenant context, checks the workspace role, and returns aggregates only. Candidate registrations on the dashboard are **active candidate affiliations in the selected workspace**, not global platform signups. It reports registered candidates, published jobs, applications, unique applicants, joined applications, monthly trends, job mix, skill demand, and missing status-history coverage.
+The endpoint verifies the OIDC bearer token, resolves its issuer/subject through V025, establishes transaction-local tenant context, checks the workspace role, and returns aggregates only. Candidate registrations on the dashboard are **active candidate affiliations in the selected workspace**, not global platform signups. The response includes candidate and application totals, recent application volume, median time from submission to the first joined event, monthly trends, application sources and statuses, job status/employment/category/city mix, skill demand, the most-applied roles (without candidate details), and missing status-history coverage. These are tenant-scoped OLTP aggregates; the analytics star schema in the acceptance matrix remains unimplemented.
 
 When opened without the authenticated host integration (including directly as a `file://` page), the dashboard displays a conspicuous **Demo preview · not live** banner and internally defined synthetic chart values so the visual layout can be reviewed. Those preview values are not queried from or inserted into PostgreSQL and must never be reported as actual Talentra metrics.
 

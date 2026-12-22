@@ -44,3 +44,18 @@ def test_missing_final_grants_blocks_dump():
     connection.execute.return_value.fetchone.return_value = (999,)
     with pytest.raises(ValueError, match="grants"):
         snap.evidence(connection)
+
+
+def test_partial_export_keeps_grant_count_and_validation():
+    conn = Mock()
+    conn.execute.return_value = [(1, 2)]
+    grants = Mock()
+    grants.fetchone.return_value = (0,)
+    conn.execute.side_effect = [None, None, grants, None, None, None, None,
+                                [('V025','test')], [('analytics','fact',True,False)]]
+    evidence = snap.evidence(conn, 3100000)
+    assert evidence['partial_applications'] == 3100000
+    assert evidence['visible_grants'] == 0
+    assert any(call.args[-1] == ('talentra.expected_applications', '3100000')
+               for call in conn.execute.call_args_list)
+    assert any('DO $$' in call.args[0] for call in conn.execute.call_args_list)

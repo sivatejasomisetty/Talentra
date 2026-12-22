@@ -1,6 +1,7 @@
 "use client";
 import snapshot from "./results.json";
-import { useState } from "react";
+import { Mix, Share } from "../visuals";
+import { useState, useEffect } from "react";
 
 const number = (n) => n.toLocaleString("en-US");
 const dateKey = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -19,26 +20,35 @@ function Breakdown({ title, rows, index, selected, set, color }) {
     <article className="chart-card">
       <h2>{title}</h2>
       <p className="caption">
-        Select a row to filter the other charts. Select again to clear.
+        Select a source or status to filter the other charts.
       </p>
       {!sum && <p>No applications for this selection.</p>}
-      {group(rows, index).map(([label, n]) => (
-        <button
-          key={label}
-          className="comparison-row slice"
-          aria-pressed={selected === label}
-          onClick={() => set(selected === label ? "" : label)}
-        >
-          <span>{label.replaceAll("_", " ")}</span>
-          <div>
-            <i style={{ width: (100 * n) / sum + "%", background: color }} />
-          </div>
-          <span>
-            {number(n)}
-            <small>{((100 * n) / sum).toFixed(1)}%</small>
-          </span>
-        </button>
-      ))}
+      {index === 1 && sum > 0 && (
+        <Mix
+          label={title}
+          rows={group(rows, index)}
+          selected={selected}
+          onSelect={set}
+        />
+      )}
+      {index !== 1 &&
+        group(rows, index).map(([label, n]) => (
+          <button
+            key={label}
+            className="comparison-row slice"
+            aria-pressed={selected === label}
+            onClick={() => set(selected === label ? "" : label)}
+          >
+            <span>{label.replaceAll("_", " ")}</span>
+            <div>
+              <i style={{ width: (100 * n) / sum + "%", background: color }} />
+            </div>
+            <span>
+              {number(n)}
+              <small>{((100 * n) / sum).toFixed(1)}%</small>
+            </span>
+          </button>
+        ))}
     </article>
   );
 }
@@ -48,6 +58,28 @@ function Report({ data }) {
   const [days, period] = useState(0),
     [source, channel] = useState(""),
     [status, stage] = useState("");
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const span = Number(params.get("days"));
+    if ([30, 90].includes(span)) period(span);
+    for (const [name, index, apply] of [
+      ["source", 1, channel],
+      ["status", 2, stage],
+    ]) {
+      const value = params.get(name);
+      if (data.cells.some((r) => r[index] === value)) apply(value);
+    }
+    const key = params.get("month");
+    if (
+      key &&
+      /^\d{4}-\d{2}$/.test(key) &&
+      data.cells.some((r) => r[0].startsWith(key))
+    )
+      focus(key);
+  }, [data]);
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries({ days, month, source, status }))
+    if (value) params.set(key, value);
   const end = Date.parse(dateKey(data.at));
   const start = days
     ? end - (days - 1) * day
@@ -89,6 +121,7 @@ function Report({ data }) {
         <h1>
           Hiring <em>pulse.</em>
         </h1>
+        <Share path={"/benchmark" + (params.size ? "?" + params : "")} />
         <select
           aria-label="Submission dates"
           value={days}
@@ -143,7 +176,10 @@ function Report({ data }) {
                   {count >= 1000 ? (count / 1000).toFixed(1) + "k" : count}
                 </span>
                 <i style={{ height: (count * 82) / max + "%" }} />
-                <small>{label(key).split(" ")[0]}</small>
+                <small>
+                  {label(key).split(" ")[0]}
+                  {i === 0 || key.endsWith("-01") ? " ’" + key.slice(2, 4) : ""}
+                </small>
               </button>
             ))}
           </div>
@@ -280,6 +316,10 @@ function Evidence({ data, view }) {
 
 export default function Benchmark() {
   const [view, select] = useState("Overview");
+  useEffect(() => {
+    const tab = new URLSearchParams(location.search).get("tab");
+    if (["Performance", "Integrity"].includes(tab)) select(tab);
+  }, []);
   return (
     <main className="shell bench">
       <header className="topbar">
@@ -321,6 +361,7 @@ export default function Benchmark() {
       <div hidden={view !== "Overview"}>
         <Report data={snapshot} />
       </div>
+      {view !== "Overview" && <Share path={"/benchmark?tab=" + view} />}
       <Evidence data={snapshot} view={view} />
     </main>
   );

@@ -18,7 +18,21 @@ if (( APPLICATIONS > CANDIDATES * 5 )); then
     exit 1
 fi
 
-for ((start = 1; start <= APPLICATIONS; start += BATCH_SIZE)); do
+START_AT="${START_AT:-1}"
+if ! [[ "$START_AT" =~ ^[1-9][0-9]{0,7}$ ]] || (( START_AT > APPLICATIONS )); then
+    echo "Invalid START_AT" >&2
+    exit 1
+fi
+if (( START_AT > 1 )); then
+    if (( CANDIDATES != 1000000 || JOBS != 100000 || APPLICATIONS != 5000000 )); then
+        echo "Resume requires the original laptop-scale parameters" >&2
+        exit 1
+    fi
+    echo "Checking every application ID before the requested restart point"
+    psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -v first="$START_AT" -f "$ROOT/benchmarks/check_resume.sql"
+fi
+
+for ((start = START_AT; start <= APPLICATIONS; start += BATCH_SIZE)); do
     end=$((start + BATCH_SIZE - 1))
     if (( end > APPLICATIONS )); then end="$APPLICATIONS"; fi
     echo "Loading synthetic applications ${start}-${end} of ${APPLICATIONS}"

@@ -338,3 +338,19 @@
 .bench #headline{font-size:clamp(44px,6vw,100px)}
 @media(max-width:1050px){.bench .feature{grid-template-columns:1fr;gap:20px}.benchstats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:700px){.months button span{display:none}.months small{font-size:10px}.months{height:190px}.bench #headline{font-size:58px}.bench h1{width:100%}}
+
+.mix{display:grid;grid-template-columns:minmax(145px,38%) minmax(0,1fr);gap:18px;align-items:center;padding:16px 0}
+.ring{position:relative;max-width:290px;width:100%;margin:auto}
+.ring svg{width:100%;display:block}
+.ring circle{cursor:pointer;transition:opacity .15s,stroke-width .15s}
+.ring-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;container-type:inline-size}
+.ring-label strong{font:500 11cqw Arial;letter-spacing:-.055em}
+.ring-label small{font-size:6cqw;text-transform:capitalize}
+.mix-item{display:grid;grid-template-columns:10px 1fr auto auto;align-items:center;gap:10px;padding:14px 4px;border:none;border-bottom:1px solid #dad8cf;text-align:left;width:100%;background:none;color:inherit;font-size:14px;font-variant-numeric:tabular-nums}
+.mix-item i{width:10px;height:10px;border-radius:50%}
+.mix-item span{text-transform:capitalize;overflow-wrap:anywhere}
+.mix-item small{min-width:50px;text-align:right}
+.mix-item:is(:hover,[aria-pressed=true]){background:#eae7fa}
+.sharing input{display:block;max-width:100%}
+@media(max-width:1200px){.mix{grid-template-columns:1fr}.ring{max-width:230px}}
+@media(max-width:700px){.months small{font-size:9px}}

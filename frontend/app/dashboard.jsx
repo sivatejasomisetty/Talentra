@@ -1,4 +1,5 @@
 "use client";
+import { Mix, Share } from "./visuals";
 import { useState, useEffect } from "react";
 import { previewData, validateOverview } from "./data";
 const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -105,6 +106,7 @@ function Skyline({ data }) {
   );
 }
 function Sources({ data }) {
+  const [selected, channel] = useState("");
   const [recent, period] = useState(false),
     [sort, order] = useState("value");
   const rows = data.applications_by_source
@@ -131,7 +133,10 @@ function Sources({ data }) {
         </h2>
         <select
           aria-label="Submission period"
-          onChange={(e) => period(e.target.value === "recent")}
+          onChange={(e) => {
+            period(e.target.value === "recent");
+            channel("");
+          }}
         >
           <option>All submissions</option>
           <option value="recent">Last 30 days</option>
@@ -145,36 +150,50 @@ function Sources({ data }) {
           <option value="aged_applied">Largest backlog</option>
         </select>
       </div>
+      <Mix
+        label="Application share by source"
+        rows={rows.map((r) => [r.label, r.value])}
+        selected={selected}
+        onSelect={channel}
+      />
       <div className="source-grid">
         <div>
           <div className="kicker">Still applied · over 7 days old</div>
-          <strong id="aging">{fmt(total("aged_applied"))}</strong>
+          <strong id="aging">
+            {fmt(
+              selected
+                ? (rows.find((r) => r.label === selected)?.aged_applied ?? 0)
+                : total("aged_applied"),
+            )}
+          </strong>
           <p>
-            Current status by submission date. Recent applicants have had less
-            time to join.
+            {selected || "All sources"} · Current status by submission date.
+            Recent applicants have had less time to join.
           </p>
         </div>
         <div>
           {!rows.length && "No submissions in this period."}
-          {rows.map((r) => (
-            <div className="comparison-row" key={r.label}>
-              <b>
-                {r.label}
-                <small>{fmt(r.aged_applied)} aged</small>
-              </b>
-              <div>
-                <small>
-                  {fmt(r.value)} applications · {fmt(r.joined)} joined
-                </small>
-                <i style={{ width: (r.value * 100) / volume + "%" }} />
-                <i style={{ width: (r.joined * 100) / (joins || 1) + "%" }} />
+          {rows
+            .filter((r) => !selected || selected === r.label)
+            .map((r) => (
+              <div className="comparison-row" key={r.label}>
+                <b>
+                  {r.label}
+                  <small>{fmt(r.aged_applied)} aged</small>
+                </b>
+                <div>
+                  <small>
+                    {fmt(r.value)} applications · {fmt(r.joined)} joined
+                  </small>
+                  <i style={{ width: (r.value * 100) / volume + "%" }} />
+                  <i style={{ width: (r.joined * 100) / (joins || 1) + "%" }} />
+                </div>
+                <output>
+                  {fmt((r.value * 100) / volume)}%<br />
+                  {joins ? fmt((r.joined * 100) / joins) + "%" : "—"}
+                </output>
               </div>
-              <output>
-                {fmt((r.value * 100) / volume)}%<br />
-                {joins ? fmt((r.joined * 100) / joins) + "%" : "—"}
-              </output>
-            </div>
-          ))}
+            ))}
           <div className="key">
             <span>Share of applications</span>
             <span>Share of joined</span>
@@ -392,7 +411,14 @@ function Reports({ data }) {
           {heading} <em>{accent}</em>
         </h1>
       </div>
-      <p className="intro">{subtitle}</p>
+      <div className="tools">
+        <p className="intro">{subtitle}</p>
+        <Share
+          path={
+            "/#" + view + "?workspace=" + encodeURIComponent(data.tenant_id)
+          }
+        />
+      </div>
       {view === "overview" && <Skyline data={data} />}
       <div hidden={view !== "sources"}>
         <Sources data={data} />
@@ -453,7 +479,8 @@ function Personal({ user }) {
     </section>
   );
 }
-export default function Dashboard({authenticatedOnly=false}) {
+export default function Dashboard({ authenticatedOnly = false }) {
+  const [workspace, chooseWorkspace] = useState("");
   const [data, show] = useState(authenticatedOnly ? null : previewData),
     [message, say] = useState(""),
     [manager, configure] = useState(null),
@@ -494,6 +521,15 @@ export default function Dashboard({authenticatedOnly=false}) {
         const session = await auth.signinRedirectCallback(url);
         auth.events.addAccessTokenExpired(() => location.replace("/"));
         signIn(session);
+        const { workspace: tenant, report } = session.state || {};
+        if (
+          Object.hasOwn(pages, report) &&
+          /^[a-f0-9-]{36}$/i.test(tenant || "")
+        ) {
+          history.replaceState(null, "", "/#" + report);
+          chooseWorkspace(tenant);
+          await fetchWorkspace(tenant, session);
+        }
       }
     }
     start().catch(() => {
@@ -510,6 +546,9 @@ export default function Dashboard({authenticatedOnly=false}) {
       .get("workspace")
       .trim()
       .toLowerCase();
+    await fetchWorkspace(tenant, user);
+  }
+  async function fetchWorkspace(tenant, user) {
     show(null);
     loading(true);
     say("Loading workspace…");
@@ -560,7 +599,15 @@ export default function Dashboard({authenticatedOnly=false}) {
             className="secondary"
             onClick={() =>
               manager
-                .signinRedirect({ prompt: "login" })
+                .signinRedirect({
+                  prompt: "login",
+                  state: {
+                    report: location.hash.slice(1).split("?")[0],
+                    workspace: new URLSearchParams(
+                      location.hash.split("?")[1],
+                    ).get("workspace"),
+                  },
+                })
                 .catch(() => say("Sign-in unavailable."))
             }
           >
@@ -573,19 +620,33 @@ export default function Dashboard({authenticatedOnly=false}) {
           </button>
         )}
       </header>
-      {authenticatedOnly && !user && <div className="titleline"><h1>Hiring <em>workspace.</em></h1><a className="secondary" href="/benchmark">Benchmark report</a></div>}
+      {authenticatedOnly && !user && (
+        <div className="titleline">
+          <h1>
+            Hiring <em>workspace.</em>
+          </h1>
+          <a className="secondary" href="/benchmark">
+            Benchmark report
+          </a>
+        </div>
+      )}
       {user && <Personal user={user} />}
       {user && (
         <form className="tools" onSubmit={load}>
           <input
             name="workspace"
+            value={workspace}
+            onChange={(e) => {
+              chooseWorkspace(e.target.value);
+              show(null);
+            }}
             required
             placeholder="Workspace ID"
             aria-label="Workspace ID"
             readOnly={busy}
           />
           <button className="secondary" disabled={busy}>
-            Load workspace
+            {busy ? "Loading…" : data ? "Refresh data" : "Load workspace"}
           </button>
         </form>
       )}

@@ -31,7 +31,9 @@ def check_target(target):
             "Choose a fresh talentra_restore_<suffix> database.")
 
 
-def evidence(conn):
+def evidence(conn, expected=5000000):
+    require(type(expected) is int and 1000000 <= expected <= 5000000,
+            "Expected application count must be between 1M and 5M.")
     conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
     conn.execute("SET LOCAL row_security = off")
     grants = conn.execute("""
@@ -41,8 +43,9 @@ def evidence(conn):
           AND application_id IN (SELECT md5('talentra-scale-application-' || n)::uuid
                                  FROM generate_series(1,1000) n)
     """).fetchone()[0]
-    require(grants == 1000, "Final university visibility grants are incomplete.")
-    for key, value in dict(candidates=1000000, jobs=100000, applications=5000000).items():
+    if expected == 5000000:
+        require(grants == 1000, "Final university visibility grants are incomplete.")
+    for key, value in dict(candidates=1000000, jobs=100000, applications=expected).items():
         conn.execute("SELECT set_config(%s,%s,true)", ("talentra.expected_"+key, str(value)))
     script = (ROOT / "tests/benchmark_integrity.sql").read_text(encoding="utf-8")
     conn.execute(script[script.index("DO $$"):])
@@ -54,7 +57,11 @@ def evidence(conn):
         WHERE c.relkind IN ('r','p') AND n.nspname !~ '^pg_'
           AND n.nspname <> 'information_schema' ORDER BY 1,2
     """)
-    return dict(migrations=ledger, tables=[list(row) for row in tables])
+    result = dict(migrations=ledger, tables=[list(row) for row in tables])
+    if expected < 5000000:
+        result["partial_applications"] = expected
+        result["visible_grants"] = grants
+    return result
 
 
 def verify(archive, manifest, expected):
@@ -74,7 +81,12 @@ def main():
     parser.add_argument("--user", default="postgres")
     parser.add_argument("--sha256", default="")
     parser.add_argument("--target", default="")
+    parser.add_argument("--partial-applications", type=int, help="Explicit exact count for an unfinished local benchmark")
     args = parser.parse_args()
+    expected = args.partial_applications if args.partial_applications is not None else 5000000
+    if args.partial_applications is not None:
+        require(1000000 <= expected < 5000000, "Partial count must be in [1000000, 5000000).")
+        print("PARTIAL benchmark. Final visibility grants may be incomplete.")
     folder = args.folder.resolve()
     require(not folder.is_relative_to(ROOT), "Keep snapshots outside the repository.")
     require(re.fullmatch("[a-zA-Z_][a-zA-Z0-9_]*", args.user), "Invalid role name.")
@@ -98,7 +110,7 @@ def main():
         require(not folder.exists(), "Choose a new export directory.")
         start = monotonic()
         with psycopg.connect(dbname=SOURCE, **local) as conn:
-            checks = evidence(conn)
+            checks = evidence(conn, expected)
             snapshot = conn.execute("SELECT pg_export_snapshot()").fetchone()[0]
             folder.mkdir(parents=True)
             run("pg_dump", *flags, "-Fc", "-Z", "1", "--no-tablespaces",
@@ -113,6 +125,8 @@ def main():
         return
 
     summary = verify(archive, manifest, args.sha256)
+    require(summary["evidence"].get("partial_applications",5000000)==expected,
+            "Partial benchmark requires the same explicit count on both machines.")
     run("pg_restore", "--list", str(archive))
     if args.action == "verify":
         print("Digest and archive listing verified. Restore untested.")
@@ -123,7 +137,7 @@ def main():
         "--single-transaction", "-d", args.target, str(archive))
     restored = monotonic()
     with psycopg.connect(dbname=args.target, **local) as conn:
-        require(evidence(conn) == summary["evidence"], "Migration or table/RLS inventory mismatch.")
+        require(evidence(conn, expected) == summary["evidence"], "Migration or table/RLS inventory mismatch.")
     print(f"{args.target} restored in {restored-start:.2f}s. Validation took {monotonic()-restored:.2f}s.")
 
 

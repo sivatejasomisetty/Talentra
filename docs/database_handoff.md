@@ -1,4 +1,10 @@
-# Transfer the full Talentra benchmark
+# Transfer the Talentra benchmark
+
+## Choose what to share
+
+For judges and teammates exploring the numbers, open the [deployed dashboard](vercel_deployment.md) at `/benchmark`, select a date range, source and status, then use **Copy view link**. Localhost links only work on your machine. Everyone sees the published synthetic snapshot. The numbers update on a new build. Keep customer data out of this public report.
+
+For live hiring data, open the authenticated workspace, choose a section and copy its link. The link includes a workspace identifier and section. Each recipient signs in separately and sees their own authorized results. Use **Refresh data** for a new query.
 
 For daily collaboration, appoint one team member to run the shared PostgreSQL instance on an always-on private host. Deploy FastAPI where it can reach that instance and point the Next.js deployment at FastAPI. Invite people with their own identity-provider accounts and workspace roles. Use the [access guide](team_access.md) for individual permissions. Keep owner and worker access with designated maintainers.
 
@@ -11,7 +17,35 @@ For a full handover, transfer the trusted database archive and repository revisi
 - On the receiving machine, have the administrator prepare roles referenced by the source grants, such as talentra_app and talentra_worker, with fresh local credentials or NOLOGIN until needed. A single database dump excludes cluster role definitions. The restore keeps ACLs and assigns ownership to the restoring role. Use a dedicated maintenance owner where possible. Review SECURITY DEFINER ownership, public execution permissions, database CONNECT privileges and runtime role restrictions before enabling the API. Never give the application the maintenance role.
 - Treat every archive as private, even when seeded. Check for actual people, external identity mappings, sessions, audit payloads and integration events before distribution. Keep workers disconnected from real external services. Only restore an archive from a trusted sender.
 
-## Sender
+## Hand off the interrupted run
+
+Use this option only while the source has exactly 3,100,000 benchmark applications. Complete the preparation above and stop all writers. The sender runs this command.
+
+~~~powershell
+python scripts/team_snapshot.py export D:/Talentra-transfer/partial01 --bin D:/Downloads/postgres/bin --partial-applications 3100000
+~~~
+
+Transfer the completed folder and digest as described below. On the recipient machine, verify first and restore only after approval for the new local database.
+
+~~~powershell
+$digest = Read-Host 'SHA-256 supplied by sender'
+python scripts/team_snapshot.py verify D:/Talentra-transfer/partial01 --bin D:/Downloads/postgres/bin --sha256 $digest --partial-applications 3100000
+python scripts/team_snapshot.py restore D:/Talentra-transfer/partial01 --bin D:/Downloads/postgres/bin --sha256 $digest --partial-applications 3100000 --target talentra_restore_team01
+~~~
+
+This mode checks the exact count and records the observed grants. Final university visibility grants may be missing. Keep this copy labelled partial.
+
+## Resume on the original laptop later
+
+Only after approval to write, confirm the original local talentra_bench on port 5432 is idle, disk space is available, and the private DATABASE_URL is already set in Git Bash. Use a single loader. The preflight checks the earlier IDs and job and profile mappings. It may take several minutes and does not lock out other writers.
+
+~~~bash
+CANDIDATES=1000000 JOBS=100000 APPLICATIONS=5000000 BATCH_SIZE=50000 START_AT=3100001 bash scripts/seed_benchmark_applications.sh
+~~~
+
+This schedules 38 batches and then the grant step. If verification fails, investigate the discrepancy before continuing. After completion, regenerate the benchmark report, check counts and integrity, and rebuild the dashboard. Use the full transfer below for the finished dataset.
+
+## Sender for the full benchmark
 
 Wait for the loader to finish the last batch, visibility grants and ANALYZE with a successful exit. Freeze other writes for the cutover. In PowerShell from the repository root, choose a new folder on the spacious drive.
 

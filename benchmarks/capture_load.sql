@@ -1,4 +1,6 @@
 -- Run in an idle, separate local psql session. No writes to PostgreSQL.
+\unset receipt
+\unset local_benchmark
 SELECT current_database() = 'talentra_bench'
    AND inet_server_addr() IN ('127.0.0.1'::inet, '::1'::inet)
    AND inet_server_port() = 5432 AS local_benchmark
@@ -24,17 +26,15 @@ SELECT json_build_object(
                      AND state='active' AND query ILIKE '%INSERT INTO recruitment.application(%')
 ) AS receipt FROM markers
 \gset
-COMMIT;
-\if :ERROR
-\echo Could not capture the benchmark.
-\else
+ROLLBACK;
 \if :{?receipt}
 \echo :receipt
 \o D:/Downloads/Talentra/benchmarks/local-load.json
 \qecho :receipt
 \o
 \unset receipt
-\endif
+\else
+\echo Capture failed. Discard earlier capture files.
 \endif
 \else
 \echo Skipped. Use local talentra_bench on port 5432.

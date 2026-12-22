@@ -25,3 +25,4 @@ tools/chartdb/
 /package.json
 /package-lock.json
 /benchmarks/local-load.json
+/benchmarks/local-audit.json

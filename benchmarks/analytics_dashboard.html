@@ -39,43 +39,8 @@
     }
     button, input { font: inherit; }
     .app-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
-    .sidebar {
-      position: sticky; top: 0; height: 100vh; overflow-y: auto;
-      padding: 22px 15px 18px; border-right: 1px solid #202c41;
-      background: #101827; color: #e8edf7;
-    }
-    .sidebar-brand { display: flex; align-items: flex-start; gap: 10px; padding: 0 8px 26px; }
-    .sidebar .brand-mark { width: 35px; height: 35px; flex: 0 0 auto; border-radius: 11px; }
-    .sidebar .brand-mark svg { width: 22px; height: 22px; }
-    .sidebar .brand-name { color: #f6f8fc; font-size: 15px; }
-    .sidebar .brand-product { max-width: 150px; color: #8593a9; font-size: 9px; letter-spacing: .11em; }
-    .nav-group { margin: 0 0 23px; }
-    .nav-label { padding: 0 10px; margin-bottom: 8px; color: #77859a; font-size: 9px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
-    .side-nav { display: grid; gap: 3px; }
-    .nav-link {
-      display: flex; align-items: center; gap: 10px; min-height: 37px;
-      padding: 8px 10px; border: 1px solid transparent; border-radius: 8px;
-      color: #c1cad8; font-size: 11px; font-weight: 600; text-decoration: none;
-      transition: background .15s ease, color .15s ease;
-    }
-    .nav-link:hover { background: #18243a; color: #fff; }
-    .nav-link.active { border-color: #293650; background: #202c43; color: #fff; }
-    .nav-icon { width: 17px; color: #9daac0; text-align: center; font-size: 12px; }
-    .nav-link.active .nav-icon { color: #b7a5ff; }
-    .sidebar-note { margin: 28px 5px 0; padding: 12px; border: 1px solid #27334a; border-radius: 10px; color: #aab5c5; font-size: 10px; line-height: 1.6; }
-    .sidebar-note strong { display: block; margin-bottom: 3px; color: #e1e8f2; font-size: 10px; }
     .shell { width: 100%; max-width: 1600px; margin: 0 auto; padding: 26px clamp(22px, 4vw, 58px) 48px; }
     .topbar { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
-    .breadcrumb { color: #7b69c6; font-size: 9px; font-weight: 850; letter-spacing: .16em; text-transform: uppercase; }
-    .brand { display: flex; align-items: center; gap: 11px; }
-    .brand-mark {
-      width: 42px; height: 42px; display: grid; place-items: center;
-      border-radius: 14px; color: white; background: var(--green);
-      box-shadow: 0 6px 14px rgba(21, 123, 99, .2);
-    }
-    .brand-mark svg { width: 25px; height: 25px; }
-    .brand-name { font-size: 15px; font-weight: 800; letter-spacing: .075em; }
-    .brand-product { margin-top: 1px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .15em; }
     .header-actions { display: flex; align-items: center; gap: 14px; }
     .privacy-chip, .snapshot-date {
       display: inline-flex; align-items: center; gap: 7px;
@@ -128,7 +93,7 @@
     .grid { display: grid; gap: 15px; }
     .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 16px; }
     .charts { grid-template-columns: minmax(0, 1.35fr) minmax(0, .9fr); align-items: stretch; }
-    .status-card { grid-column: 2; grid-row: 1 / span 2; }
+
     .lower { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; }
     .card { min-width: 0; border: 1px solid #e6eaf1; border-radius: 12px; background: var(--surface); box-shadow: 0 3px 12px rgba(30, 45, 70, .035); }
     .metric-card { position: relative; overflow: hidden; padding: 17px 18px 16px; }
@@ -140,11 +105,6 @@
     .metric-icon.amber { background: var(--amber-soft); color: var(--amber); }
     .metric-value { margin-top: 11px; font-size: clamp(23px, 2.5vw, 31px); font-weight: 780; letter-spacing: -.05em; line-height: 1.1; font-variant-numeric: tabular-nums; }
     .metric-note { margin-top: 6px; color: #89968f; font-size: 10px; }
-    .metric-card::after { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; background: linear-gradient(90deg, var(--green), transparent 78%); content: ""; opacity: .65; }
-    .metric-card:nth-child(2)::after { background: linear-gradient(90deg, var(--blue), transparent 78%); }
-    .metric-card:nth-child(3)::after { background: linear-gradient(90deg, var(--violet), transparent 78%); }
-    .metric-card:nth-child(4)::after { background: linear-gradient(90deg, var(--amber), transparent 78%); }
-    .metric-card:nth-child(5)::after { background: linear-gradient(90deg, #56a48b, transparent 78%); }
 
     .chart-card { padding: 17px 18px 15px; }
     .card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -222,14 +182,6 @@
     }
     @media (max-width: 900px) {
       .app-layout { grid-template-columns: minmax(0, 1fr); }
-      .sidebar { position: relative; display: flex; align-items: center; gap: 18px; width: 100%; height: auto; overflow: hidden; padding: 12px 16px; }
-      .sidebar-brand { flex: 0 0 auto; align-items: center; padding: 0; }
-      .sidebar .brand-product { display: none; }
-      .nav-group { min-width: 0; margin: 0; }
-      .nav-group + .nav-group { display: none; }
-      .nav-label, .sidebar-note { display: none; }
-      .side-nav { display: flex; overflow-x: auto; scrollbar-width: thin; }
-      .nav-link { flex: 0 0 auto; min-height: 34px; }
       .shell { max-width: 100%; padding-top: 21px; }
     }
     @media (max-width: 760px) {
@@ -238,7 +190,7 @@
       .header-actions { width: 100%; justify-content: space-between; gap: 8px; }
       .page-heading { align-items: flex-start; flex-direction: column; margin: 20px 0 16px; }
       .charts { grid-template-columns: minmax(0, 1fr); }
-      .status-card { grid-column: auto; grid-row: auto; }
+
       .lower { grid-template-columns: minmax(0, 1fr); }
       .quality-card { grid-column: auto; }
       .status-layout { grid-template-columns: minmax(120px, .8fr) minmax(120px, 1fr); }
@@ -262,49 +214,89 @@
     .tools input,.tools select,.secondary { border:1px solid #cbdad6; background:white; color:#194d43; font:inherit; font-size:14px; border-radius:10px; padding:10px 13px; min-width:0; max-width:100% }
     .secondary {cursor:pointer}
     .tools input {flex:1; width:210px}
-    #welcome {padding:22px 24px; margin:16px 0; background:linear-gradient(115deg,#123c39,#186d59); color:white; border-radius:18px}
-    #welcome h2 {font-size:clamp(19px,2vw,26px); margin:0 0 9px; letter-spacing:-.5px}
-    #welcome p {font-size:14px;line-height:1.6;margin:0;color:#dcf3eb}
     #period {margin-left:auto}
     #personal {padding:16px; line-height:1.8}
     #roles {grid-column:1/-1}
     .app-layout,.shell {min-width:0}
-    </style>
+      :root {--canvas:#f8f7f2;--surface:#f8f7f2;--ink:#1c1b1a;--green:#5146cf;--green-dark:#4339b0;--muted:#615f5b}
+    body {font-family:Arial,sans-serif;color:var(--ink)}
+    .app-layout {display:block}
+    .shell {max-width:1450px;padding:0 5vw 64px}
+    .topbar,.titleline,.wordmark,#tabs,.titleline nav {display:flex;align-items:center;gap:26px}
+    .topbar,.titleline {justify-content:space-between}
+    .topbar {min-height:80px;border-bottom:1px solid #bcbab1}
+    .wordmark {gap:6px;font-size:30px;letter-spacing:-2px;font-weight:800;text-decoration:none;color:inherit}
+    button {cursor:pointer}
+    #tabs button,.titleline a,#stage-list button {color:#575652;background:none;border:none;font:500 15px Arial;text-decoration:none;padding:10px 0}
+    #tabs [aria-pressed=true],.titleline a:hover {color:#161514;box-shadow:0 2px #fa5426}
+    .titleline {margin:32px 0 22px;align-items:baseline}
+    h1,#import h2,.tools h2 {font:normal clamp(48px,5.6vw,94px)/1 Georgia,serif;letter-spacing:-.065em;margin:0;color:#191816}
+    h1 em {font-weight:400}
+    .tools h2,#import h2 {font-size:38px;margin-right:auto}
+    .feature {display:grid;grid-template-columns:31% minmax(0,1fr);gap:5%;align-items:center;padding:32px 0 40px;border-bottom:1px solid #252321}
+    .plot {min-width:0}
+    #skyline {background:repeating-linear-gradient(to top,transparent 0,transparent calc(20% - 1px),#dfded6 calc(20% - 1px),#dfded6 20%)}
+    #skyline svg {display:block;width:100%;overflow:visible}
+    #skyline rect {cursor:pointer}
+    #stage-list {display:flex;justify-content:space-around;gap:6px;flex-wrap:wrap}
+    #stage-list button {font-size:14px;text-transform:capitalize}
+    #stage-list button:before {content:'';display:inline-block;width:9px;height:9px;margin-right:6px;background:var(--color)}
+    #stage-list button:hover,#stage-list [aria-pressed=true] {box-shadow:0 2px var(--color)}
+    #headline,#seen {display:block;font:500 clamp(56px,7.7vw,122px)/1.12 Arial;letter-spacing:-.075em;overflow-wrap:anywhere}
+    .feature p {font-size:17px;color:#53514e;line-height:1.5;margin:14px 0 24px;max-width:34ch}
+    .kicker,.report-badge,.metric-label {font:600 12px monospace;letter-spacing:.07em;text-transform:uppercase;color:#514f49}
+    .report-badge.demo {background:#ffdfcb;color:#78390f;border:0;border-radius:3px}
+    .connection-message.demo,.connection-message.connected,.metric-icon,.metric-card:after,.chart-tag {display:none}
+    .secondary,.tools select,.tools input {border-radius:4px;color:#22211d;background:transparent;border-color:#b7b4a8}
+    .secondary:hover {background:#eceae0}
+    .card {border:0;box-shadow:none;border-radius:0;background:none}
+    .metrics {gap:0;border-bottom:1px solid #bcbab1;padding:18px 0;margin-bottom:42px}
+    .metric-card {padding:16px 12px 16px 0}
+    .metric-value {font-size:32px;font-weight:500;letter-spacing:-.055em;color:#1a1917}
+    .metric-note,.card-sub {font-size:13px;color:#615e58}
+    .chart-card {padding:26px 0;border-top:1px solid #bcbab1}
+    .chart-card h2 {font-size:19px;color:#1a1917}
+    .charts {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .charts,.lower {column-gap:40px}
+    #period {margin:0}
+    #import h1 {margin-top:42px}
+    #import code {overflow-wrap:anywhere}
+    #import .feature {margin-bottom:34px}
+    #seen {font-size:clamp(44px,5vw,90px)}
+    #receipt {position:absolute;clip-path:inset(50%);width:1px;height:1px}
+    label[for=receipt] {display:inline-block}
+    label[for=receipt]:has(+ input:focus-visible) {outline:2px solid blue}
+    #audit {overflow:auto;margin-bottom:36px}
+    #results td {text-align:left}
+    #matrix {display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+    #matrix button {background:#e3e1d8;color:#534f46;font:14px monospace;border:none;padding:10px 0}
+    #matrix [data-seen="1"] {background:#5046cd;color:white}
+    #matrix [data-seen="0"] {background:#fcd7bd;color:#633510}
+    #matrix button:is(:hover,:focus) {outline:2px solid black}
+    @media(max-width:900px){
+      .feature,.charts {grid-template-columns:1fr;gap:18px}
+      .topbar {flex-direction:row;flex-wrap:wrap;padding:16px 0;gap:12px}
+      .header-actions {width:auto;flex-direction:row}
+      .titleline {flex-wrap:wrap;gap:12px}
+      #tabs {order:3;width:100%}
+      .feature {padding:8px 0 20px}
+      .feature p {max-width:none;font-size:15px}
+      .tools h2 {width:100%;font-size:32px}
+      .plot {margin-top:12px}
+      #stage-list button {font-size:13px}
+      .metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+      .report-badge.demo {font-size:10px}
+      .metric-label {font-size:11px}
+      .wordmark {font-size:26px}
+    }
+  </style>
 </head>
 <body>
   <div class="app-layout">
-    <aside class="sidebar" aria-label="Talentra analytics navigation">
-      <div class="sidebar-brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 28 28" fill="none">
-            <path d="M5 21V14.5M11 21V8M17 21v-4.5M23 21V5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M4 23h20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".65"/>
-          </svg>
-        </div>
-        <div><div class="brand-name">TALENTRA</div><div class="brand-product">JOB SEARCH &amp; DEMAND INTELLIGENCE</div></div>
-      </div>
-      <div class="nav-group">
-        <div class="nav-label">Workspace</div>
-        <nav class="side-nav">
-          <a class="nav-link active" href="#overview"><span class="nav-icon">▦</span>Overview</a>
-          <a class="nav-link" href="#applications"><span class="nav-icon">▤</span>Jobs &amp; applications</a>
-          <a class="nav-link" href="#candidates"><span class="nav-icon">◉</span>Candidate registrations</a>
-          <a class="nav-link" href="#pipeline"><span class="nav-icon">◔</span>Hiring pipeline</a>
-        </nav>
-      </div>
-      <div class="nav-group">
-        <div class="nav-label">Business domains</div>
-        <nav class="side-nav">
-          <a class="nav-link" href="#applications"><span class="nav-icon">▣</span>Recruitment</a>
-          <a class="nav-link" href="#demand"><span class="nav-icon">⌕</span>Skills &amp; demand</a>
-          <a class="nav-link" href="#data-quality"><span class="nav-icon">✓</span>Data quality</a>
-        </nav>
-      </div>
-      <div class="sidebar-note"><strong>Privacy-first analytics</strong>Aggregate metrics only. Candidate details and database credentials stay server-side.</div>
-    </aside>
     <main class="shell">
     <header class="topbar">
-      <div class="breadcrumb">TALENTRA / HIRING</div>
+      <a class="wordmark" href="#top"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#fa5426" d="M1 3h30v8H20v18h-8V11H1z"/><path d="M1 13h9v9a9 9 0 0 1-9-9m30 0h-9v9a9 9 0 0 0 9-9" fill="currentColor"/></svg>talentra</a>
+      <nav id="tabs"><button aria-pressed="true" id="hiring-tab">Hiring</button><button aria-pressed="false" id="load-tab">Import monitor</button></nav>
       <div class="header-actions">
         <button id="login" hidden class="secondary">Sign in</button>
         <button id="logout" hidden class="secondary">End local session</button>
@@ -312,19 +304,33 @@
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.4 8A6.6 6.6 0 0 0 4.7 5.2L3.5 6.5M3.5 6.5V3.8m0 2.7h2.7m-2.6 5.5A6.6 6.6 0 0 0 15.3 15l1.2-1.3m0 0v2.7m0-2.7h-2.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Refresh
         </button>
-        <span id="snapshot-date" class="snapshot-date">Connecting to workspace…</span>
+        <span id="connection-badge" class="report-badge demo">Synthetic preview</span><span hidden id="snapshot-date" class="snapshot-date">Connecting to workspace…</span>
       </div>
     </header>
 
-    <section id="overview" class="page-heading" aria-labelledby="page-title">
-      <div>
-        <div class="eyebrow">Recruitment / Workspace analytics</div>
-        <h1 id="page-title">Hiring analytics</h1>
-        <p class="subtitle">Follow applications from first interest to joining.</p>
+    <section id="import" hidden>
+      <h1>Five million <em>applications.</em></h1>
+      <p>Local PostgreSQL &nbsp; / &nbsp; talentra_bench &nbsp; / &nbsp; 50,000 applications per batch</p>
+      <div class="feature">
+        <div><div class="kicker">Batch endpoints visible</div><strong id="seen">—</strong>
+          <p id="checked">Waiting for a local capture.</p>
+          <label for="receipt" class="secondary">Choose a capture</label>
+          <input type="file" id="receipt" accept=".json" aria-label="Open load capture">
+          <p id="load-message" role="status"></p>
+        </div>
+        <div><div id="matrix"></div><p id="batch">Select a batch to inspect its range.</p></div>
       </div>
-      <span id="connection-badge" class="report-badge demo">Demo preview</span>
+      <section id="audit" hidden><h2>Post-load checks</h2>
+        <p id="verdict"></p><table class="data-table"><thead><tr><th>Measure</th><th>Expected</th><th>Observed</th><th>Result</th></tr></thead><tbody id="results"></tbody></table>
+      </section>
+      <h2>Check the import</h2>
+      <p>In a separate idle psql session on the local benchmark, run the command below. Reopen the resulting file to update this view.</p>
+      <code>\i D:/Downloads/Talentra/benchmarks/capture_load.sql</code>
+      <p>After the loader exits, run the slower check below and choose <b>local-audit.json</b>. This reads millions of rows. Allow time and disk space for the full scan.</p>
+      <code>\i D:/Downloads/Talentra/benchmarks/capture_audit.sql</code>
+      <p>Each square checks the last ID of one batch. Prior runs and row visibility affect these results. Verify exact totals and history with the benchmark integrity checks after loading.</p>
     </section>
-
+    <div id="hiring">
     <div id="personal" class="card" hidden>
       <strong>My activity</strong>
       <div id="counts"></div>
@@ -336,13 +342,25 @@
     <div id="connection-message" class="connection-message" role="status" aria-live="polite"></div>
 
     <section id="dashboard" hidden aria-label="Hiring analytics dashboard">
-      <div id="welcome"><h2 id="headline"></h2><p id="insight"></p></div>
-      <div class="tools">
-        <label for="period">Monthly charts</label>
-        <select id="period"><option value="12">Last 12 months</option><option value="6">Last 6 months</option><option value="3">Last 3 months</option></select>
-        <a href="#roles" class="secondary">Explore top jobs &darr;</a>
+      <div class="titleline"><h1>Hiring <em>pulse.</em></h1>
+        <nav><a href="#applications">Activity</a><a href="#demand">Demand</a><a href="#roles">Top jobs ↘</a></nav>
+      </div>
+      <div class="feature">
+        <div class="readout" aria-live="polite">
+          <div class="kicker" id="stage"></div>
+          <strong id="headline"></strong>
+          <p id="insight"></p>
+          <button class="secondary" id="reset-stage">All applications ↗</button>
+        </div>
+        <div class="plot"><div id="skyline"></div><div id="stage-list"></div></div>
       </div>
       <div class="grid metrics" id="metrics"></div>
+      <div class="tools">
+        <h2>Activity over time</h2>
+        <label for="period">Monthly charts</label>
+        <select id="period"><option value="12">Last 12 months</option><option value="6">Last 6 months</option><option value="3">Last 3 months</option></select>
+
+      </div>
       <div class="grid charts">
         <article id="candidates" class="card chart-card">
           <div class="card-heading">
@@ -357,13 +375,6 @@
             <span class="chart-tag">MONTHLY TREND</span>
           </div>
           <div class="chart" id="monthly-chart"></div>
-        </article>
-        <article id="pipeline" class="card chart-card status-card">
-          <div class="card-heading">
-            <div><h2 class="card-title">Pipeline status mix</h2><p class="card-sub">Current snapshot · not a conversion rate</p></div>
-            <span class="chart-tag">APPLICATIONS</span>
-          </div>
-          <div class="status-layout" id="status-chart"></div>
         </article>
       </div>
       <div class="grid lower">
@@ -405,10 +416,10 @@
       <p class="footer" id="scope"></p>
     </section>
 
-    </main>
+    </div></main>
   </div>
   <script>
-    const format = (value) => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(value || 0));
+    const format = (value) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(Number(value || 0));
     const text = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[char]);
@@ -645,15 +656,106 @@
     };
     el('search').oninput = el('rank').onchange = drawJobs;
     el('period').onchange = drawTrends;
+    const palette = ['#5c55e8','#ff6338','#efad27','#158b78','#488ccf','#c2568c','#667080'];
+    function drawStages(data) {
+      const rows = data.applications_by_status;
+      const total = data.metrics.applications;
+      const peak = Math.max(1,...rows.map(r=>r.value));
+      const width = 100*Math.max(1,rows.length);
+      const towers = rows.map(({value,label},i)=>{
+        const units = Math.max(value ? 1 : 0, Math.round(21*value/peak));
+        const layers = Array.from({length:units},(_,k)=>'<g transform="translate(0 '+(-10*k)+')"><path fill="currentColor" d="M-34 -9L0 3 34 -9V0L0 12 -34 0Z"/><path fill="#171618" opacity=".24" d="M0 3L34 -9V0L0 12Z"/><path fill="currentColor" d="M-34 -9L0 -21 34 -9 0 3Z"/><path fill="white" opacity=".28" d="M-34 -9L0 -21 34 -9 0 3Z"/></g>').join('');
+        return '<g transform="translate('+(50+100*i)+' 249)" style="color:'+palette[i%7]+'"><path fill="#141315" opacity=".08" d="M-34 0L0 -12 48 -3 0 12Z"/>'+layers+'<text x="0" y="'+(-23-units*10)+'" text-anchor="middle" font-size="15" font-weight="600">'+format(value)+'</text><rect data-index="'+i+'" x="-49" y="-249" width="98" height="265" fill="transparent"><title>'+text(label)+' · '+format(value)+'</title></rect></g>';
+      });
+      setHtml('skyline','<svg aria-hidden="true" viewBox="0 0 '+width+' 270">'+towers.join('')+'</svg>');
+      setHtml('stage-list',rows.map((row,i)=>'<button style="--color:'+palette[i%7]+'">'+text(row.label.replaceAll('_',' '))+'</button>').join(''));
+      const select = i => {
+        const row = rows[i];
+        el('headline').style.fontSize = (row ? row.value : total) >= 100000 ? 'clamp(32px,4.6vw,74px)' : '';
+        el('stage').textContent = row ? row.label.replaceAll('_',' ') : 'Applications · all time';
+        el('headline').textContent = format(row ? row.value : total);
+        el('insight').textContent = row
+          ? (total ? format(row.value*100/total) : 0)+'% of applications are currently in this status.'
+          : format(data.metrics.unique_applicants)+' people applied across '+format(data.metrics.total_jobs)+' jobs. '+format(data.metrics.applications_last_30_days)+' applications came in over the past 30 days.';
+        el('reset-stage').textContent = row ? '← All applications' : 'Explore by status →';
+        el('reset-stage').disabled = !rows.length;
+        el('reset-stage').onclick = () => select(row ? -1 : 0);
+        [...el('stage-list').children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+        el('skyline').querySelectorAll('svg > g').forEach((g,k)=>g.style.opacity=i<0 || i===k ? 1 : .24);
+      };
+      [...el('stage-list').children].forEach((b,i)=>b.onclick=()=>select(i));
+      el('skyline').onclick = e => { if(e.target.dataset.index) select(Number(e.target.dataset.index)); };
+      select(-1);
+    }
+    function switchView(load) {
+      el('hiring').hidden = load;
+      el('import').hidden = !load;
+      el('connection-badge').hidden = load;
+      el('hiring-tab').setAttribute('aria-pressed',!load);
+      el('load-tab').setAttribute('aria-pressed',load);
+    }
+    el('load-tab').onclick = ()=>switchView(true);
+    el('hiring-tab').onclick = ()=>switchView(false);
+    const number = n => n.toLocaleString('en-US');
+    function drawLoad(info) {
+      if(info && (info.source!=='talentra_bench'||typeof info.markers!=='string'||!/^[01]{100}$/.test(info.markers)
+        ||!Number.isSafeInteger(info.bytes)||info.bytes<0||typeof info.active!=='boolean'
+        ||typeof info.checked!=='string'||!Number.isFinite(Date.parse(info.checked)))) throw Error();
+      el('audit').hidden = true;
+      el('results').replaceChildren();
+      if(info && Object.hasOwn(info,'audit')) {
+        const measures = [
+          ['profiles','Candidate profiles',1000000],['jobs','Jobs',100000],
+          ['applications','Applications',5000000],['applicants','Distinct scale applicants',1000000],
+          ['broken','Invalid candidate or tenant links',0],['missing','Applications without history',0],
+          ['unassigned','Jobs without an active assignment',0]
+        ];
+        let passed = 0;
+        for(const [key,label,target] of measures) {
+          const value = info.audit[key];
+          if(!Number.isSafeInteger(value) || value < 0) throw Error();
+          const row = el('results').insertRow();
+          if(value===target) passed++;
+          for(const cell of [label,number(target),number(value),value===target?'Match':'Review'])
+            row.insertCell().textContent = cell;
+        }
+        el('verdict').textContent = passed+' of 7 checks match in the supplied file. '+(info.active?'An insert was running. Repeat after loading.':'');
+        el('audit').hidden = false;
+      }
+      const markers = info?.markers || '?'.repeat(100);
+      el('seen').textContent = info ? markers.split('1').length-1+' / 100' : '—';
+      el('checked').textContent = info ? new Date(info.checked).toLocaleString()+' · '+(info.bytes/1073741824).toFixed(2)+' GiB · '+(info.active?'Insert observed':'No matching insert observed') : 'Waiting for a local capture.';
+      el('matrix').replaceChildren();
+      el('batch').textContent = 'Select a batch to inspect its range.';
+      [...markers].forEach((v,i)=>{
+        const b = document.createElement('button');
+        b.textContent=i+1;
+        b.dataset.seen=v;
+        b.title=number(i*50000+1)+' – '+number((i+1)*50000)+' · '+({'?':'Unchecked','1':'Endpoint visible','0':'Endpoint unseen'})[v];
+        b.onclick=()=>el('batch').textContent=b.title;
+        el('matrix').append(b);
+      });
+    }
+    drawLoad(null);
+    el('receipt').onchange=async e=>{
+      const file=e.target.files[0];
+      if(!file) return;
+      try {
+        if(file.size>4096) throw Error();
+        const info=JSON.parse(await file.text());
+        if(!info) throw Error();
+        drawLoad(info);
+        el('load-message').textContent='Local capture · no auto-refresh';
+      } catch {
+        drawLoad(null);
+        el('load-message').textContent='Invalid capture. Choose the JSON from capture_load.sql.';
+      }
+      e.target.value='';
+    };
     const render = (data, demoPreview = false) => {
       validateOverview(data);
       current = data;
       const m = data.metrics;
-      el('headline').textContent = format(m.applications_last_30_days) + ' applications in the last 30 days';
-      const leader = [...data.applications_by_source].sort((a,b) => b.value-a.value)[0];
-      el('insight').textContent = leader?.value
-        ? leader.label + ' leads across all time with ' + format(leader.value) + ' applications. ' + format(m.published_jobs) + ' jobs are currently open.'
-        : 'Once people apply, you will see which channels bring them here.';
       const cards = [
         ['Candidates registered', m.registered_candidates, 'Active workspace affiliations', 'CR', ''],
         ['Published jobs', m.published_jobs, `${format(m.published_jobs)} published of ${format(m.total_jobs)} total roles`, 'JB', 'blue'],
@@ -670,7 +772,7 @@
           <div class="metric-value">${value === null ? "\u2014" : format(value)}</div><div class="metric-note">${text(note)}</div>
         </article>`).join(''));
       drawTrends();
-      renderDonut('status-chart', data.applications_by_status, 'applications');
+      drawStages(data);
       renderDonut('job-status-chart', data.jobs_by_status, 'jobs');
       renderBars('employment-chart', Array.isArray(data.jobs_by_employment_type) ? data.jobs_by_employment_type : [], 'blue');
       renderBars('category-chart', Array.isArray(data.jobs_by_category) ? data.jobs_by_category : [], '');
@@ -697,7 +799,7 @@
       document.getElementById('dashboard').hidden = false;
       document.getElementById('snapshot-date').textContent = demoPreview ? 'Preview · synthetic' : `Updated · ${dateLabel}`;
       const badge = document.getElementById('connection-badge');
-      badge.textContent = demoPreview ? 'Demo preview · not live' : 'Live workspace data';
+      badge.textContent = demoPreview ? 'Synthetic preview' : 'Live workspace data';
       badge.classList.toggle('demo', demoPreview);
       setConnectionMessage(
         demoPreview
@@ -799,6 +901,7 @@
     const clearDashboard = () => {
       current = null;
       el('scope').textContent = '';
+      el('skyline').replaceChildren(); el('stage-list').replaceChildren(); el('stage').textContent = ''; el('reset-stage').onclick = null;
       for (const node of document.querySelectorAll('#metrics, .chart, .status-layout, .bar-list, #quality-checks, #top-jobs-table, #headline, #insight')) node.replaceChildren();
       el('dashboard').hidden = true;
       el('search').value = '';

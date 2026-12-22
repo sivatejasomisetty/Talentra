@@ -17,6 +17,28 @@ const { pathToFileURL } = require('node:url');
     assert.equal(await page.locator('#monthly-chart circle').count(),3);
     await page.fill('#search','Mumbai');
     assert.equal(await page.locator('tbody tr').count(),1);
+    await page.locator('#stage-list button').nth(1).click();
+    assert.equal(await page.locator('#headline').textContent(),'520');
+    await page.click('#reset-stage');
+    assert.equal(await page.locator('#headline').textContent(),'2,706');
+    await page.click('#load-tab');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
+    const load = {source:'talentra_bench',checked:new Date().toISOString(),bytes:1024,
+      active:false,markers:'1'.repeat(58)+'0'.repeat(42)};
+    const upload = json => page.setInputFiles('#receipt',{
+      name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(json))
+    });
+    await upload(load);
+    await page.getByText('58 / 100',{exact:true}).waitFor();
+    await page.locator('#matrix button').nth(58).click();
+    assert.match(await page.locator('#batch').textContent(),/2,900,001.*Endpoint unseen/);
+    await upload({...load,audit:{profiles:1000000,jobs:100000,applications:5000000,
+      applicants:1000000,broken:0,missing:3,unassigned:0}});
+    await page.getByText(/6 of 7 checks/).waitFor();
+    await upload({...load,markers:'bad'});
+    await page.getByText(/Invalid capture/).waitFor();
+    assert.ok(await page.locator('#audit').isHidden());
+    await page.click('#hiring-tab');
     const data = await page.evaluate(() => previewData);
     data.metrics.median_days_to_join = null;
     const origin = 'https://app.example';
@@ -62,7 +84,7 @@ const { pathToFileURL } = require('node:url');
       assert.equal(await page.locator('.metric-value').count(),0);
     }
     assert.deepEqual(errors,[]);
-    console.log('Dashboard preview, mobile filters, missing median, denied refresh and tenant mismatch passed');
+    console.log('Dashboard stages, import, audit, mobile filters, missing median, denied refresh and tenant mismatch passed');
   } finally {
     await browser.close();
   }

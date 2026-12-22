@@ -4,14 +4,26 @@
 
 The docket calls for a laptop run with 1 million profiles, 100,000 jobs and 5 million applications. Keep the existing talentra_bench loader running alone. The larger 10 million profile and 100 million application case needs extrapolation. Share aggregate evidence with the team. Keep PostgreSQL on the private host.
 
-From a separate psql session in the repository root, connected to the local benchmark with an authorized role that can see the synthetic rows, run the following.
+## Show the import during the demo
+
+Open benchmarks/analytics_dashboard.html and choose **Import monitor**. In a separate idle psql session with no open transaction, connected to local talentra_bench on port 5432 with visibility of the scale rows, run the following.
 
 ```sql
 SELECT current_database(), current_user;
-\i benchmarks/load_progress.sql
+\i D:/Downloads/Talentra/benchmarks/capture_load.sql
 ```
 
+Choose benchmarks/local-load.json in the monitor. Click any square for its application ID range. This local file stays in the browser. Run the capture again and reopen it for a fresh observation. Both capture scripts assume this checkout is at D:/Downloads/Talentra. Adjust the output paths in a different checkout. Confirm the capture timestamp before presenting. An error can leave an older file on disk.
+
 Check the connection locally and omit connection details from evidence. The query probes one deterministic application ID per 50,000-row batch. Missing markers can reflect RLS. Old markers can reflect previous attempts. Even 100 visible markers cannot prove completeness. After the last insert, allow the loader to finish its visibility grants and both ANALYZE statements. Save the exit status.
+
+After completion and with sufficient space for PostgreSQL temporary files, generate the seven-check report. This runs a full read-only scan with a 15-minute timeout. It can be expensive and should run separately from timed benchmarks.
+
+~~~sql
+\i D:/Downloads/Talentra/benchmarks/capture_audit.sql
+~~~
+
+Open benchmarks/local-audit.json in the same monitor. It compares exact synthetic profile, job, application and distinct applicant counts with the laptop targets. It also counts invalid scale candidate or tenant links, missing status histories and jobs without active assignments. The application cohort is defined by matching scale job IDs. A local JSON file is a presentation aid and can be edited. Keep the original test output for independent verification.
 
 After completion, use the same authorized local session to run the read-only counts and record the scale-prefixed totals separately from the demo totals.
 

@@ -101,6 +101,8 @@
     .subtitle { max-width: 660px; margin: 0; color: var(--muted); font-size: 14px; }
     .report-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid #dce8df; border-radius: 99px; background: #fafffb; color: #527262; font-size: 11px; font-weight: 700; white-space: nowrap; }
     .report-badge::before { width: 7px; height: 7px; border-radius: 50%; background: #65ad7c; content: ""; }
+    .report-badge.demo { border-color: #f0dfc8; background: #fffaf1; color: #755a32; }
+    .report-badge.demo::before { background: #d29a42; }
 
     .notice {
       display: flex; align-items: center; gap: 11px; margin: 0 0 20px;
@@ -118,6 +120,8 @@
     .connection-message::before { width: 8px; height: 8px; flex: 0 0 auto; margin-top: 5px; border-radius: 50%; background: #d29a42; content: ""; }
     .connection-message.connected { border-color: #dcece1; background: #f5fbf6; color: #426d51; }
     .connection-message.connected::before { background: #65ad7c; }
+    .connection-message.demo { border-color: #f0dfc8; background: #fffaf1; color: #755a32; }
+    .connection-message.demo::before { background: #d29a42; }
     .connection-message.failed { border-color: #efd6d5; background: #fff7f6; color: #91484a; }
     .connection-message.failed::before { background: #bd5258; }
 
@@ -283,7 +287,7 @@
       <div class="header-actions">
         <span class="privacy-chip">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.7 6 8.2 3.4-1.5 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m7.3 9.8 1.8 1.8 3.7-3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Private, tenant-scoped analytics
+          Aggregate-only dashboard
         </span>
         <button id="refresh-analytics" class="load-button" type="button">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.4 8A6.6 6.6 0 0 0 4.7 5.2L3.5 6.5M3.5 6.5V3.8m0 2.7h2.7m-2.6 5.5A6.6 6.6 0 0 0 15.3 15l1.2-1.3m0 0v2.7m0-2.7h-2.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -299,7 +303,7 @@
         <h1 id="page-title">Hiring analytics</h1>
         <p class="subtitle">Cross-workspace view of candidate registrations, hiring activity and pipeline health.</p>
       </div>
-      <span id="connection-badge" class="report-badge">Connecting</span>
+      <span id="connection-badge" class="report-badge demo">Demo preview</span>
     </section>
 
     <aside class="notice">
@@ -466,6 +470,7 @@
       if (!data || data.scope !== 'tenant' || typeof data.tenant_id !== 'string'
         || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.tenant_id)
         || !data.metrics || !data.data_quality
+        || typeof data.snapshot_at !== 'string'
         || !Number.isFinite(Date.parse(data.snapshot_at))) {
         throw new Error('The analytics API returned an invalid workspace response.');
       }
@@ -498,8 +503,25 @@
         }
       }
       const statusesTotal = data.applications_by_status.reduce((sum, row) => sum + row.value, 0);
+      const joinedFromStatuses = data.applications_by_status
+        .filter((row) => row.label === 'joined')
+        .reduce((sum, row) => sum + row.value, 0);
+      const publishedJobsFromTypes = data.jobs_by_employment_type
+        .reduce((sum, row) => sum + row.value, 0);
+      const computedApplicationsPerJob = data.metrics.total_jobs
+        ? data.metrics.applications / data.metrics.total_jobs
+        : 0;
       if (statusesTotal !== data.metrics.applications) {
         throw new Error('Application status chart does not match the application total.');
+      }
+      if (joinedFromStatuses !== data.metrics.joined) {
+        throw new Error('Joined KPI does not match the joined application status count.');
+      }
+      if (publishedJobsFromTypes !== data.metrics.published_jobs) {
+        throw new Error('Employment-type chart does not match the published jobs count.');
+      }
+      if (Math.abs(computedApplicationsPerJob - data.metrics.applications_per_job) > 0.0051) {
+        throw new Error('Applications-per-job KPI does not match application and job totals.');
       }
     };
 
@@ -509,31 +531,7 @@
       status.textContent = message;
     };
 
-    const renderEmptyDashboard = () => {
-      const cards = [
-        ['Candidates registered', 'Active workspace affiliations', 'CR', ''],
-        ['Published jobs', 'Live roles in this workspace', 'JB', 'blue'],
-        ['Applications', 'Canonical application records', 'AP', 'violet'],
-        ['Unique applicants', 'Candidates with an application', 'UA', 'amber'],
-        ['Applications / job', 'Average across workspace roles', 'AVG', ''],
-        ['Joined', 'Applications at joined status', '✓', ''],
-      ];
-      setHtml('metrics', cards.map(([label, note, icon, tone]) => `
-        <article class="card metric-card">
-          <div class="metric-top"><span class="metric-label">${text(label)}</span><span class="metric-icon ${tone}">${text(icon)}</span></div>
-          <div class="metric-value">—</div><div class="metric-note">${text(note)}</div>
-        </article>`).join(''));
-      renderLine('registrations-chart', [], 'registrations');
-      renderLine('monthly-chart', [], 'applications');
-      renderStatus([]);
-      renderBars('employment-chart', [], 'blue');
-      renderBars('skills-chart', [], 'violet');
-      setHtml('quality-checks', '<div class="empty-chart">Connect the workspace to run data-quality checks.</div>');
-      document.getElementById('scope').textContent = 'Charts are ready; live values appear after secure workspace authentication.';
-      document.getElementById('dashboard').hidden = false;
-    };
-
-    const render = (data) => {
+    const render = (data, demoPreview = false) => {
       validateOverview(data);
       const m = data.metrics;
       const cards = [
@@ -564,26 +562,86 @@
           <div><div class="quality-label">${text(label)}</div><div class="quality-value">${format(value)} ${value ? 'to review' : 'passed'}</div><div class="quality-caption">${text(note)}</div></div>
         </div>`).join(''));
       const snapshotDate = data.snapshot_at ? new Date(data.snapshot_at) : null;
-      const dateLabel = snapshotDate && !Number.isNaN(snapshotDate.getTime())
+      const dateLabel = !demoPreview && snapshotDate && !Number.isNaN(snapshotDate.getTime())
         ? snapshotDate.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
-        : 'unknown time';
-      document.getElementById('scope').textContent = `Workspace aggregate · ${format(m.total_jobs)} total roles · ${format(m.joined)} joined applications · Updated ${dateLabel}`;
+        : 'not a database snapshot';
+      document.getElementById('scope').textContent = demoPreview
+        ? 'Synthetic preview · illustrative figures only · no database query'
+        : `Workspace aggregate · ${format(m.total_jobs)} total roles · ${format(m.joined)} joined applications · Updated ${dateLabel}`;
       document.getElementById('dashboard').hidden = false;
-      document.getElementById('snapshot-date').textContent = `Updated · ${dateLabel}`;
-      document.getElementById('connection-badge').textContent = 'Live workspace data';
-      setConnectionMessage('Securely connected. All charts and counts are scoped to the authorized workspace.', 'connected');
+      document.getElementById('snapshot-date').textContent = demoPreview ? 'Preview · synthetic' : `Updated · ${dateLabel}`;
+      const badge = document.getElementById('connection-badge');
+      badge.textContent = demoPreview ? 'Demo preview · not live' : 'Live workspace data';
+      badge.classList.toggle('demo', demoPreview);
+      setConnectionMessage(
+        demoPreview
+          ? 'DEMO DATA — realistic synthetic preview figures to demonstrate the dashboard only. They are not loaded from Talentra or a database.'
+          : 'Securely connected. All charts and counts are scoped to the authorized workspace.',
+        demoPreview ? 'demo' : 'connected',
+      );
+    };
+
+    const previewMonths = Array.from({ length: 12 }, (_, index) => {
+      const date = new Date();
+      date.setDate(1);
+      date.setMonth(date.getMonth() - 11 + index);
+      return date.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+    });
+    const previewData = {
+      scope: 'tenant',
+      tenant_id: '00000000-0000-4000-8000-000000000102',
+      snapshot_at: new Date().toISOString(),
+      metrics: {
+        registered_candidates: 1284,
+        total_jobs: 186,
+        published_jobs: 124,
+        applications: 2706,
+        unique_applicants: 1840,
+        joined: 68,
+        applications_per_job: 14.55,
+      },
+      applications_by_status: [
+        { label: 'applied', value: 850 },
+        { label: 'screening', value: 520 },
+        { label: 'shortlisted', value: 410 },
+        { label: 'interview', value: 322 },
+        { label: 'offered', value: 246 },
+        { label: 'joined', value: 68 },
+        { label: 'rejected', value: 290 },
+      ],
+      applications_by_month: [120, 145, 176, 190, 205, 208, 225, 230, 245, 268, 320, 374]
+        .map((value, index) => ({ label: previewMonths[index], value })),
+      registrations_by_month: [65, 72, 83, 91, 94, 100, 106, 108, 115, 126, 150, 174]
+        .map((value, index) => ({ label: previewMonths[index], value })),
+      jobs_by_employment_type: [
+        { label: 'Full Time', value: 62 },
+        { label: 'Contract', value: 32 },
+        { label: 'Internship', value: 18 },
+        { label: 'Part Time', value: 12 },
+      ],
+      top_skills_in_demand: [
+        { label: 'Python', value: 46 },
+        { label: 'SQL', value: 39 },
+        { label: 'Communication', value: 34 },
+        { label: 'React', value: 27 },
+        { label: 'PostgreSQL', value: 23 },
+        { label: 'Data Analysis', value: 19 },
+      ],
+      data_quality: { applications_missing_status_history: 0 },
     };
 
     const loadAnalytics = async () => {
       const button = document.getElementById('refresh-analytics');
       const auth = window.TALENTRA_AUTH;
       if (!auth || typeof auth.getAccessToken !== 'function' || !auth.tenantId) {
-        document.getElementById('snapshot-date').textContent = 'Sign-in required';
-        document.getElementById('connection-badge').textContent = 'Not connected';
+        document.getElementById('snapshot-date').textContent = 'Preview · synthetic';
+        const badge = document.getElementById('connection-badge');
+        badge.textContent = 'Demo preview · not live';
+        badge.classList.add('demo');
         const message = window.location.protocol === 'file:'
-          ? 'You opened the HTML file directly, so it cannot load workspace data. Start the private API with: python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000, then open http://127.0.0.1:8000/analytics from a signed-in Talentra workspace. The host must provide the OIDC access-token callback.'
-          : 'Sign in through the Talentra workspace to load live charts. The host app must provide its verified access-token callback and selected tenant.';
-        setConnectionMessage(message);
+          ? 'You opened this HTML file directly. Charts below use clearly labelled synthetic preview figures, not database data. For live analytics, run the private API and open /analytics inside a signed-in Talentra workspace with its OIDC token callback.'
+          : 'Showing clearly labelled synthetic preview figures. Sign in through the Talentra workspace to replace them with authorized live database aggregates.';
+        setConnectionMessage(`DEMO PREVIEW ONLY — ${message}`, 'demo');
         return;
       }
       button.disabled = true;
@@ -606,15 +664,18 @@
         }
         render(body);
       } catch (error) {
-        document.getElementById('snapshot-date').textContent = 'Analytics unavailable';
-        document.getElementById('connection-badge').textContent = 'Unavailable';
-        setConnectionMessage(error instanceof Error ? error.message : 'Could not load workspace analytics.', 'failed');
+        document.getElementById('snapshot-date').textContent = 'Preview · synthetic';
+        const badge = document.getElementById('connection-badge');
+        badge.textContent = 'Demo preview · not live';
+        badge.classList.add('demo');
+        const detail = error instanceof Error ? error.message : 'Could not load workspace analytics.';
+        setConnectionMessage(`LIVE DATA UNAVAILABLE — ${detail} Showing synthetic preview values only.`, 'failed');
       } finally {
         button.disabled = false;
       }
     };
 
-    renderEmptyDashboard();
+    render(previewData, true);
     document.getElementById('refresh-analytics').addEventListener('click', loadAnalytics);
     loadAnalytics();
   </script>

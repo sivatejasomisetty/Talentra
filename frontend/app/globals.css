@@ -354,3 +354,15 @@
 .sharing input{display:block;max-width:100%}
 @media(max-width:1200px){.mix{grid-template-columns:1fr}.ring{max-width:230px}}
 @media(max-width:700px){.months small{font-size:9px}}
+
+.dataset {display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;margin:18px 0}
+.dataset a {color:#5146cf;font-weight:600}
+.flow {margin:42px 0;border-block:1px solid #bab7ae;padding:24px 0}
+.journey {display:grid;grid-template-columns:repeat(6,1fr);gap:22px;margin:24px 0 8px}
+.journey strong {display:block;font-size:clamp(22px,2.4vw,36px);font-weight:500;letter-spacing:-.04em;margin:10px 0}
+.journey div div {background:#e4e1da;height:7px;margin-bottom:8px}
+.journey i {display:block;background:#5146cf;height:100%}
+.journey div:last-child i {background:#18816f}
+.journey small {color:#54514c}
+@media(max-width:960px){.journey{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:540px){.journey{grid-template-columns:repeat(2,1fr)}}

@@ -22,3 +22,25 @@ for (const [, , status, count] of data.cells) {
 assert.equal([...statuses.values()].reduce((a,b) => a+b, 0), data.total);
 assert(data.audit.applicants <= Math.min(data.total, data.audit.profiles));
 console.log(Object.fromEntries(statuses), data.audit);
+
+import { scenario } from "./app/benchmark/scenario.mjs";
+const demo = scenario(data.at);
+const groups = new Map();
+for (const [day, source, status, n] of demo.cells) {
+  assert(Number.isSafeInteger(n) && n > 0);
+  const key = day + source;
+  const row = groups.get(key) || { total: 0, joined: 0 };
+  row.total += n;
+  if (status === "joined") row.joined += n;
+  groups.set(key,row);
+}
+const funnel = [0,0,0,0,0,0];
+for (const [day,source,counts] of demo.cohorts) {
+  assert.deepEqual(groups.get(day+source), {total:counts[0],joined:counts[5]});
+  counts.forEach((n,i) => {
+    assert(n >= 0 && (!i || n <= counts[i-1]));
+    funnel[i] += n;
+  });
+}
+assert.equal(funnel[0],demo.total);
+console.log(groups.size, "cohorts verified", funnel);

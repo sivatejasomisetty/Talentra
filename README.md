@@ -152,6 +152,8 @@ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/audit_event_isolation.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f benchmarks/row_counts.sql
 ```
 
+`./scripts/run_business_tests.sh` runs the functional, business workflow, RLS, concurrency, gig, campus, and audit checks in order and stops at the first failure.
+
 Expected signals:
 
 - Functional smoke checks see the demo tenant, candidate, job, application, gig request and wallet.
@@ -165,7 +167,23 @@ Expected signals:
 
 Some tests use the demo IDs and are not designed to run after a large benchmark seed on the same branch. Use separate demo and benchmark branches.
 
-## 8. Security contract for backend developers
+## 8. Local benchmark analytics dashboard
+
+After the benchmark seed finishes, export aggregate-only analytics JSON from local PostgreSQL:
+
+```bash
+psql "$DATABASE_URL" -X -q -t -A -v ON_ERROR_STOP=1 -f benchmarks/analytics_snapshot.sql > benchmarks/analytics_snapshot.json
+```
+
+Open [the offline dashboard](benchmarks/analytics_dashboard.html) in a browser and load `benchmarks/analytics_snapshot.json`. It has no database connection and the export contains aggregate counts only, not candidate names, contact data, or credentials. Verify the benchmark relationships first with:
+
+```bash
+./scripts/validate_benchmark.sh
+```
+
+The runner executes the demo-backed business workflow, tenant/RLS, concurrency, gig, campus, and audit checks, then asserts the exact synthetic scale counts and referential/history coverage. It prints row counts only after all assertions pass.
+
+## 9. Security contract for backend developers
 
 The backend authenticates the user (OIDC/JWT or another identity provider), resolves their tenant membership on the server, then starts a DB transaction and sets request context **inside that transaction**:
 

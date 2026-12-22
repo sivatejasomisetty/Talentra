@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f5">
+  <title>Talentra | Hiring intelligence</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #f4f7f4;
+      --surface: #ffffff;
+      --surface-soft: #f8faf8;
+      --ink: #1d302b;
+      --muted: #71817a;
+      --line: #e5ece7;
+      --green: #157b63;
+      --green-dark: #105e4d;
+      --green-soft: #e9f5ef;
+      --blue: #4283c4;
+      --blue-soft: #edf4fb;
+      --violet: #8269c2;
+      --violet-soft: #f1eef9;
+      --amber: #bf7a2c;
+      --amber-soft: #fbf3e7;
+      --red: #bd5258;
+      --red-soft: #fbefef;
+      --shadow: 0 10px 28px rgba(37, 65, 53, .055), 0 1px 2px rgba(37, 65, 53, .04);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 86% 0, rgba(218, 237, 224, .52), transparent 34rem),
+        var(--canvas);
+      color: var(--ink);
+      font: 14px/1.5 "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; }
+    .shell { max-width: 1440px; margin: 0 auto; padding: 26px clamp(18px, 4vw, 58px) 48px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-mark {
+      width: 42px; height: 42px; display: grid; place-items: center;
+      border-radius: 14px; color: white; background: var(--green);
+      box-shadow: 0 6px 14px rgba(21, 123, 99, .2);
+    }
+    .brand-mark svg { width: 25px; height: 25px; }
+    .brand-name { font-size: 15px; font-weight: 800; letter-spacing: .075em; }
+    .brand-product { margin-top: 1px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .15em; }
+    .header-actions { display: flex; align-items: center; gap: 14px; }
+    .privacy-chip, .snapshot-date {
+      display: inline-flex; align-items: center; gap: 7px;
+      color: var(--muted); font-size: 11px; font-weight: 650;
+    }
+    .privacy-chip { padding: 7px 10px; border: 1px solid var(--line); border-radius: 99px; background: rgba(255,255,255,.7); }
+    .privacy-chip svg { width: 14px; height: 14px; color: var(--green); }
+    .load-button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 15px; border: 1px solid var(--green); border-radius: 10px;
+      background: var(--green); color: #fff; cursor: pointer; font-weight: 700;
+      box-shadow: 0 4px 10px rgba(21, 123, 99, .14);
+      transition: background .16s ease, transform .16s ease, box-shadow .16s ease;
+    }
+    .load-button:hover { background: var(--green-dark); box-shadow: 0 6px 14px rgba(21, 123, 99, .2); transform: translateY(-1px); }
+    .load-button:focus-within, .load-button:focus-visible { outline: 3px solid rgba(21,123,99,.25); outline-offset: 3px; }
+    .load-button svg { width: 16px; height: 16px; }
+    input[type=file] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
+
+    .page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin: 42px 0 22px; }
+    .eyebrow { color: var(--green); font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 7px 0 5px; font-size: clamp(30px, 4vw, 42px); line-height: 1.1; letter-spacing: -.045em; }
+    .subtitle { max-width: 660px; margin: 0; color: var(--muted); font-size: 14px; }
+    .report-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid #dce8df; border-radius: 99px; background: #fafffb; color: #527262; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .report-badge::before { width: 7px; height: 7px; border-radius: 50%; background: #65ad7c; content: ""; }
+
+    .notice {
+      display: flex; align-items: center; gap: 11px; margin: 0 0 20px;
+      padding: 12px 15px; border: 1px solid #dcebe1; border-radius: 12px;
+      background: rgba(250, 255, 251, .82); color: #60766a; font-size: 12px;
+    }
+    .notice svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--green); }
+    .notice strong { color: #2b5542; }
+    .upload-error {
+      margin: -7px 0 18px; padding: 13px 15px; border: 1px solid #efd6d5;
+      border-radius: 11px; background: #fff7f6; color: #91484a;
+      font-size: 11px; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap;
+    }
+    .upload-error strong { color: #78383c; }
+
+    .grid { display: grid; gap: 15px; }
+    .metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 16px; }
+    .charts { grid-template-columns: minmax(0, 1.65fr) minmax(300px, .95fr); }
+    .lower { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, .9fr); margin-top: 16px; }
+    .card { min-width: 0; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); box-shadow: var(--shadow); }
+    .metric-card { position: relative; overflow: hidden; padding: 17px 18px 16px; }
+    .metric-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .metric-label { color: var(--muted); font-size: 11px; font-weight: 700; }
+    .metric-icon { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 10px; background: var(--green-soft); color: var(--green); font-size: 11px; font-weight: 800; letter-spacing: -.02em; }
+    .metric-icon.blue { background: var(--blue-soft); color: var(--blue); }
+    .metric-icon.violet { background: var(--violet-soft); color: var(--violet); }
+    .metric-icon.amber { background: var(--amber-soft); color: var(--amber); }
+    .metric-value { margin-top: 11px; font-size: clamp(23px, 2.5vw, 31px); font-weight: 780; letter-spacing: -.05em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .metric-note { margin-top: 6px; color: #89968f; font-size: 10px; }
+    .metric-card::after { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; background: linear-gradient(90deg, var(--green), transparent 78%); content: ""; opacity: .65; }
+    .metric-card:nth-child(2)::after { background: linear-gradient(90deg, var(--blue), transparent 78%); }
+    .metric-card:nth-child(3)::after { background: linear-gradient(90deg, var(--violet), transparent 78%); }
+    .metric-card:nth-child(4)::after { background: linear-gradient(90deg, var(--amber), transparent 78%); }
+    .metric-card:nth-child(5)::after { background: linear-gradient(90deg, #56a48b, transparent 78%); }
+
+    .chart-card { padding: 18px 19px 16px; }
+    .card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .card-title { margin: 0; font-size: 14px; font-weight: 760; letter-spacing: -.01em; }
+    .card-sub { margin: 3px 0 0; color: #87948d; font-size: 10px; }
+    .chart-tag { padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-soft); color: #76847d; font-size: 9px; font-weight: 700; white-space: nowrap; }
+    .chart { min-height: 218px; margin-top: 14px; }
+    .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .chart-gridline { stroke: #edf1ee; stroke-width: 1; }
+    .chart-axis-label { fill: #87948d; font-family: inherit; font-size: 10px; }
+    .status-layout { display: grid; grid-template-columns: minmax(130px, .9fr) minmax(130px, 1fr); align-items: center; gap: 12px; min-height: 218px; margin-top: 8px; }
+    .donut-wrap { position: relative; width: min(100%, 190px); margin: 0 auto; }
+    .donut-wrap svg { display: block; width: 100%; height: auto; }
+    .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+    .donut-total { font-size: 22px; font-weight: 780; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .donut-caption { color: var(--muted); font-size: 9px; }
+    .status-legend { display: grid; gap: 9px; }
+    .legend-row { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 7px; font-size: 10px; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 3px; background: var(--legend-color); }
+    .legend-name { overflow: hidden; color: #66766e; text-overflow: ellipsis; text-transform: capitalize; white-space: nowrap; }
+    .legend-value { color: var(--ink); font-weight: 750; font-variant-numeric: tabular-nums; }
+    .bar-list { display: grid; gap: 13px; margin-top: 19px; }
+    .bar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 5px; font-size: 10px; }
+    .bar-label { overflow: hidden; color: #5f7068; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-value { color: var(--ink); font-weight: 750; font-variant-numeric: tabular-nums; }
+    .track { height: 7px; overflow: hidden; border-radius: 99px; background: #edf2ee; }
+    .bar { height: 100%; min-width: 2px; border-radius: inherit; background: linear-gradient(90deg, #168267, #71b89b); transition: width .45s ease; }
+    .bar.blue { background: linear-gradient(90deg, #4a83bf, #87b5dc); }
+    .bar.violet { background: linear-gradient(90deg, #8068bd, #b0a1dc); }
+    .quality-list { display: grid; gap: 10px; margin-top: 19px; }
+    .quality {
+      display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px;
+      border: 1px solid #dcece1; border-radius: 11px; background: #f5fbf6; color: #426d51;
+    }
+    .quality.fail { border-color: #f0d7d8; background: var(--red-soft); color: #98454b; }
+    .quality-icon { width: 18px; height: 18px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #e0f1e4; font-size: 11px; font-weight: 800; }
+    .quality.fail .quality-icon { background: #f5dfe0; }
+    .quality-label { color: #718078; font-size: 9px; }
+    .quality-value { margin-top: 1px; font-size: 13px; font-weight: 750; }
+    .quality-caption { margin-top: 3px; color: #819087; font-size: 9px; }
+
+    .empty {
+      display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(260px, .95fr);
+      align-items: center; gap: 30px; min-height: 300px; padding: clamp(24px, 5vw, 48px);
+      overflow: hidden; background: linear-gradient(115deg, #fff 15%, #f8fcf8 100%);
+    }
+    .empty-copy { max-width: 510px; }
+    .empty-kicker { color: var(--green); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    .empty h2 { margin: 9px 0 8px; font-size: clamp(22px, 3vw, 29px); line-height: 1.2; letter-spacing: -.035em; }
+    .empty p { margin: 0; color: var(--muted); font-size: 12px; }
+    .empty-instructions { display: flex; align-items: center; gap: 10px; margin-top: 18px; color: #547265; font-size: 11px; font-weight: 650; }
+    .step-number { width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; background: var(--green-soft); color: var(--green); font-size: 10px; font-weight: 800; }
+    .empty-art { width: 100%; max-width: 420px; justify-self: center; }
+    .empty-art svg { display: block; width: 100%; height: auto; }
+    .footer { margin-top: 18px; color: #87948d; font-size: 10px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 1080px) {
+      .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .lower { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .quality-card { grid-column: 1 / -1; }
+    }
+    @media (max-width: 760px) {
+      .shell { padding-top: 18px; }
+      .topbar { align-items: flex-start; }
+      .header-actions { align-items: flex-end; flex-direction: column; gap: 8px; }
+      .privacy-chip { display: none; }
+      .page-heading { align-items: flex-start; flex-direction: column; margin-top: 30px; }
+      .charts { grid-template-columns: minmax(0, 1fr); }
+      .empty { grid-template-columns: 1fr; gap: 10px; }
+      .empty-art { max-width: 360px; }
+    }
+    @media (max-width: 560px) {
+      .topbar { flex-direction: column; gap: 16px; }
+      .header-actions { width: 100%; align-items: flex-start; flex-direction: row; justify-content: space-between; }
+      .snapshot-date { max-width: 145px; text-align: right; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .metric-card { padding: 14px; }
+      .metric-value { font-size: 23px; }
+      .lower { grid-template-columns: minmax(0, 1fr); }
+      .quality-card { grid-column: auto; }
+      .chart-card { padding: 16px 14px; }
+      .status-layout { grid-template-columns: minmax(110px, .9fr) minmax(120px, 1fr); gap: 5px; }
+      .empty { padding: 24px 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <path d="M5 21V14.5M11 21V8M17 21v-4.5M23 21V5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M4 23h20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".65"/>
+          </svg>
+        </div>
+        <div><div class="brand-name">TALENTRA</div><div class="brand-product">HIRING INTELLIGENCE</div></div>
+      </div>
+      <div class="header-actions">
+        <span class="privacy-chip">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.7 6 8.2 3.4-1.5 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m7.3 9.8 1.8 1.8 3.7-3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Private, offline report
+        </span>
+        <button id="load-snapshot" class="load-button" type="button">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 13V3.5m0 0L6.5 7M10 3.5 13.5 7M4 12.5v3A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Load snapshot
+        </button>
+        <input id="snapshot-file" type="file" accept="application/json,.json" aria-label="Choose analytics snapshot JSON">
+        <span id="snapshot-date" class="snapshot-date">No snapshot loaded</span>
+      </div>
+    </header>
+
+    <section class="page-heading" aria-labelledby="page-title">
+      <div>
+        <div class="eyebrow">Marketplace overview · Analytics</div>
+        <h1 id="page-title">Hiring, in perspective.</h1>
+        <p class="subtitle">A clear view of role demand, application activity and pipeline health across your benchmark.</p>
+      </div>
+      <span class="report-badge">Aggregate data only</span>
+    </section>
+
+    <aside class="notice">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.7 6 8.2 3.4-1.5 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 7v3.5m0 2.5h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <span><strong>Privacy by design.</strong> This page reads a local aggregate snapshot only. It has no database connection and never loads candidate names, contact details or credentials.</span>
+    </aside>
+    <div id="snapshot-error" class="upload-error" role="alert" hidden></div>
+
+    <section id="dashboard" hidden aria-label="Hiring analytics dashboard">
+      <div class="grid metrics" id="metrics"></div>
+      <div class="grid charts">
+        <article class="card chart-card">
+          <div class="card-heading">
+            <div><h2 class="card-title">Application activity</h2><p class="card-sub">Submitted applications by month</p></div>
+            <span class="chart-tag">MONTHLY TREND</span>
+          </div>
+          <div class="chart" id="monthly-chart"></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-heading">
+            <div><h2 class="card-title">Pipeline status mix</h2><p class="card-sub">Current snapshot · not a conversion rate</p></div>
+            <span class="chart-tag">APPLICATIONS</span>
+          </div>
+          <div class="status-layout" id="status-chart"></div>
+        </article>
+      </div>
+      <div class="grid lower">
+        <article class="card chart-card">
+          <div class="card-heading"><div><h2 class="card-title">Where roles are hiring</h2><p class="card-sub">Published benchmark roles by city</p></div></div>
+          <div id="city-chart" class="bar-list"></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-heading"><div><h2 class="card-title">Role mix</h2><p class="card-sub">Openings across job categories</p></div></div>
+          <div id="category-chart" class="bar-list"></div>
+        </article>
+        <article class="card chart-card quality-card">
+          <div class="card-heading"><div><h2 class="card-title">Data quality</h2><p class="card-sub">Relationship and workflow coverage</p></div></div>
+          <div id="quality-checks" class="quality-list"></div>
+        </article>
+      </div>
+      <p class="footer" id="scope"></p>
+    </section>
+
+    <section id="empty" class="card empty" aria-labelledby="empty-title">
+      <div class="empty-copy">
+        <div class="empty-kicker">Your analytics workspace</div>
+        <h2 id="empty-title">Good decisions start with a clear picture.</h2>
+        <p>Load the aggregate JSON export from your local PostgreSQL benchmark to explore hiring activity, role demand and data quality. Nothing connects to the database from this page.</p>
+        <div class="empty-instructions"><span class="step-number">1</span><span>Run <code>analytics_snapshot.sql</code> with psql to create JSON</span></div>
+        <div class="empty-instructions"><span class="step-number">2</span><span>Select the generated <code>analytics_snapshot.json</code> above</span></div>
+      </div>
+      <div class="empty-art" aria-hidden="true">
+        <svg viewBox="0 0 440 250" fill="none">
+          <rect x="22" y="18" width="396" height="210" rx="18" fill="#F5FAF6" stroke="#E4EEE6"/>
+          <rect x="43" y="38" width="82" height="9" rx="4.5" fill="#D9E7DC"/>
+          <rect x="43" y="55" width="47" height="6" rx="3" fill="#E5EEE7"/>
+          <rect x="43" y="79" width="100" height="55" rx="9" fill="white" stroke="#E6EEE8"/>
+          <rect x="54" y="91" width="28" height="5" rx="2.5" fill="#DCE8DF"/>
+          <rect x="54" y="105" width="67" height="13" rx="4" fill="#BDDCC9"/>
+          <rect x="154" y="79" width="100" height="55" rx="9" fill="white" stroke="#E6EEE8"/>
+          <rect x="165" y="91" width="34" height="5" rx="2.5" fill="#DCE8DF"/>
+          <rect x="165" y="105" width="63" height="13" rx="4" fill="#D5D0EC"/>
+          <rect x="265" y="79" width="132" height="55" rx="9" fill="white" stroke="#E6EEE8"/>
+          <path d="M280 117c12-2 17-17 29-13s16 12 27 1 17-9 25-16 16 3 26-4" stroke="#4D9C79" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M280 120h106" stroke="#EDF2EE"/>
+          <rect x="43" y="146" width="222" height="62" rx="9" fill="white" stroke="#E6EEE8"/>
+          <path d="M57 190h192M57 173h192M57 156h192" stroke="#EFF3F0"/>
+          <path d="m62 186 31-12 30 6 32-19 31 8 28-15 28 3" stroke="#4D9C79" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M62 186 93 174l30 6 32-19 31 8 28-15 28 3v23H62v6Z" fill="url(#chart-fill)" opacity=".55"/>
+          <rect x="275" y="146" width="122" height="62" rx="9" fill="white" stroke="#E6EEE8"/>
+          <circle cx="306" cy="177" r="20" stroke="#E8F0EA" stroke-width="8"/>
+          <path d="M306 157a20 20 0 0 1 18 29" stroke="#4D9C79" stroke-width="8" stroke-linecap="round"/>
+          <path d="M324 186a20 20 0 0 1-28 7" stroke="#A697D2" stroke-width="8" stroke-linecap="round"/>
+          <rect x="338" y="164" width="43" height="5" rx="2.5" fill="#DCE8DF"/>
+          <rect x="338" y="176" width="34" height="5" rx="2.5" fill="#E8EEE9"/>
+          <rect x="338" y="188" width="39" height="5" rx="2.5" fill="#E8EEE9"/>
+          <defs><linearGradient id="chart-fill" x1="169" y1="153" x2="169" y2="202" gradientUnits="userSpaceOnUse"><stop stop-color="#83C49D"/><stop offset="1" stop-color="#83C49D" stop-opacity="0"/></linearGradient></defs>
+        </svg>
+      </div>
+    </section>
+  </main>
+  <script>
+    const format = (value) => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(value || 0));
+    const text = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[char]);
+    const setHtml = (id, html) => { document.getElementById(id).innerHTML = html; };
+    const statusColors = ['#168267', '#4987c5', '#8068bd', '#c17a2e', '#d06a62', '#63a6a0', '#9c789e', '#96a64e'];
+    const monthLabel = (label) => {
+      const match = /^(\d{4})-(\d{2})$/.exec(String(label));
+      if (!match) return String(label);
+      return new Date(Number(match[1]), Number(match[2]) - 1, 1)
+        .toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+    };
+
+    const renderBars = (id, rows, colorClass = '') => {
+      const sorted = [...rows]
+        .filter((row) => Number.isFinite(Number(row.value)))
+        .sort((a, b) => Number(b.value) - Number(a.value))
+        .slice(0, 7);
+      const max = Math.max(1, ...sorted.map((row) => Number(row.value)));
+      setHtml(id, sorted.length ? sorted.map((row) => `
+        <div>
+          <div class="bar-head"><span class="bar-label">${text(row.label)}</span><strong class="bar-value">${format(row.value)}</strong></div>
+          <div class="track" role="img" aria-label="${text(row.label)}: ${format(row.value)}">
+            <div class="bar ${colorClass}" style="width:${Math.max(1, Number(row.value) / max * 100)}%"></div>
+          </div>
+        </div>`).join('') : '<div class="empty-chart">No rows in this series</div>');
+    };
+
+    const renderLine = (rows) => {
+      const series = rows
+        .filter((row) => Number.isFinite(Number(row.value)))
+        .sort((a, b) => String(a.label).localeCompare(String(b.label)));
+      if (!series.length) {
+        setHtml('monthly-chart', '<div class="empty-chart">No monthly application data</div>');
+        return;
+      }
+      const values = series.map((row) => Number(row.value));
+      const maxValue = Math.max(1, ...values);
+      const max = Math.ceil(maxValue / 4) * 4 || 4;
+      const width = 760;
+      const height = 220;
+      const pad = { top: 16, right: 16, bottom: 34, left: 48 };
+      const innerW = width - pad.left - pad.right;
+      const innerH = height - pad.top - pad.bottom;
+      const points = values.map((value, i) => ({
+        x: pad.left + (values.length < 2 ? innerW / 2 : i * innerW / (values.length - 1)),
+        y: pad.top + innerH - value / max * innerH,
+      }));
+      const path = points.map((point, i) => `${i ? 'L' : 'M'}${point.x},${point.y}`).join(' ');
+      const area = `${path} L${points[points.length - 1].x},${pad.top + innerH} L${points[0].x},${pad.top + innerH} Z`;
+      const grid = [0, 1, 2, 3, 4].map((step) => {
+        const fraction = step / 4;
+        const y = pad.top + innerH * fraction;
+        return `<line class="chart-gridline" x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}"/>
+          <text class="chart-axis-label" x="${pad.left - 9}" y="${y + 3}" text-anchor="end">${format(max * (1 - fraction))}</text>`;
+      }).join('');
+      const labelIndexes = [...new Set([0, Math.floor((series.length - 1) / 3), Math.floor(2 * (series.length - 1) / 3), series.length - 1])];
+      const labels = labelIndexes.map((i) => `<text class="chart-axis-label" x="${points[i].x}" y="${height - 8}" text-anchor="middle">${text(monthLabel(series[i].label))}</text>`).join('');
+      const dots = points.map((point, i) => `<circle cx="${point.x}" cy="${point.y}" r="4" fill="#fff" stroke="#168267" stroke-width="2.5"><title>${text(monthLabel(series[i].label))}: ${format(values[i])} applications</title></circle>`).join('');
+      setHtml('monthly-chart', `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Monthly application activity line chart">
+        <defs><linearGradient id="activity-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4ca985" stop-opacity=".24"/><stop offset="100%" stop-color="#4ca985" stop-opacity=".015"/></linearGradient></defs>
+        ${grid}<path d="${area}" fill="url(#activity-fill)"/><path d="${path}" fill="none" stroke="#168267" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}${labels}
+      </svg>`);
+    };
+
+    const renderStatus = (rows) => {
+      const series = rows
+        .filter((row) => Number.isFinite(Number(row.value)) && Number(row.value) >= 0)
+        .sort((a, b) => Number(b.value) - Number(a.value));
+      const total = series.reduce((sum, row) => sum + Number(row.value), 0);
+      if (!series.length || total <= 0) {
+        setHtml('status-chart', '<div class="empty-chart">No application status data</div>');
+        return;
+      }
+      const radius = 57;
+      const circumference = 2 * Math.PI * radius;
+      let offset = 0;
+      const arcs = series.map((row, i) => {
+        const length = Number(row.value) / total * circumference;
+        const circle = `<circle cx="80" cy="80" r="${radius}" fill="none" stroke="${statusColors[i % statusColors.length]}" stroke-width="18" stroke-dasharray="${length} ${circumference - length}" stroke-dashoffset="${-offset}"><title>${text(row.label)}: ${format(row.value)}</title></circle>`;
+        offset += length;
+        return circle;
+      }).join('');
+      const legend = series.map((row, i) => `
+        <div class="legend-row" style="--legend-color:${statusColors[i % statusColors.length]}">
+          <span class="legend-dot"></span><span class="legend-name">${text(row.label)}</span><strong class="legend-value">${format(row.value)}</strong>
+        </div>`).join('');
+      setHtml('status-chart', `<div class="donut-wrap">
+        <svg viewBox="0 0 160 160" role="img" aria-label="Application status mix donut chart">
+          <circle cx="80" cy="80" r="${radius}" fill="none" stroke="#edf2ee" stroke-width="18"/>
+          <g transform="rotate(-90 80 80)">${arcs}</g>
+        </svg>
+        <div class="donut-center"><span class="donut-total">${format(total)}</span><span class="donut-caption">applications</span></div>
+      </div><div class="status-legend">${legend}</div>`);
+    };
+
+    const render = (data) => {
+      if (!data || !data.metrics || !Array.isArray(data.application_status)) {
+        throw new Error('This file is not a Talentra analytics snapshot.');
+      }
+      const m = data.metrics;
+      const cards = [
+        ['Candidate profiles', m.candidate_profiles, 'Synthetic benchmark candidates', 'CP', ''],
+        ['Published jobs', m.jobs, 'Benchmark job postings', 'JB', 'blue'],
+        ['Applications', m.applications, 'Canonical application records', 'AP', 'violet'],
+        ['Unique applicants', m.unique_applicants, 'Candidates with at least one application', 'UA', 'amber'],
+        ['Applications / job', m.applications_per_job, 'Average across benchmark jobs', 'AVG', ''],
+      ];
+      setHtml('metrics', cards.map(([label, value, note, icon, tone]) => `
+        <article class="card metric-card">
+          <div class="metric-top"><span class="metric-label">${text(label)}</span><span class="metric-icon ${tone}">${text(icon)}</span></div>
+          <div class="metric-value">${format(value)}</div><div class="metric-note">${text(note)}</div>
+        </article>`).join(''));
+      renderLine(Array.isArray(data.applications_by_month) ? data.applications_by_month : []);
+      renderStatus(data.application_status);
+      renderBars('city-chart', Array.isArray(data.jobs_by_city) ? data.jobs_by_city : [], 'blue');
+      renderBars('category-chart', Array.isArray(data.jobs_by_category) ? data.jobs_by_category : [], 'violet');
+      const quality = data.quality || {};
+      const checks = [
+        ['Broken application links', Number(quality.applications_with_broken_links || 0), 'Application → job and candidate references'],
+        ['Missing status history', Number(quality.applications_missing_status_history || 0), 'Application pipeline audit coverage'],
+      ];
+      setHtml('quality-checks', checks.map(([label, value, note]) => `
+        <div class="quality ${value ? 'fail' : ''}">
+          <span class="quality-icon">${value ? '!' : '✓'}</span>
+          <div><div class="quality-label">${text(label)}</div><div class="quality-value">${format(value)} ${value ? 'to review' : 'passed'}</div><div class="quality-caption">${text(note)}</div></div>
+        </div>`).join(''));
+      const snapshotDate = data.snapshot_at ? new Date(data.snapshot_at) : null;
+      const dateLabel = snapshotDate && !Number.isNaN(snapshotDate.getTime())
+        ? snapshotDate.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+        : 'unknown time';
+      document.getElementById('scope').textContent = `${data.scope || 'Synthetic benchmark snapshot'} · Joined-status applications: ${format(m.joined_status_applications)} · Snapshot generated ${dateLabel}`;
+      document.getElementById('dashboard').hidden = false;
+      document.getElementById('empty').hidden = true;
+      document.getElementById('snapshot-date').textContent = `Snapshot · ${dateLabel}`;
+    };
+
+    const snapshotFile = document.getElementById('snapshot-file');
+    document.getElementById('load-snapshot').addEventListener('click', () => snapshotFile.click());
+    snapshotFile.addEventListener('change', async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const source = (await file.text()).replace(/^\uFEFF/, '').trim();
+        if (file.name.toLowerCase().endsWith('.sql') || source.startsWith('--')) {
+          throw new Error('sql-source');
+        }
+        render(JSON.parse(source));
+        document.getElementById('snapshot-error').hidden = true;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        const detail = message === 'sql-source'
+          ? 'You selected analytics_snapshot.sql, which is the query source—not the JSON data file. From the repository root in Git Bash, run:\n\npsql "$DATABASE_URL" -X -q -t -A -v ON_ERROR_STOP=1 -f benchmarks/analytics_snapshot.sql > benchmarks/analytics_snapshot.json\n\nThen load benchmarks/analytics_snapshot.json here.'
+          : error instanceof SyntaxError
+            ? 'This file is not valid JSON. Choose the generated analytics_snapshot.json file, not the .sql query source.'
+            : message || 'Could not load analytics snapshot.';
+        const errorBox = document.getElementById('snapshot-error');
+        errorBox.textContent = detail;
+        errorBox.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>

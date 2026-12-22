@@ -185,7 +185,7 @@ function Sources({ data }) {
   );
 }
 
-function Details({ data }) {
+function Details({ data, view }) {
   const [query, search] = useState(""),
     [rank, sort] = useState("applications"),
     [months, period] = useState(12);
@@ -216,113 +216,241 @@ function Details({ data }) {
   ];
   return (
     <>
-      <div className="grid metrics">
-        {metrics.map(([label, value]) => (
-          <div className="metric-card" key={label}>
-            <div className="metric-label">{label}</div>
-            <div className="metric-value">
-              {value == null ? "—" : fmt(value)}
+      <section hidden={view !== "overview"}>
+        <h2>Workspace totals</h2>
+        <div className="grid metrics">
+          {metrics.map(([label, value]) => (
+            <div className="metric-card" key={label}>
+              <div className="metric-label">{label}</div>
+              <div className="metric-value">
+                {value == null ? "—" : fmt(value)}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
-      <div id="activity" className="tools">
-        <h2>Activity &amp; demand</h2>
-        <select
-          aria-label="Monthly series"
-          onChange={(e) => period(Number(e.target.value))}
-        >
-          {[12, 6, 3].map((n) => (
-            <option key={n} value={n}>
-              {n} months
-            </option>
           ))}
-        </select>
-      </div>
-      <div className="grid charts">
-        {series.map(([title, values], i) => {
-          const date = new Date(data.snapshot_at);
-          const rows =
-            i < 2
-              ? Array.from({ length: months }, (_, k) => {
-                  const label = new Date(
-                    Date.UTC(
-                      date.getUTCFullYear(),
-                      date.getUTCMonth() - months + k + 1,
-                      1,
-                    ),
-                  ).toLocaleDateString("en-US", {
-                    month: "short",
-                    year: "numeric",
-                    timeZone: "UTC",
-                  });
-                  return {
-                    label,
-                    value:
-                      values.find(
-                        (r) => r.label.replace("Sept ", "Sep ") === label,
-                      )?.value ?? 0,
-                  };
-                })
-              : values;
-          const max = Math.max(1, ...rows.map((r) => r.value));
-          return (
-            <article className="chart-card" key={title}>
-              <h2>{title}</h2>
-              {!rows.length && "No data"}
-              {rows.map((r) => (
-                <div key={r.label} className="comparison-row">
-                  <span>{r.label}</span>
-                  <div>
-                    <i style={{ width: (r.value * 100) / max + "%" }} />
-                  </div>
-                  <output>{fmt(r.value)}</output>
-                </div>
-              ))}
-            </article>
-          );
-        })}
-      </div>
-      <div id="jobs" className="tools">
-        <h2>Top jobs</h2>
-        <input
-          aria-label="Search jobs"
-          placeholder="Job or city"
-          onChange={(e) => search(e.target.value)}
-        />
-        <select aria-label="Sort jobs" onChange={(e) => sort(e.target.value)}>
-          <option value="applications">Most applications</option>
-          <option value="joined">Most joined</option>
-        </select>
-      </div>
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              {["Job", "City", "Status", "Applications", "Joined"].map((x) => (
-                <th key={x}>{x}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {jobs.map((j, i) => (
-              <tr key={i}>
-                <td>{j.title}</td>
-                <td>{j.city}</td>
-                <td>{j.status}</td>
-                <td>{fmt(j.applications)}</td>
-                <td>{fmt(j.joined)}</td>
-              </tr>
+        </div>
+        <p>
+          Applications missing status history ·{" "}
+          {fmt(data.data_quality.applications_missing_status_history)}
+        </p>
+      </section>
+      <section hidden={view !== "activity" && view !== "demand"}>
+        <div id="activity" className="tools">
+          <h2>
+            {view === "activity" ? "Monthly activity" : "Job mix & skills"}
+          </h2>
+          <select
+            hidden={view !== "activity"}
+            value={months}
+            aria-label="Monthly series"
+            onChange={(e) => period(Number(e.target.value))}
+          >
+            {[12, 6, 3].map((n) => (
+              <option key={n} value={n}>
+                {n} months
+              </option>
             ))}
-          </tbody>
-        </table>
-      </div>
-      {!jobs.length && "No matching jobs."}
-      <p>
-        Applications missing status history ·{" "}
-        {fmt(data.data_quality.applications_missing_status_history)}
-      </p>
+          </select>
+        </div>
+        <div className="grid charts">
+          {series.map(([title, values], i) => {
+            if (i < 2 !== (view === "activity")) return null;
+            const date = new Date(data.snapshot_at);
+            const rows =
+              i < 2
+                ? Array.from({ length: months }, (_, k) => {
+                    const label = new Date(
+                      Date.UTC(
+                        date.getUTCFullYear(),
+                        date.getUTCMonth() - months + k + 1,
+                        1,
+                      ),
+                    ).toLocaleDateString("en-US", {
+                      month: "short",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    });
+                    return {
+                      label,
+                      value:
+                        values.find(
+                          (r) => r.label.replace("Sept ", "Sep ") === label,
+                        )?.value ?? 0,
+                    };
+                  })
+                : values;
+            const max = Math.max(1, ...rows.map((r) => r.value));
+            return (
+              <article className="chart-card" key={title}>
+                <h2>{title}</h2>
+                {!rows.length && "No data"}
+                {rows.map((r) => (
+                  <div key={r.label} className="comparison-row">
+                    <span>{r.label}</span>
+                    <div>
+                      <i style={{ width: (r.value * 100) / max + "%" }} />
+                    </div>
+                    <output>{fmt(r.value)}</output>
+                  </div>
+                ))}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+      <section hidden={view !== "jobs"}>
+        <div id="jobs" className="tools">
+          <h2>Top jobs</h2>
+          <input
+            aria-label="Search jobs"
+            placeholder="Job or city"
+            onChange={(e) => search(e.target.value)}
+          />
+          <select aria-label="Sort jobs" onChange={(e) => sort(e.target.value)}>
+            <option value="applications">Most applications</option>
+            <option value="joined">Most joined</option>
+          </select>
+        </div>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                {["Job", "City", "Status", "Applications", "Joined"].map(
+                  (x) => (
+                    <th key={x}>{x}</th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {jobs.map((j, i) => (
+                <tr key={i}>
+                  <td>{j.title}</td>
+                  <td>{j.city}</td>
+                  <td>{j.status}</td>
+                  <td>{fmt(j.applications)}</td>
+                  <td>{fmt(j.joined)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!jobs.length && "No matching jobs."}
+      </section>
     </>
+  );
+}
+const pages = {
+  overview: [
+    "Hiring",
+    "pulse.",
+    "Select a status to see its share of applications.",
+  ],
+  sources: [
+    "Hiring",
+    "sources.",
+    "Compare application volume, joins and the backlog by channel.",
+  ],
+  activity: [
+    "Monthly",
+    "activity.",
+    "Compare submissions with new active workspace affiliations.",
+  ],
+  demand: [
+    "Talent",
+    "demand.",
+    "Explore published roles and requested skills. Job status includes closed roles.",
+  ],
+  jobs: ["Top", "jobs.", "Search the most applied-to roles by title or city."],
+};
+function Reports({ data }) {
+  const [view, setView] = useState("overview");
+  useEffect(() => {
+    const change = () => {
+      const key = location.hash.slice(1);
+      setView(Object.hasOwn(pages, key) ? key : "overview");
+    };
+    change();
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  const [heading, accent, subtitle] = pages[view];
+  return (
+    <>
+      <nav className="sections" aria-label="Hiring reports">
+        {Object.keys(pages).map((key, i) => (
+          <a
+            key={key}
+            href={"#" + key}
+            aria-current={view === key ? "page" : undefined}
+          >
+            {["Overview", "Sources", "Activity", "Demand", "Top jobs"][i]}
+          </a>
+        ))}
+      </nav>
+      <div className="titleline">
+        <h1>
+          {heading} <em>{accent}</em>
+        </h1>
+      </div>
+      <p className="intro">{subtitle}</p>
+      {view === "overview" && <Skyline data={data} />}
+      <div hidden={view !== "sources"}>
+        <Sources data={data} />
+      </div>
+      <Details data={data} view={view} />
+    </>
+  );
+}
+function Personal({ user }) {
+  const [counts, setCounts] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/v1/me", {
+      headers: { Authorization: "Bearer " + user.access_token },
+      cache: "no-store",
+      redirect: "error",
+      signal: controller.signal,
+    })
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then(setCounts)
+      .catch(() => {
+        if (!controller.signal.aborted) setCounts(false);
+      });
+    return () => controller.abort();
+  }, [user]);
+  if (!counts)
+    return (
+      <p role="status">
+        {counts === false
+          ? "Personal activity unavailable."
+          : "Loading your activity…"}
+      </p>
+    );
+  return (
+    <section>
+      <h2>My activity</h2>
+      <div className="tools">
+        {Number.isSafeInteger(counts.applications) && (
+          <span>My applications · {fmt(counts.applications)}</span>
+        )}
+        {Number.isSafeInteger(counts.gig_assignments) && (
+          <span>My gig assignments · {fmt(counts.gig_assignments)}</span>
+        )}
+        {counts.applications === null && counts.gig_assignments === null && (
+          <span>No candidate or gig profile linked.</span>
+        )}
+      </div>
+      <details>
+        <summary>About workspace access</summary>
+        <p>
+          Hiring teams can enter a workspace ID below. Personal profiles do not
+          require a workspace.
+        </p>
+      </details>
+    </section>
   );
 }
 export default function Dashboard() {
@@ -445,6 +573,7 @@ export default function Dashboard() {
           </button>
         )}
       </header>
+      {user && <Personal user={user} />}
       {user && (
         <form className="tools" onSubmit={load}>
           <input
@@ -460,23 +589,7 @@ export default function Dashboard() {
         </form>
       )}
       <div role="status">{message}</div>
-      {data && (
-        <>
-          <div className="titleline">
-            <h1>
-              Hiring <em>pulse.</em>
-            </h1>
-            <nav>
-              <a href="#channels">Sources</a>
-              <a href="#activity">Activity</a>
-              <a href="#jobs">Top jobs ↘</a>
-            </nav>
-          </div>
-          <Skyline data={data} />
-          <Sources data={data} />
-          <Details data={data} />
-        </>
-      )}
+      {data && <Reports key={data.tenant_id} data={data} />}
     </main>
   );
 }

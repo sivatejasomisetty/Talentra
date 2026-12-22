@@ -28,3 +28,5 @@ tools/chartdb/
 /benchmarks/local-audit.json
 /benchmarks/local-runner.json
 /benchmarks/stop-runner-watch
+*.dump
+/benchmark-results/

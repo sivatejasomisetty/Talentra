@@ -4,10 +4,12 @@ export default {
   async rewrites() {
     return {
       beforeFiles: api
-        ? ["/auth/browser", "/api/v1/analytics/overview"].map((source) => ({
-            source,
-            destination: new URL(api).origin + source,
-          }))
+        ? ["/auth/browser", "/api/v1/me", "/api/v1/analytics/overview"].map(
+            (source) => ({
+              source,
+              destination: new URL(api).origin + source,
+            }),
+          )
         : [],
     };
   },

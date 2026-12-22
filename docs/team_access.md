@@ -1,5 +1,7 @@
 # Team access and benchmark handoff
 
+For a complete copy on a teammate's machine, follow the [database transfer and restore guide](database_handoff.md).
+
 ## Keep the large load local
 
 The docket calls for a laptop run with 1 million profiles, 100,000 jobs and 5 million applications. Keep the existing talentra_bench loader running alone. The larger 10 million profile and 100 million application case needs extrapolation. Share aggregate evidence with the team. Keep PostgreSQL on the private host.

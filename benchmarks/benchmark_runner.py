@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import statistics
+import json
 import sys
 from pathlib import Path
 
@@ -75,19 +75,28 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=10, help="measured runs per query after one warm-up (default: 10)")
     parser.add_argument("--query-file", default="benchmarks/benchmark_queries.sql")
     parser.add_argument("--output-dir", default="benchmark-results")
+    parser.add_argument("--check", action="store_true", help="Check the query inventory offline")
     args = parser.parse_args()
     if args.runs < 5:
         parser.error("Use at least 5 measured runs to report percentiles")
+    queries = load_queries(Path(args.query_file))
+    for index, (label, sql) in enumerate(queries, start=1):
+        if not label.startswith(f"Q{index:02d}:"):
+            parser.error(f"Unexpected query order at position {index}")
+        if not re.match(r"EXPLAIN\s*\(\s*ANALYZE\s*,\s*BUFFERS\s*\)\s+SELECT\b", sql, re.I):
+            parser.error(f"Unexpected EXPLAIN format for Q{index:02d}")
+    if args.check:
+        print(f"Checked {len(queries)} ordered EXPLAIN cases offline. No SQL executed.")
+        return 0
     dsn = os.environ.get("DATABASE_URL")
     if not dsn:
         parser.error("Set DATABASE_URL to the isolated benchmark database connection string")
 
-    queries = load_queries(Path(args.query_file))
     output = Path(args.output_dir)
     output.mkdir(parents=True, exist_ok=True)
     summary: list[str] = ["# Talentra benchmark results", "", f"Measured runs per query: {args.runs}", "", "| Query | p50 ms | p95 ms | p99 ms |", "|---|---:|---:|---:|"]
 
-    with psycopg.connect(dsn, autocommit=True, connect_timeout=15) as conn:
+    with psycopg.connect(dsn, autocommit=True, connect_timeout=15, options="-c default_transaction_read_only=on") as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT version(), current_database(), current_user, now()")
             version, database, user, started = cur.fetchone()
@@ -104,6 +113,10 @@ def main() -> int:
                 elapsed, last_plan = run_one(conn, sql)
                 samples.append(elapsed)
             qid = f"Q{index:02d}"
+            (output / f"{qid}_samples.json").write_text(
+                json.dumps({"query": label, "warmups": 1, "execution_ms": samples}, indent=2),
+                encoding="utf-8",
+            )
             (output / f"{qid}_plan.txt").write_text(last_plan + "\n", encoding="utf-8")
             summary.append(
                 f"| {qid} — {label} | {percentile(samples,50):.3f} | {percentile(samples,95):.3f} | {percentile(samples,99):.3f} |"

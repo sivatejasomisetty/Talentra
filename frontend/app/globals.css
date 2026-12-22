@@ -309,3 +309,11 @@
 .comparison-row span{font-variant-numeric:tabular-nums}
 .table-wrap {overflow:auto}
 #channels .tools{flex-wrap:wrap}
+
+[hidden]{display:none!important}
+.sections{display:flex;gap:clamp(12px,3vw,44px);flex-wrap:wrap;border-bottom:1px solid #d1cfc6}
+.sections a{font-size:15px;text-decoration:none;color:#56534c;padding:15px 0}
+.sections a[aria-current],.sections a:hover{color:#191816;box-shadow:inset 0 -3px #ec5528}
+.intro{font-size:17px;color:#53514e;margin:0 0 30px}
+.feature+section{padding-top:18px}
+@media(max-width:580px){.sections a{font-size:13px;padding:12px 0}.sections{gap:12px}.intro{font-size:15px}}

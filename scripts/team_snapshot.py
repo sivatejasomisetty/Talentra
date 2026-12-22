@@ -1,0 +1,136 @@
+"""Export, verify or restore the isolated Talentra laptop benchmark."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from time import monotonic
+
+import psycopg
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = "talentra_bench"
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def checksum(file):
+    with file.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def check_target(target):
+    require(re.fullmatch("talentra_restore_[a-z0-9_]{1,40}", target),
+            "Choose a fresh talentra_restore_<suffix> database.")
+
+
+def evidence(conn):
+    conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+    conn.execute("SET LOCAL row_security = off")
+    grants = conn.execute("""
+        SELECT count(DISTINCT application_id) FROM recruitment.application_visibility_grant
+        WHERE tenant_id='10000000-0000-4000-8000-000000000102'
+          AND purpose_key='grant_purpose.placement_support' AND revoked_at IS NULL
+          AND application_id IN (SELECT md5('talentra-scale-application-' || n)::uuid
+                                 FROM generate_series(1,1000) n)
+    """).fetchone()[0]
+    require(grants == 1000, "Final university visibility grants are incomplete.")
+    for key, value in dict(candidates=1000000, jobs=100000, applications=5000000).items():
+        conn.execute("SELECT set_config(%s,%s,true)", ("talentra.expected_"+key, str(value)))
+    script = (ROOT / "tests/benchmark_integrity.sql").read_text(encoding="utf-8")
+    conn.execute(script[script.index("DO $$"):])
+    ledger = dict(conn.execute("SELECT version,checksum FROM public.tal_schema_migration"))
+    require(ledger, "Empty migration ledger.")
+    tables = conn.execute("""
+        SELECT n.nspname,c.relname,c.relrowsecurity,c.relforcerowsecurity
+        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        WHERE c.relkind IN ('r','p') AND n.nspname !~ '^pg_'
+          AND n.nspname <> 'information_schema' ORDER BY 1,2
+    """)
+    return dict(migrations=ledger, tables=[list(row) for row in tables])
+
+
+def verify(archive, manifest, expected):
+    require(re.fullmatch("[A-Fa-f0-9]{64}", expected), "Supply the sender's SHA-256.")
+    summary = json.loads(manifest.read_text(encoding="utf-8"))
+    require(summary["source"] == SOURCE and summary["sha256"] == expected.lower(),
+            "Manifest mismatch.")
+    require(checksum(archive) == expected.lower(), "Archive checksum mismatch.")
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["export", "verify", "restore"])
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--bin")
+    parser.add_argument("--user", default="postgres")
+    parser.add_argument("--sha256", default="")
+    parser.add_argument("--target", default="")
+    args = parser.parse_args()
+    folder = args.folder.resolve()
+    require(not folder.is_relative_to(ROOT), "Keep snapshots outside the repository.")
+    require(re.fullmatch("[a-zA-Z_][a-zA-Z0-9_]*", args.user), "Invalid role name.")
+    require(args.user not in ("talentra_app", "talentra_worker"), "Use a local maintenance role.")
+    if args.action == "restore":
+        check_target(args.target)
+    for key in list(os.environ):
+        if key.startswith("PG") and key != "PGPASSFILE":
+            del os.environ[key]
+    local = dict(host="127.0.0.1", port=5432, user=args.user, connect_timeout=8)
+    flags = ["-h","127.0.0.1","-p","5432","-U",args.user,"-w"]
+
+    def run(tool, *params):
+        path = shutil.which(tool, path=args.bin)
+        require(path, f"Cannot find {tool}. Specify --bin.")
+        result = subprocess.run([path,*params], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        require(result.returncode == 0, f"{tool} failed ({result.returncode}). Check roles, client version, disk and passfile.")
+
+    archive, manifest = folder/"talentra.dump", folder/"manifest.json"
+    if args.action == "export":
+        require(not folder.exists(), "Choose a new export directory.")
+        start = monotonic()
+        with psycopg.connect(dbname=SOURCE, **local) as conn:
+            checks = evidence(conn)
+            snapshot = conn.execute("SELECT pg_export_snapshot()").fetchone()[0]
+            folder.mkdir(parents=True)
+            run("pg_dump", *flags, "-Fc", "-Z", "1", "--no-tablespaces",
+                "--snapshot", snapshot, "-f", str(archive), SOURCE)
+            version = conn.info.server_version
+        run("pg_restore", "--list", str(archive))
+        summary = dict(source=SOURCE, server_version=version, evidence=checks,
+                       sha256=checksum(archive), bytes=archive.stat().st_size,
+                       export_and_check_seconds=round(monotonic()-start, 2))
+        manifest.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        print("Export complete. Share this digest independently:", summary["sha256"])
+        return
+
+    summary = verify(archive, manifest, args.sha256)
+    run("pg_restore", "--list", str(archive))
+    if args.action == "verify":
+        print("Digest and archive listing verified. Restore untested.")
+        return
+    start = monotonic()
+    run("createdb", *flags, "--maintenance-db=postgres", "-T", "template0", args.target)
+    run("pg_restore", *flags, "--exit-on-error", "--no-owner", "--no-tablespaces",
+        "--single-transaction", "-d", args.target, str(archive))
+    restored = monotonic()
+    with psycopg.connect(dbname=args.target, **local) as conn:
+        require(evidence(conn) == summary["evidence"], "Migration or table/RLS inventory mismatch.")
+    print(f"{args.target} restored in {restored-start:.2f}s. Validation took {monotonic()-restored:.2f}s.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except psycopg.Error as exc:
+        sys.exit(f"Database check failed (SQLSTATE {exc.sqlstate or 'connection'}). Check local access and seed completion.")
+    except (OSError, KeyError, ValueError, TypeError) as exc:
+        sys.exit(str(exc))

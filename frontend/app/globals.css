@@ -317,3 +317,8 @@
 .intro{font-size:17px;color:#53514e;margin:0 0 30px}
 .feature+section{padding-top:18px}
 @media(max-width:580px){.sections a{font-size:13px;padding:12px 0}.sections{gap:12px}.intro{font-size:15px}}
+
+.slice {width:100%;text-align:left;color:inherit;background:none;border:0;border-top:1px solid #ddd9cd}
+.slice[aria-pressed=true]{background:#e8e5fa;box-shadow:inset 3px 0 #5146cf;padding-left:10px}
+.slice span:first-child{text-transform:capitalize;overflow-wrap:anywhere}
+.slice span:last-child{text-align:right}

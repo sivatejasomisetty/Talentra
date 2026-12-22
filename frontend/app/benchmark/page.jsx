@@ -1,0 +1,245 @@
+"use client";
+import { useState } from "react";
+
+const number = (n) => n.toLocaleString("en-US");
+const dateKey = (ms) => new Date(ms).toISOString().slice(0, 10);
+const day = 86400000;
+const total = (rows) => rows.reduce((n, r) => n + r[3], 0);
+const validCount = (n) => Number.isSafeInteger(n) && n >= 0;
+
+function validate(data) {
+  if (
+    data.kind !== "talentra-scale-v1" ||
+    !Number.isFinite(Date.parse(data.at)) ||
+    !validCount(data.jobs) ||
+    !validCount(data.total) ||
+    !Array.isArray(data.cells) ||
+    (data.total > 0 && !data.jobs) ||
+    data.cells.length > 50000
+  )
+    throw Error();
+  const seen = new Set();
+  for (const row of data.cells) {
+    if (!Array.isArray(row) || row.length !== 4) throw Error();
+    const [date, source, status, n] = row;
+    const key = [date, source, status].join("|");
+    if (
+      typeof date !== "string" ||
+      dateKey(date) !== date ||
+      date > dateKey(data.at) ||
+      ![source, status].every(
+        (s) => typeof s === "string" && /^[a-z0-9_]{1,48}$/.test(s),
+      ) ||
+      !validCount(n) ||
+      !n ||
+      seen.has(key)
+    )
+      throw Error();
+    seen.add(key);
+  }
+  if (total(data.cells) !== data.total) throw Error();
+}
+
+function group(rows, index) {
+  const counts = new Map();
+  for (const row of rows)
+    counts.set(row[index], (counts.get(row[index]) || 0) + row[3]);
+  return Array.from(counts).sort((a, b) => b[1] - a[1]);
+}
+
+function Breakdown({ title, rows, index, selected, set, color }) {
+  const sum = total(rows);
+  return (
+    <article className="chart-card">
+      <h2>{title}</h2>
+      <p className="caption">
+        Select a row to filter the other charts. Select again to clear.
+      </p>
+      {!sum && <p>No applications for this selection.</p>}
+      {group(rows, index).map(([label, n]) => (
+        <button
+          key={label}
+          className="comparison-row slice"
+          aria-pressed={selected === label}
+          onClick={() => set(selected === label ? "" : label)}
+        >
+          <span>{label.replaceAll("_", " ")}</span>
+          <div>
+            <i style={{ width: (100 * n) / sum + "%", background: color }} />
+          </div>
+          <span>
+            {number(n)}
+            <small>{((100 * n) / sum).toFixed(1)}%</small>
+          </span>
+        </button>
+      ))}
+    </article>
+  );
+}
+
+function Report({ data }) {
+  const [days, period] = useState(0),
+    [source, channel] = useState(""),
+    [status, stage] = useState("");
+  const end = Date.parse(dateKey(data.at));
+  const start = days
+    ? end - (days - 1) * day
+    : Date.parse(data.cells[0]?.[0] || dateKey(data.at));
+  const rows = data.cells.filter((r) => !days || r[0] >= dateKey(start));
+  const bySource = rows.filter((r) => !source || r[1] === source);
+  const byStatus = rows.filter((r) => !status || r[2] === status);
+  const selected = bySource.filter((r) => !status || r[2] === status);
+  const n = total(selected);
+  const monthly = new Map();
+  for (const [date, , , count] of selected) {
+    const month = date.slice(0, 7);
+    monthly.set(month, (monthly.get(month) || 0) + count);
+  }
+  const months = [...monthly].sort(([a], [b]) => a.localeCompare(b));
+  const max = Math.max(1, ...monthly.values());
+  const clear = () => {
+    stage("");
+    channel("");
+  };
+  return (
+    <>
+      <div className="tools">
+        <h2>
+          Application <em>activity.</em>
+        </h2>
+        <select
+          aria-label="Submission dates"
+          value={days}
+          onChange={(e) => {
+            period(Number(e.target.value));
+            clear();
+          }}
+        >
+          <option value="0">All submission dates</option>
+          <option value="90">Last 90 UTC days</option>
+          <option value="30">Last 30 UTC days</option>
+        </select>
+        <button
+          className="secondary"
+          onClick={() => {
+            period(0);
+            clear();
+          }}
+        >
+          Reset filters
+        </button>
+      </div>
+      <section className="feature">
+        <div aria-live="polite">
+          <div className="kicker">
+            {source || "All sources"} · {status || "All statuses"}
+          </div>
+          <strong id="headline">{number(n)}</strong>
+          <p>
+            Matching applications out of {number(data.total)} captured across{" "}
+            {number(data.jobs)} benchmark jobs.
+          </p>
+          <p className="caption">
+            {data.total < 5000000
+              ? "Partial load"
+              : data.total === 5000000
+                ? "Target count reached · integrity audit pending"
+                : "Above target · review counts"}{" "}
+            · {number(data.total)} / 5,000,000
+          </p>
+        </div>
+        <div className="plot">
+          <h2>By submission month</h2>
+          {months.length === 0 && <p>No applications in this selection.</p>}
+          {months.map(([month, count]) => (
+            <div className="comparison-row" key={month}>
+              <span>{month}</span>
+              <div>
+                <i style={{ width: (100 * count) / max + "%" }} />
+              </div>
+              <output>{number(count)}</output>
+            </div>
+          ))}
+        </div>
+      </section>
+      <div className="grid charts">
+        <Breakdown
+          title="Current status"
+          rows={bySource}
+          index={2}
+          selected={status}
+          set={stage}
+          color="#5146cf"
+        />
+        <Breakdown
+          title="Application source"
+          rows={byStatus}
+          index={1}
+          selected={source}
+          set={channel}
+          color="#ed5929"
+        />
+      </div>
+      <p className="caption">
+        Snapshot taken {new Date(data.at).toLocaleString()}. Dates are synthetic
+        submission dates. The generator assigns every joined application to
+        campus, so these figures cannot establish channel effectiveness.
+      </p>
+    </>
+  );
+}
+
+export default function Benchmark() {
+  const [snapshot, set] = useState(null),
+    [message, say] = useState("");
+  async function read(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.value = "";
+    set(null);
+    say("Reading capture…");
+    try {
+      if (file.size > 4000000) throw Error();
+      const data = JSON.parse(await file.text());
+      validate(data);
+      set(data);
+      say("");
+    } catch {
+      say(
+        "This capture is invalid or the totals disagree. Select a fresh local-pulse.json.",
+      );
+    }
+  }
+  return (
+    <main className="shell">
+      <header className="topbar">
+        <a className="wordmark" href="/">
+          talentra
+        </a>
+        <span className="report-badge demo">Synthetic benchmark</span>
+      </header>
+      <div className="titleline">
+        <h1>
+          Benchmark <em>report.</em>
+        </h1>
+      </div>
+      <p className="intro">
+        Explore a PostgreSQL snapshot on this device. The file stays in your
+        browser.
+      </p>
+      <div className="tools">
+        <label htmlFor="capture">Open local-pulse.json</label>
+        <input type="file" id="capture" accept=".json" onChange={read} />
+      </div>
+      <div role="status">{message}</div>
+      {snapshot ? (
+        <Report data={snapshot} />
+      ) : (
+        <p>
+          Choose an aggregate capture to see applications by source, current
+          status and submission month.
+        </p>
+      )}
+    </main>
+  );
+}

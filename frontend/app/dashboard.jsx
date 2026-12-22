@@ -590,6 +590,13 @@ export default function Dashboard() {
       )}
       <div role="status">{message}</div>
       {data && <Reports key={data.tenant_id} data={data} />}
+      {data === previewData && (
+        <footer className="tools">
+          <a href="/benchmark" className="secondary">
+            Open benchmark report ↗
+          </a>
+        </footer>
+      )}
     </main>
   );
 }

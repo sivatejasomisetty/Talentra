@@ -31,7 +31,7 @@ Neon project
   benchmark                 -> disposable large-volume test branch (or local PostgreSQL)
 ```
 
-**Never edit a migration after it has been applied anywhere.** Add a new migration using the next unused version only after comparing the repository files with `public.tal_schema_migration` on the intended development branch. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory currently ends at V024. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for V020-V024 objects.
+**Never edit a migration after it has been applied anywhere.** Add a new migration using the next unused version only after comparing the repository files with `public.tal_schema_migration` on the intended development branch. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory currently ends at V025. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for V020-V025 objects.
 
 Open [the interactive data dictionary](docs/data_dictionary.html) in a browser to browse the captured columns and open a table-details dialog with its keys, indexes, checks, and RLS status. It is a static schema snapshot; row counts and storage size are intentionally not presented as live values.
 
@@ -106,6 +106,9 @@ The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migration
 | V020 | Updated-at trigger coverage, gig capacity/status consistency, invoice arithmetic integrity |
 | V021 | Tenant-scoped campus placement hierarchy and curated market-data tables |
 | V022 | Cross-tenant campus job ownership and candidate-consented placement eligibility |
+| V023 | Close business-logic and rule-group gaps found in the V001-V022 audit |
+| V024 | Remaining integrity and workflow edge cases |
+| V025 | Narrow server-side OIDC issuer/subject resolution to an active internal account |
 
 ## 6. Demo seed vs performance seed
 
@@ -167,15 +170,22 @@ Expected signals:
 
 Some tests use the demo IDs and are not designed to run after a large benchmark seed on the same branch. Use separate demo and benchmark branches.
 
-## 8. Local benchmark analytics dashboard
+## 8. Live workspace analytics dashboard
 
-After the benchmark seed finishes, export aggregate-only analytics JSON from local PostgreSQL:
+The dashboard is served by the private FastAPI backend at `/analytics`; it calls `GET /api/v1/analytics/overview` and does not ask users to export or upload files. The browser never receives `DATABASE_URL`. The host Talentra app must provide its authenticated session callback and selected tenant before opening the dashboard:
 
-```bash
-psql "$DATABASE_URL" -X -q -t -A -v ON_ERROR_STOP=1 -f benchmarks/analytics_snapshot.sql > benchmarks/analytics_snapshot.json
+```javascript
+window.TALENTRA_AUTH = {
+  tenantId: currentAuthorizedTenantId,
+  getAccessToken: () => identityClient.getAccessToken()
+};
 ```
 
-Open [the offline dashboard](benchmarks/analytics_dashboard.html) in a browser and load `benchmarks/analytics_snapshot.json`. It has no database connection and the export contains aggregate counts only, not candidate names, contact data, or credentials. Verify the benchmark relationships first with:
+The endpoint verifies the OIDC bearer token, resolves its issuer/subject through V025, establishes transaction-local tenant context, checks the workspace role, and returns aggregates only. Candidate registrations on the dashboard are **active candidate affiliations in the selected workspace**, not global platform signups. It reports registered candidates, published jobs, applications, unique applicants, joined applications, monthly trends, job mix, skill demand, and missing status-history coverage.
+
+Run the API only after setting local `DATABASE_URL`, OIDC issuer/audience/JWKS settings, and applying migrations plus the app-role grants to an approved development database. The user's tenant membership is checked by `security.set_request_context`; the browser-provided tenant ID is not treated as identity proof. No live database query has been verified by this documentation.
+
+For offline benchmark analysis only, `benchmarks/analytics_snapshot.sql` remains available to export an aggregate snapshot. Verify the benchmark relationships first with:
 
 ```bash
 ./scripts/validate_benchmark.sh

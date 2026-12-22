@@ -1,0 +1,105 @@
+from uuid import UUID
+
+from fastapi.testclient import TestClient
+
+from app.auth.dependencies import get_current_principal, get_db_session
+from app.auth.principal import Principal
+from app.main import create_app
+
+
+class FakeResult:
+    def __init__(self, value=None, rows=None):
+        self.value = value
+        self.rows = rows or []
+
+    def scalar_one(self):
+        return self.value
+
+    def mappings(self):
+        return self
+
+    def one(self):
+        return self.value
+
+    def all(self):
+        return self.rows
+
+
+class FakeSession:
+    def __init__(self, analytics_role=True):
+        self.analytics_role = analytics_role
+
+    def execute(self, statement, _params=None):
+        sql = str(statement)
+        if "has_tenant_role" in sql:
+            return FakeResult(self.analytics_role)
+        if "WITH visible_jobs" in sql:
+            return FakeResult(
+                {
+                    "total_jobs": 2,
+                    "published_jobs": 1,
+                    "applications": 4,
+                    "unique_applicants": 3,
+                    "joined": 1,
+                }
+            )
+        if "SELECT count(DISTINCT candidate_profile_id)" in sql:
+            return FakeResult(8)
+        if "split_part(a.application_status_key" in sql:
+            return FakeResult(
+                rows=[{"label": "applied", "value": 3}, {"label": "joined", "value": 1}]
+            )
+        if "date_trunc('month', a.submitted_at)" in sql:
+            return FakeResult(rows=[{"label": "Jan 2026", "value": 4}])
+        if "date_trunc('month', created_at)" in sql:
+            return FakeResult(rows=[{"label": "Jan 2026", "value": 2}])
+        if "split_part(employment_type_key" in sql:
+            return FakeResult(rows=[{"label": "full_time", "value": 1}])
+        if "s.canonical_name" in sql:
+            return FakeResult(rows=[{"label": "Python", "value": 1}])
+        if "NOT EXISTS" in sql:
+            return FakeResult(0)
+        raise AssertionError(f"Unexpected analytics query: {sql}")
+
+
+def _client(session: FakeSession) -> TestClient:
+    app = create_app()
+    app.dependency_overrides[get_db_session] = lambda: session
+    app.dependency_overrides[get_current_principal] = lambda: Principal(
+        issuer="https://issuer.example",
+        subject="candidate-123",
+    )
+    return TestClient(app)
+
+
+def test_analytics_overview_returns_workspace_aggregates_only():
+    tenant_id = UUID("00000000-0000-4000-8000-000000000102")
+    with _client(FakeSession()) as client:
+        response = client.get(
+            "/api/v1/analytics/overview",
+            headers={"X-Tenant-Id": str(tenant_id)},
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["scope"] == "tenant"
+    assert body["tenant_id"] == str(tenant_id)
+    assert body["metrics"]["registered_candidates"] == 8
+    assert body["metrics"]["published_jobs"] == 1
+    assert body["metrics"]["applications_per_job"] == 2.0
+    assert body["applications_by_status"] == [
+        {"label": "applied", "value": 3},
+        {"label": "joined", "value": 1},
+    ]
+    assert body["data_quality"]["applications_missing_status_history"] == 0
+    assert "candidate_profile" not in body
+
+
+def test_analytics_overview_denies_non_analytics_workspace_roles():
+    with _client(FakeSession(analytics_role=False)) as client:
+        response = client.get(
+            "/api/v1/analytics/overview",
+            headers={"X-Tenant-Id": "00000000-0000-4000-8000-000000000102"},
+        )
+
+    assert response.status_code == 403

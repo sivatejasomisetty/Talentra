@@ -2,11 +2,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
+from app.api.v1.analytics import router as analytics_router
 from app.auth.dependencies import get_current_principal
 from app.auth.principal import Principal
 from app.core.exceptions import ServiceUnavailableError
 
 router = APIRouter(prefix="/api/v1")
+router.include_router(analytics_router)
 
 
 def _not_implemented() -> ServiceUnavailableError:

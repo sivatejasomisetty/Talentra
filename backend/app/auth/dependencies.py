@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import Depends, Header, Request
 from sqlalchemy.orm import Session
 
+from app.auth.identity import resolve_internal_user_id
 from app.auth.oidc import OIDCTokenVerifier
 from app.auth.principal import Principal
 from app.core.config import Settings, get_settings
@@ -42,9 +43,10 @@ def get_db_session(
     principal: Principal = Depends(get_current_principal),
     tenant_id: UUID | None = Depends(get_requested_tenant_id),
 ) -> Generator[Session, None, None]:
-    if principal.internal_user_id is None:
-        raise AuthenticationError("External identity is not mapped to an internal Talentra user")
     session_factory = getattr(request.app.state, "session_factory", None)
     with transaction_scope(session_factory) as session:
-        set_request_context(session, principal.internal_user_id, tenant_id or principal.tenant_id)
+        user_id = principal.internal_user_id or resolve_internal_user_id(
+            session, principal.issuer, principal.subject
+        )
+        set_request_context(session, user_id, tenant_id or principal.tenant_id)
         yield session

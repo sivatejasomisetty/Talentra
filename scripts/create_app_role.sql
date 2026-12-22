@@ -62,6 +62,7 @@ GRANT INSERT,UPDATE ON learning.course_enrolment,community.community_post,commun
 
 GRANT EXECUTE ON FUNCTION security.set_request_context(uuid,uuid),security.current_user_id(),security.current_tenant_id(),
  security.is_tenant_member(uuid,uuid),security.has_tenant_role(uuid,text,uuid),security.is_assigned_job_member(uuid,uuid,uuid),
+ security.resolve_external_identity(text,text),
  security.has_candidate_grant(uuid,uuid,text),security.is_blocked_from_candidate(uuid,uuid),security.is_candidate_account(uuid),
  security.is_gig_worker_account(uuid),security.owns_candidate_profile(uuid,uuid),security.can_access_candidate_profile(uuid),
  security.is_platform_admin(uuid),security.platform_access_active(),security.open_platform_access(text,text),security.close_platform_access(),security.is_consultant_engaged_for_job(uuid,uuid,uuid),

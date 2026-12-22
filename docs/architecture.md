@@ -139,6 +139,8 @@ Use a **bridge** topology only if measured isolation, residency, or noisy-neighb
 
 The transactional schemas remain the source of truth. The current `analytics` schema contains read-only views over OLTP tables; it is **not** yet the docket's completed star schema with conformed dimensions, facts, slowly changing dimension keys, and refresh rules. Do not describe those analytical deliverables as complete until they are added and validated. Start with the docket KPI inventory, then choose batch snapshots/materialized views only where freshness and measured query cost justify them.
 
+The private FastAPI dashboard endpoint provides live tenant-scoped aggregates from transactional tables. It must keep its OIDC identity resolution, role check, transaction-local context, and RLS-protected queries server-side. The candidate-registration metric counts active tenant affiliations; it is not a global login-registration count. This API is an operational dashboard, not the docket's analytical warehouse/star schema.
+
 ## 8. Scale and seed plan
 
 At hackathon scale, keep PostgreSQL as the transactional system of record and use its full-text indexes for initial discovery. Do not introduce microservices, Kafka, partitioning, or sharding simply for architectural decoration. Measure the fixed query set at controlled row counts, capture plans/latency and storage, identify the first degrading query, then justify any additional read model, index, or partition.

@@ -68,7 +68,6 @@
     .load-button:hover { background: var(--green-dark); box-shadow: 0 6px 14px rgba(21, 123, 99, .2); transform: translateY(-1px); }
     .load-button:focus-within, .load-button:focus-visible { outline: 3px solid rgba(21,123,99,.25); outline-offset: 3px; }
     .load-button svg { width: 16px; height: 16px; }
-    input[type=file] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
 
     .page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin: 42px 0 22px; }
     .eyebrow { color: var(--green); font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
@@ -92,8 +91,8 @@
     .upload-error strong { color: #78383c; }
 
     .grid { display: grid; gap: 15px; }
-    .metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 16px; }
-    .charts { grid-template-columns: minmax(0, 1.65fr) minmax(300px, .95fr); }
+    .metrics { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0 0 16px; }
+    .charts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .lower { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, .9fr); margin-top: 16px; }
     .card { min-width: 0; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); box-shadow: var(--shadow); }
     .metric-card { position: relative; overflow: hidden; padding: 17px 18px 16px; }
@@ -177,7 +176,7 @@
       .header-actions { align-items: flex-end; flex-direction: column; gap: 8px; }
       .privacy-chip { display: none; }
       .page-heading { align-items: flex-start; flex-direction: column; margin-top: 30px; }
-      .charts { grid-template-columns: minmax(0, 1fr); }
+      .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .empty { grid-template-columns: 1fr; gap: 10px; }
       .empty-art { max-width: 360px; }
     }
@@ -188,6 +187,7 @@
       .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .metric-card { padding: 14px; }
       .metric-value { font-size: 23px; }
+      .charts { grid-template-columns: minmax(0, 1fr); }
       .lower { grid-template-columns: minmax(0, 1fr); }
       .quality-card { grid-column: auto; }
       .chart-card { padding: 16px 14px; }
@@ -214,35 +214,41 @@
       <div class="header-actions">
         <span class="privacy-chip">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.7 6 8.2 3.4-1.5 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m7.3 9.8 1.8 1.8 3.7-3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Private, offline report
+          Private, tenant-scoped analytics
         </span>
-        <button id="load-snapshot" class="load-button" type="button">
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 13V3.5m0 0L6.5 7M10 3.5 13.5 7M4 12.5v3A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Load snapshot
+        <button id="refresh-analytics" class="load-button" type="button">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.4 8A6.6 6.6 0 0 0 4.7 5.2L3.5 6.5M3.5 6.5V3.8m0 2.7h2.7m-2.6 5.5A6.6 6.6 0 0 0 15.3 15l1.2-1.3m0 0v2.7m0-2.7h-2.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Refresh
         </button>
-        <input id="snapshot-file" type="file" accept="application/json,.json" aria-label="Choose analytics snapshot JSON">
-        <span id="snapshot-date" class="snapshot-date">No snapshot loaded</span>
+        <span id="snapshot-date" class="snapshot-date">Connecting to workspace…</span>
       </div>
     </header>
 
     <section class="page-heading" aria-labelledby="page-title">
       <div>
-        <div class="eyebrow">Marketplace overview · Analytics</div>
+        <div class="eyebrow">Workspace overview · Analytics</div>
         <h1 id="page-title">Hiring, in perspective.</h1>
-        <p class="subtitle">A clear view of role demand, application activity and pipeline health across your benchmark.</p>
+        <p class="subtitle">A live view of candidate registrations, role demand, application activity and pipeline health in this workspace.</p>
       </div>
-      <span class="report-badge">Aggregate data only</span>
+      <span class="report-badge">Live workspace data</span>
     </section>
 
     <aside class="notice">
       <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.7 6 8.2 3.4-1.5 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 7v3.5m0 2.5h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-      <span><strong>Privacy by design.</strong> This page reads a local aggregate snapshot only. It has no database connection and never loads candidate names, contact details or credentials.</span>
+      <span><strong>Privacy by design.</strong> The private API returns workspace-scoped aggregates only. Candidate names, contact details and database credentials never enter this page.</span>
     </aside>
-    <div id="snapshot-error" class="upload-error" role="alert" hidden></div>
+    <div id="analytics-error" class="upload-error" role="alert" hidden></div>
 
     <section id="dashboard" hidden aria-label="Hiring analytics dashboard">
       <div class="grid metrics" id="metrics"></div>
       <div class="grid charts">
+        <article class="card chart-card">
+          <div class="card-heading">
+            <div><h2 class="card-title">Candidate registrations</h2><p class="card-sub">New active workspace affiliations by month</p></div>
+            <span class="chart-tag">MONTHLY TREND</span>
+          </div>
+          <div class="chart" id="registrations-chart"></div>
+        </article>
         <article class="card chart-card">
           <div class="card-heading">
             <div><h2 class="card-title">Application activity</h2><p class="card-sub">Submitted applications by month</p></div>
@@ -260,12 +266,12 @@
       </div>
       <div class="grid lower">
         <article class="card chart-card">
-          <div class="card-heading"><div><h2 class="card-title">Where roles are hiring</h2><p class="card-sub">Published benchmark roles by city</p></div></div>
-          <div id="city-chart" class="bar-list"></div>
+          <div class="card-heading"><div><h2 class="card-title">Job mix</h2><p class="card-sub">Published roles by employment type</p></div></div>
+          <div id="employment-chart" class="bar-list"></div>
         </article>
         <article class="card chart-card">
-          <div class="card-heading"><div><h2 class="card-title">Role mix</h2><p class="card-sub">Openings across job categories</p></div></div>
-          <div id="category-chart" class="bar-list"></div>
+          <div class="card-heading"><div><h2 class="card-title">Skills in demand</h2><p class="card-sub">Most requested skills across published jobs</p></div></div>
+          <div id="skills-chart" class="bar-list"></div>
         </article>
         <article class="card chart-card quality-card">
           <div class="card-heading"><div><h2 class="card-title">Data quality</h2><p class="card-sub">Relationship and workflow coverage</p></div></div>
@@ -278,10 +284,9 @@
     <section id="empty" class="card empty" aria-labelledby="empty-title">
       <div class="empty-copy">
         <div class="empty-kicker">Your analytics workspace</div>
-        <h2 id="empty-title">Good decisions start with a clear picture.</h2>
-        <p>Load the aggregate JSON export from your local PostgreSQL benchmark to explore hiring activity, role demand and data quality. Nothing connects to the database from this page.</p>
-        <div class="empty-instructions"><span class="step-number">1</span><span>Run <code>analytics_snapshot.sql</code> with psql to create JSON</span></div>
-        <div class="empty-instructions"><span class="step-number">2</span><span>Select the generated <code>analytics_snapshot.json</code> above</span></div>
+        <h2 id="empty-title">Sign in to see your live workspace.</h2>
+        <p id="empty-message">Open this page from a signed-in Talentra workspace. Analytics are loaded securely from the private API and stay scoped to the authorized tenant.</p>
+        <div class="empty-instructions"><span class="step-number">✓</span><span>Live aggregates only — no file export or database URL required</span></div>
       </div>
       <div class="empty-art" aria-hidden="true">
         <svg viewBox="0 0 440 250" fill="none">
@@ -342,12 +347,11 @@
         </div>`).join('') : '<div class="empty-chart">No rows in this series</div>');
     };
 
-    const renderLine = (rows) => {
+    const renderLine = (id, rows, seriesName) => {
       const series = rows
-        .filter((row) => Number.isFinite(Number(row.value)))
-        .sort((a, b) => String(a.label).localeCompare(String(b.label)));
+        .filter((row) => Number.isFinite(Number(row.value)));
       if (!series.length) {
-        setHtml('monthly-chart', '<div class="empty-chart">No monthly application data</div>');
+        setHtml(id, `<div class="empty-chart">No monthly ${text(seriesName)} data</div>`);
         return;
       }
       const values = series.map((row) => Number(row.value));
@@ -372,10 +376,10 @@
       }).join('');
       const labelIndexes = [...new Set([0, Math.floor((series.length - 1) / 3), Math.floor(2 * (series.length - 1) / 3), series.length - 1])];
       const labels = labelIndexes.map((i) => `<text class="chart-axis-label" x="${points[i].x}" y="${height - 8}" text-anchor="middle">${text(monthLabel(series[i].label))}</text>`).join('');
-      const dots = points.map((point, i) => `<circle cx="${point.x}" cy="${point.y}" r="4" fill="#fff" stroke="#168267" stroke-width="2.5"><title>${text(monthLabel(series[i].label))}: ${format(values[i])} applications</title></circle>`).join('');
-      setHtml('monthly-chart', `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Monthly application activity line chart">
-        <defs><linearGradient id="activity-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4ca985" stop-opacity=".24"/><stop offset="100%" stop-color="#4ca985" stop-opacity=".015"/></linearGradient></defs>
-        ${grid}<path d="${area}" fill="url(#activity-fill)"/><path d="${path}" fill="none" stroke="#168267" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}${labels}
+      const dots = points.map((point, i) => `<circle cx="${point.x}" cy="${point.y}" r="4" fill="#fff" stroke="#168267" stroke-width="2.5"><title>${text(monthLabel(series[i].label))}: ${format(values[i])} ${text(seriesName)}</title></circle>`).join('');
+      setHtml(id, `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Monthly ${text(seriesName)} line chart">
+        <defs><linearGradient id="${text(id)}-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4ca985" stop-opacity=".24"/><stop offset="100%" stop-color="#4ca985" stop-opacity=".015"/></linearGradient></defs>
+        ${grid}<path d="${area}" fill="url(#${text(id)}-fill)"/><path d="${path}" fill="none" stroke="#168267" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}${labels}
       </svg>`);
     };
 
@@ -411,30 +415,31 @@
     };
 
     const render = (data) => {
-      if (!data || !data.metrics || !Array.isArray(data.application_status)) {
-        throw new Error('This file is not a Talentra analytics snapshot.');
+      if (!data || data.scope !== 'tenant' || !data.metrics || !Array.isArray(data.applications_by_status)) {
+        throw new Error('The analytics API returned an unsupported response.');
       }
       const m = data.metrics;
       const cards = [
-        ['Candidate profiles', m.candidate_profiles, 'Synthetic benchmark candidates', 'CP', ''],
-        ['Published jobs', m.jobs, 'Benchmark job postings', 'JB', 'blue'],
+        ['Candidates registered', m.registered_candidates, 'Active workspace affiliations', 'CR', ''],
+        ['Published jobs', m.published_jobs, 'Live roles in this workspace', 'JB', 'blue'],
         ['Applications', m.applications, 'Canonical application records', 'AP', 'violet'],
-        ['Unique applicants', m.unique_applicants, 'Candidates with at least one application', 'UA', 'amber'],
-        ['Applications / job', m.applications_per_job, 'Average across benchmark jobs', 'AVG', ''],
+        ['Unique applicants', m.unique_applicants, 'Candidates with an application', 'UA', 'amber'],
+        ['Applications / job', m.applications_per_job, 'Average across workspace roles', 'AVG', ''],
+        ['Joined', m.joined, 'Applications at joined status', '✓', ''],
       ];
       setHtml('metrics', cards.map(([label, value, note, icon, tone]) => `
         <article class="card metric-card">
           <div class="metric-top"><span class="metric-label">${text(label)}</span><span class="metric-icon ${tone}">${text(icon)}</span></div>
           <div class="metric-value">${format(value)}</div><div class="metric-note">${text(note)}</div>
         </article>`).join(''));
-      renderLine(Array.isArray(data.applications_by_month) ? data.applications_by_month : []);
-      renderStatus(data.application_status);
-      renderBars('city-chart', Array.isArray(data.jobs_by_city) ? data.jobs_by_city : [], 'blue');
-      renderBars('category-chart', Array.isArray(data.jobs_by_category) ? data.jobs_by_category : [], 'violet');
-      const quality = data.quality || {};
+      renderLine('registrations-chart', Array.isArray(data.registrations_by_month) ? data.registrations_by_month : [], 'registrations');
+      renderLine('monthly-chart', Array.isArray(data.applications_by_month) ? data.applications_by_month : [], 'applications');
+      renderStatus(data.applications_by_status);
+      renderBars('employment-chart', Array.isArray(data.jobs_by_employment_type) ? data.jobs_by_employment_type : [], 'blue');
+      renderBars('skills-chart', Array.isArray(data.top_skills_in_demand) ? data.top_skills_in_demand : [], 'violet');
+      const missingHistory = Number(data.data_quality?.applications_missing_status_history || 0);
       const checks = [
-        ['Broken application links', Number(quality.applications_with_broken_links || 0), 'Application → job and candidate references'],
-        ['Missing status history', Number(quality.applications_missing_status_history || 0), 'Application pipeline audit coverage'],
+        ['Missing status history', missingHistory, 'Application pipeline audit coverage'],
       ];
       setHtml('quality-checks', checks.map(([label, value, note]) => `
         <div class="quality ${value ? 'fail' : ''}">
@@ -445,36 +450,52 @@
       const dateLabel = snapshotDate && !Number.isNaN(snapshotDate.getTime())
         ? snapshotDate.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
         : 'unknown time';
-      document.getElementById('scope').textContent = `${data.scope || 'Synthetic benchmark snapshot'} · Joined-status applications: ${format(m.joined_status_applications)} · Snapshot generated ${dateLabel}`;
+      document.getElementById('scope').textContent = `Workspace aggregate · Joined applications: ${format(m.joined)} · Updated ${dateLabel}`;
       document.getElementById('dashboard').hidden = false;
       document.getElementById('empty').hidden = true;
-      document.getElementById('snapshot-date').textContent = `Snapshot · ${dateLabel}`;
+      document.getElementById('analytics-error').hidden = true;
+      document.getElementById('snapshot-date').textContent = `Updated · ${dateLabel}`;
     };
 
-    const snapshotFile = document.getElementById('snapshot-file');
-    document.getElementById('load-snapshot').addEventListener('click', () => snapshotFile.click());
-    snapshotFile.addEventListener('change', async (event) => {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      try {
-        const source = (await file.text()).replace(/^\uFEFF/, '').trim();
-        if (file.name.toLowerCase().endsWith('.sql') || source.startsWith('--')) {
-          throw new Error('sql-source');
-        }
-        render(JSON.parse(source));
-        document.getElementById('snapshot-error').hidden = true;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : '';
-        const detail = message === 'sql-source'
-          ? 'You selected analytics_snapshot.sql, which is the query source—not the JSON data file. From the repository root in Git Bash, run:\n\npsql "$DATABASE_URL" -X -q -t -A -v ON_ERROR_STOP=1 -f benchmarks/analytics_snapshot.sql > benchmarks/analytics_snapshot.json\n\nThen load benchmarks/analytics_snapshot.json here.'
-          : error instanceof SyntaxError
-            ? 'This file is not valid JSON. Choose the generated analytics_snapshot.json file, not the .sql query source.'
-            : message || 'Could not load analytics snapshot.';
-        const errorBox = document.getElementById('snapshot-error');
-        errorBox.textContent = detail;
+    const loadAnalytics = async () => {
+      const button = document.getElementById('refresh-analytics');
+      const auth = window.TALENTRA_AUTH;
+      const errorBox = document.getElementById('analytics-error');
+      errorBox.hidden = true;
+      if (!auth || typeof auth.getAccessToken !== 'function' || !auth.tenantId) {
+        document.getElementById('snapshot-date').textContent = 'Sign-in required';
+        errorBox.textContent = 'Open analytics from a signed-in Talentra workspace. The host app must provide its access-token callback and current tenant ID.';
         errorBox.hidden = false;
+        return;
       }
-    });
+      button.disabled = true;
+      document.getElementById('snapshot-date').textContent = 'Refreshing…';
+      try {
+        const accessToken = await auth.getAccessToken();
+        if (!accessToken) throw new Error('Your Talentra session has expired. Sign in again and refresh.');
+        const response = await fetch('/api/v1/analytics/overview', {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'X-Tenant-Id': String(auth.tenantId),
+          },
+          cache: 'no-store',
+        });
+        const body = await response.json();
+        if (!response.ok) {
+          throw new Error(body?.error?.message || `Analytics request failed (${response.status}).`);
+        }
+        render(body);
+      } catch (error) {
+        document.getElementById('snapshot-date').textContent = 'Analytics unavailable';
+        errorBox.textContent = error instanceof Error ? error.message : 'Could not load workspace analytics.';
+        errorBox.hidden = false;
+      } finally {
+        button.disabled = false;
+      }
+    };
+
+    document.getElementById('refresh-analytics').addEventListener('click', loadAnalytics);
+    loadAnalytics();
   </script>
 </body>
 </html>

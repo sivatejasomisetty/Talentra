@@ -20,6 +20,14 @@ class ChartPoint(BaseModel):
     value: int
 
 
+class SourcePoint(ChartPoint):
+    joined: int
+    aged_applied: int
+    recent: int
+    recent_joined: int
+    recent_aged_applied: int
+
+
 class TopJob(BaseModel):
     title: str
     city: str
@@ -51,7 +59,7 @@ class AnalyticsOverview(BaseModel):
     metrics: AnalyticsMetrics
     applications_by_status: list[ChartPoint]
     applications_by_month: list[ChartPoint]
-    applications_by_source: list[ChartPoint]
+    applications_by_source: list[SourcePoint]
     registrations_by_month: list[ChartPoint]
     jobs_by_status: list[ChartPoint]
     jobs_by_employment_type: list[ChartPoint]
@@ -294,7 +302,16 @@ def get_analytics_overview(
         text(
             """
             SELECT initcap(replace(split_part(a.application_source_key, '.', 2), '_', ' ')) AS label,
-                   count(*) AS value
+                   count(*) AS value,
+                   count(*) FILTER (WHERE a.application_status_key = 'application_status.joined') AS joined,
+                   count(*) FILTER (WHERE a.application_status_key = 'application_status.applied'
+                       AND a.submitted_at < now() - interval '7 days') AS aged_applied,
+                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '30 days') AS recent,
+                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '30 days'
+                       AND a.application_status_key = 'application_status.joined') AS recent_joined,
+                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '30 days'
+                       AND a.application_status_key = 'application_status.applied'
+                       AND a.submitted_at < now() - interval '7 days') AS recent_aged_applied
             FROM recruitment.application a
             JOIN recruitment.job_requirement j
               ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
@@ -370,7 +387,7 @@ def get_analytics_overview(
         "metrics": metrics,
         "applications_by_status": _chart_rows(status_rows),
         "applications_by_month": _chart_rows(applications_by_month),
-        "applications_by_source": _chart_rows(source_rows),
+        "applications_by_source": [dict(row) for row in source_rows],
         "registrations_by_month": _chart_rows(registrations_by_month),
         "jobs_by_status": _chart_rows(job_status_rows),
         "jobs_by_employment_type": _chart_rows(employment_rows),

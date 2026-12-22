@@ -21,6 +21,23 @@ const { pathToFileURL } = require('node:url');
     assert.equal(await page.locator('#headline').textContent(),'520');
     await page.click('#reset-stage');
     assert.equal(await page.locator('#headline').textContent(),'2,706');
+    assert.equal(await page.locator('#aging').textContent(),'478');
+    await page.selectOption('#cohort','recent');
+    await page.selectOption('#measure','joined');
+    assert.equal(await page.locator('#aging').textContent(),'130');
+    assert.match(await page.locator('.comparison-row').first().textContent(),/^Referral/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
+    await page.evaluate(() => {
+      const invalid=structuredClone(previewData);
+      invalid.applications_by_source[0].recent_joined=999;
+      let rejected=false;
+      try { validateOverview(invalid); } catch { rejected=true; }
+      if(!rejected) throw Error('Invalid source counts accepted');
+      const empty=structuredClone(previewData);
+      for(const row of empty.applications_by_source) row.recent_joined=0;
+      render(empty,true);
+    });
+    assert.ok((await page.locator('.comparison-row output').first().textContent()).endsWith('\u2014'));
     await page.click('#load-tab');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
     const load = {source:'talentra_bench',checked:new Date().toISOString(),bytes:1024,
@@ -28,6 +45,13 @@ const { pathToFileURL } = require('node:url');
     const upload = json => page.setInputFiles('#receipt',{
       name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(json))
     });
+    await page.evaluate(info=>{
+      window.showOpenFilePicker=async()=>[{getFile:async()=>new File([JSON.stringify(info)],'local-load.json')}];
+      document.getElementById('watch').hidden=false;
+    },{...load,active:true,blocked:true,seconds:3600,wait:'Lock/relation'});
+    await page.click('#watch');
+    await page.getByText(/A PostgreSQL lock/).waitFor();
+    await page.click('#watch');
     await upload(load);
     await page.getByText('58 / 100',{exact:true}).waitFor();
     await page.locator('#matrix button').nth(58).click();
@@ -84,7 +108,7 @@ const { pathToFileURL } = require('node:url');
       assert.equal(await page.locator('.metric-value').count(),0);
     }
     assert.deepEqual(errors,[]);
-    console.log('Dashboard stages, import, audit, mobile filters, missing median, denied refresh and tenant mismatch passed');
+    console.log('Dashboard stages, source cohorts, zero joins, lock warning, import, audit, mobile filters, missing median, denied refresh and tenant mismatch passed');
   } finally {
     await browser.close();
   }

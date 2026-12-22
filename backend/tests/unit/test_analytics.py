@@ -68,7 +68,8 @@ class FakeSession:
         if "split_part(job_category_key" in sql:
             return FakeResult(rows=[{"label": "Campus Fresher", "value": 1}])
         if "application_source_key" in sql:
-            return FakeResult(rows=[{"label": "Direct", "value": 4}])
+            return FakeResult(rows=[{"label": "Direct", "value": 4, "joined": 1, "aged_applied": 2,
+                     "recent": 2, "recent_joined": 0, "recent_aged_applied": 1}])
         if "count(a.id) FILTER" in sql:
             return FakeResult(
                 rows=[{
@@ -130,7 +131,8 @@ def test_analytics_overview_returns_workspace_aggregates_only():
     ]
     assert body["jobs_by_city"] == [{"label": "Bengaluru", "value": 1}]
     assert body["jobs_by_category"] == [{"label": "Campus Fresher", "value": 1}]
-    assert body["applications_by_source"] == [{"label": "Direct", "value": 4}]
+    assert body["applications_by_source"] == [{"label": "Direct", "value": 4, "joined": 1, "aged_applied": 2,
+                     "recent": 2, "recent_joined": 0, "recent_aged_applied": 1}]
     assert body["top_skills_in_demand"] == [{"label": "Python", "value": 1}]
     assert body["top_jobs_by_applications"] == [{
         "title": "Data Analyst",

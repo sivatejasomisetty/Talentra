@@ -289,6 +289,25 @@
       .metric-label {font-size:11px}
       .wordmark {font-size:26px}
     }
+    #channels {padding:28px 0 22px;border-bottom:1px solid #252321;margin-bottom:10px}
+    .source-grid {display:grid;grid-template-columns:31% minmax(0,1fr);gap:5%;align-items:center;margin:30px 0}
+    #aging {display:block;font:500 clamp(52px,6vw,95px)/1.15 Arial;letter-spacing:-.065em}
+    #priority {font-size:18px;max-width:34ch;margin:12px 0}
+    .caption,#channels details,.key {color:#58554f;font-size:14px;line-height:1.6}
+    #channels summary {cursor:pointer}
+    .comparison-row {display:grid;grid-template-columns:minmax(80px,1fr) 3fr minmax(65px,auto);align-items:center;gap:15px;padding:12px 0;border-top:1px solid #dcd9cd}
+    .comparison-row b {font-weight:500;overflow-wrap:anywhere}
+    .comparison-row small {display:block;color:#66635b;font-size:12px}
+    .comparison-row i {display:block;height:9px;margin:4px 0;background:#5146cf}
+    .comparison-row i+i {background:#ed5929}
+    .comparison-row output {text-align:right;font:600 13px/1.4 monospace}
+    .key {display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+    .key span:before {content:'';display:inline-block;width:14px;height:8px;background:#5146cf;margin-right:7px}
+    .key span+span:before {background:#ed5929}
+    #watch {margin:8px 0}
+    #diagnostic {font-size:14px;overflow-wrap:anywhere}
+    .titleline nav {flex-wrap:wrap;gap:16px}
+    @media(max-width:850px){.source-grid{grid-template-columns:1fr;gap:15px}.comparison-row{gap:8px}.tools select{font-size:13px}}
   </style>
 </head>
 <body>
@@ -316,6 +335,8 @@
           <p id="checked">Waiting for a local capture.</p>
           <label for="receipt" class="secondary">Choose a capture</label>
           <input type="file" id="receipt" accept=".json" aria-label="Open load capture">
+          <button id="watch" hidden class="secondary">Follow local file</button>
+          <p id="diagnostic"></p>
           <p id="load-message" role="status"></p>
         </div>
         <div><div id="matrix"></div><p id="batch">Select a batch to inspect its range.</p></div>
@@ -328,6 +349,7 @@
       <code>\i D:/Downloads/Talentra/benchmarks/capture_load.sql</code>
       <p>After the loader exits, run the slower check below and choose <b>local-audit.json</b>. This reads millions of rows. Allow time and disk space for the full scan.</p>
       <code>\i D:/Downloads/Talentra/benchmarks/capture_audit.sql</code>
+      <p>For ten minutes of automatic samples, run <code>\i D:/Downloads/Talentra/benchmarks/watch_load.sql</code> in a dedicated idle psql session. Choose Follow local file in a supported browser and select local-load.json. The browser reads only the file you select.</p>
       <p>Each square checks the last ID of one batch. Prior runs and row visibility affect these results. Verify exact totals and history with the benchmark integrity checks after loading.</p>
     </section>
     <div id="hiring">
@@ -343,7 +365,7 @@
 
     <section id="dashboard" hidden aria-label="Hiring analytics dashboard">
       <div class="titleline"><h1>Hiring <em>pulse.</em></h1>
-        <nav><a href="#applications">Activity</a><a href="#demand">Demand</a><a href="#roles">Top jobs ↘</a></nav>
+        <nav><a href="#channels">Sources</a><a href="#applications">Activity</a><a href="#demand">Demand</a><a href="#roles">Top jobs ↘</a></nav>
       </div>
       <div class="feature">
         <div class="readout" aria-live="polite">
@@ -354,6 +376,24 @@
         </div>
         <div class="plot"><div id="skyline"></div><div id="stage-list"></div></div>
       </div>
+      <section id="channels" aria-labelledby="source-heading">
+        <div class="tools"><h2 id="source-heading">Where hires <em>come from.</em></h2>
+          <select id="cohort" aria-label="Source submission period"><option value="all">All submissions</option><option value="recent">Submitted in 30 days</option></select>
+          <select id="measure" aria-label="Sort sources by"><option value="count">Most applications</option><option value="joined">Most joined</option><option value="aged">Largest backlog</option></select>
+        </div>
+        <div class="source-grid">
+          <div><div class="kicker">Still applied · over 7 days old</div><strong id="aging"></strong>
+            <p id="priority" aria-live="polite"></p>
+            <p class="caption">Counts use current status. Recent applications have had less time to reach joining.</p>
+          </div>
+          <div><div id="comparison"></div>
+            <div class="key"><span>Share of applications</span><span>Share of joined</span></div>
+          </div>
+        </div>
+        <details><summary>How to read the comparison</summary>
+          <p>Each bar uses the total for its own series across visible sources in the selected submission period. For example, 10 of 40 joined applications gives a 25% share. The orange bar shows share of joins, not the chance of joining. The backlog counts submissions older than seven days still marked applied. This does not establish whether someone reviewed them.</p>
+        </details>
+      </section>
       <div class="grid metrics" id="metrics"></div>
       <div class="tools">
         <h2>Activity over time</h2>
@@ -585,6 +625,19 @@
           throw new Error(`Analytics series "${field}" is missing or invalid.`);
         }
       }
+      const sources = data.applications_by_source;
+      const sum = key => sources.reduce((total,r)=>total+r[key],0);
+      for (const r of sources) {
+        const keys = ['joined','aged_applied','recent','recent_joined','recent_aged_applied'];
+        if(keys.some(k=>!Number.isSafeInteger(r[k]) || r[k]<0)
+          || r.recent>r.value || r.recent_joined>r.joined || r.recent_aged_applied>r.aged_applied
+          || r.recent_joined+r.recent_aged_applied>r.recent
+          || r.joined+r.aged_applied-r.recent_joined-r.recent_aged_applied>r.value-r.recent)
+          throw Error('Inconsistent source counts');
+      }
+      if(sum('joined')!==data.metrics.joined || sum('recent')!==data.metrics.applications_last_30_days
+        || sum('aged_applied')>data.applications_by_status.filter(r=>r.label==='applied').reduce((v,r)=>v+r.value,0))
+        throw Error('Source totals do not reconcile');
       const statusesTotal = data.applications_by_status.reduce((sum, row) => sum + row.value, 0);
       const joinedFromStatuses = data.applications_by_status
         .filter((row) => row.label === 'joined')
@@ -725,6 +778,14 @@
       const markers = info?.markers || '?'.repeat(100);
       el('seen').textContent = info ? markers.split('1').length-1+' / 100' : '—';
       el('checked').textContent = info ? new Date(info.checked).toLocaleString()+' · '+(info.bytes/1073741824).toFixed(2)+' GiB · '+(info.active?'Insert observed':'No matching insert observed') : 'Waiting for a local capture.';
+      const notes=[];
+      if(info?.blocked) notes.push('A PostgreSQL lock is blocking an insert.');
+      if(info?.inserts>1) notes.push('Multiple inserts detected. Check for duplicate loaders.');
+      if(info?.active && Number.isSafeInteger(info.seconds) && info.seconds>=0)
+        notes.push('Oldest insert running for '+Math.floor(info.seconds/60)+' min '+info.seconds%60+' s.');
+      if(info?.wait && typeof info.wait==='string') notes.push('Wait event · '+info.wait);
+      if(info && /01/.test(info.markers)) notes.push('There are gaps before later visible batches.');
+      el('diagnostic').textContent=notes.join(' ');
       el('matrix').replaceChildren();
       el('batch').textContent = 'Select a batch to inspect its range.';
       [...markers].forEach((v,i)=>{
@@ -737,12 +798,62 @@
       });
     }
     drawLoad(null);
+    let watchId=0, timer;
+    function stopWatch() {
+      watchId++;
+      clearTimeout(timer);
+      timer=null;
+      el('watch').textContent='Follow local file';
+    }
+    el('watch').hidden=typeof window.showOpenFilePicker!=='function';
+    el('watch').onclick=async()=>{
+      if(timer) {
+        stopWatch();
+        el('load-message').textContent='Following paused. Last capture remains visible.';
+        return;
+      }
+      const id=++watchId;
+      let handle;
+      try {
+        [handle]=await window.showOpenFilePicker({types:[{description:'Local import capture',accept:{'application/json':['.json']}}]});
+      } catch {return;}
+      if(id!==watchId) return;
+      el('watch').textContent='Stop following';
+      let last='';
+      async function read() {
+        try {
+          const file=await handle.getFile();
+          if(file.size>4096) throw Error();
+          const info=JSON.parse(await file.text());
+          if(id!==watchId) return;
+          if(!info || info.audit) throw Error();
+          if(info.checked!==last) {
+            drawLoad(info);
+            last=info.checked;
+          }
+          const age=Math.floor((Date.now()-Date.parse(info.checked))/1000);
+          el('load-message').textContent=age>150 || age< -60
+            ? 'Capture outside the last 150 seconds. Check the sampling session and clock.'
+            : 'Following local file · checked every 5 seconds';
+        } catch {
+          if(id!==watchId) return;
+          drawLoad(null);
+          last='';
+          el('load-message').textContent='Waiting for a valid local-load.json capture.';
+        }
+        timer=setTimeout(read,5000);
+      }
+      timer=setTimeout(read,0);
+    };
     el('receipt').onchange=async e=>{
       const file=e.target.files[0];
       if(!file) return;
+      stopWatch();
+      const manualId=watchId;
       try {
         if(file.size>4096) throw Error();
         const info=JSON.parse(await file.text());
+        if(manualId!==watchId) return;
         if(!info) throw Error();
         drawLoad(info);
         el('load-message').textContent='Local capture · no auto-refresh';
@@ -752,6 +863,30 @@
       }
       e.target.value='';
     };
+    function drawSources() {
+      if(!current) return;
+      const recent=el('cohort').value==='recent';
+      const rows=current.applications_by_source.map(r=>({
+        name:r.label,count:recent?r.recent:r.value,joined:recent?r.recent_joined:r.joined,
+        aged:recent?r.recent_aged_applied:r.aged_applied
+      })).filter(r=>r.count);
+      const sum=k=>rows.reduce((total,r)=>total+r[k],0);
+      const volume=sum('count'), hires=sum('joined');
+      const first=[...rows].sort((a,b)=>b.aged-a.aged)[0];
+      el('aging').textContent=format(sum('aged'));
+      el('priority').textContent=!volume?'No submissions in this window.':first.aged
+        ? first.name+' has the largest backlog with '+format(first.aged)+' applications.'
+        : 'No applications in this window meet the backlog rule.';
+      const field=el('measure').value;
+      const pct=(v,total)=>total?format(v*100/total)+'%':'—';
+      setHtml('comparison',rows.sort((a,b)=>b[field]-a[field]).map(r=>
+        '<div class="comparison-row"><b>'+text(r.name)+'<small>'+format(r.aged)+' aged</small></b>'+
+        '<div><small>'+format(r.count)+' applications · '+format(r.joined)+' joined</small>'+
+        '<i style="width:'+r.count*100/volume+'%"></i><i style="width:'+(hires?r.joined*100/hires:0)+'%"></i></div>'+
+        '<output>'+pct(r.count,volume)+'<br>'+pct(r.joined,hires)+'</output></div>'
+      ).join('') || 'No source data available.');
+    }
+    el('cohort').onchange=el('measure').onchange=drawSources;
     const render = (data, demoPreview = false) => {
       validateOverview(data);
       current = data;
@@ -773,6 +908,7 @@
         </article>`).join(''));
       drawTrends();
       drawStages(data);
+      drawSources();
       renderDonut('job-status-chart', data.jobs_by_status, 'jobs');
       renderBars('employment-chart', Array.isArray(data.jobs_by_employment_type) ? data.jobs_by_employment_type : [], 'blue');
       renderBars('category-chart', Array.isArray(data.jobs_by_category) ? data.jobs_by_category : [], '');
@@ -799,7 +935,7 @@
       document.getElementById('dashboard').hidden = false;
       document.getElementById('snapshot-date').textContent = demoPreview ? 'Preview · synthetic' : `Updated · ${dateLabel}`;
       const badge = document.getElementById('connection-badge');
-      badge.textContent = demoPreview ? 'Synthetic preview' : 'Live workspace data';
+      badge.textContent = demoPreview ? 'Synthetic preview' : 'Snapshot · '+dateLabel;
       badge.classList.toggle('demo', demoPreview);
       setConnectionMessage(
         demoPreview
@@ -872,11 +1008,11 @@
         { label: 'Apprentice', value: 14 },
       ],
       applications_by_source: [
-        { label: 'Direct', value: 1280 },
-        { label: 'Campus', value: 604 },
-        { label: 'Referral', value: 438 },
-        { label: 'Recruiter', value: 245 },
-        { label: 'Consultant', value: 139 },
+        { label: 'Direct', value: 1280, joined: 21, aged_applied: 240, recent: 165, recent_joined: 2, recent_aged_applied: 65 },
+        { label: 'Campus', value: 604, joined: 15, aged_applied: 122, recent: 83, recent_joined: 3, recent_aged_applied: 34 },
+        { label: 'Referral', value: 438, joined: 22, aged_applied: 51, recent: 60, recent_joined: 4, recent_aged_applied: 13 },
+        { label: 'Recruiter', value: 245, joined: 7, aged_applied: 44, recent: 42, recent_joined: 2, recent_aged_applied: 12 },
+        { label: 'Consultant', value: 139, joined: 3, aged_applied: 21, recent: 24, recent_joined: 0, recent_aged_applied: 6 },
       ],
       top_skills_in_demand: [
         { label: 'Python', value: 46 },
@@ -902,7 +1038,7 @@
       current = null;
       el('scope').textContent = '';
       el('skyline').replaceChildren(); el('stage-list').replaceChildren(); el('stage').textContent = ''; el('reset-stage').onclick = null;
-      for (const node of document.querySelectorAll('#metrics, .chart, .status-layout, .bar-list, #quality-checks, #top-jobs-table, #headline, #insight')) node.replaceChildren();
+      for (const node of document.querySelectorAll('#metrics, #comparison, #priority, #aging, .chart, .status-layout, .bar-list, #quality-checks, #top-jobs-table, #headline, #insight')) node.replaceChildren();
       el('dashboard').hidden = true;
       el('search').value = '';
       el('snapshot-date').textContent = '';

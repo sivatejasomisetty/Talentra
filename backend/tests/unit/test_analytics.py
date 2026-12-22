@@ -42,6 +42,7 @@ class FakeSession:
                     "published_jobs": 1,
                     "applications": 4,
                     "unique_applicants": 3,
+                    "unique_joined_applicants": 1,
                     "joined": 1,
                     "applications_last_30_days": 2,
                 }
@@ -119,6 +120,7 @@ def test_analytics_overview_returns_workspace_aggregates_only():
     assert body["metrics"]["applications_per_job"] == 2.0
     assert body["metrics"]["median_days_to_join"] == 12.5
     assert body["metrics"]["joined"] == 1
+    assert body["metrics"]["unique_joined_applicants"] == 1
     assert body["applications_by_status"] == [
         {"label": "applied", "value": 3},
         {"label": "joined", "value": 1},

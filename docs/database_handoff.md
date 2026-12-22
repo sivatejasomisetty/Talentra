@@ -13,7 +13,7 @@ For a full handover, transfer the trusted database archive and repository revisi
 ## Prepare both machines
 
 - Use the same repository revision, Python 3.11 or later, psycopg 3 and PostgreSQL client tools matching the server major version. Provide pgcrypto and btree_gist on the destination. Check available space for the archive, database, indexes, WAL and temporary files. Keep the archive outside Git.
-- Use local PostgreSQL authentication through a private [libpq password file](https://www.postgresql.org/docs/18/libpq-pgpass.html) for the appropriate database names. The transfer commands run without password prompts. A signed-in psql window cannot authenticate another process. Never transfer that file. The default local maintenance role is postgres. Override it with --user when needed.
+- Use local PostgreSQL authentication through a private [libpq password file](https://www.postgresql.org/docs/18/libpq-pgpass.html) for the appropriate database names. For export you can instead use --prompt in an interactive terminal. Only the pg_dump child process receives the password through its environment. Use a private machine. A signed-in psql window cannot authenticate another process. Never transfer that file. The default local maintenance role is postgres. Override it with --user when needed.
 - On the receiving machine, have the administrator prepare roles referenced by the source grants, such as talentra_app and talentra_worker, with fresh local credentials or NOLOGIN until needed. A single database dump excludes cluster role definitions. The restore keeps ACLs and assigns ownership to the restoring role. Use a dedicated maintenance owner where possible. Review SECURITY DEFINER ownership, public execution permissions, database CONNECT privileges and runtime role restrictions before enabling the API. Never give the application the maintenance role.
 - Treat every archive as private, even when seeded. Check for actual people, external identity mappings, sessions, audit payloads and integration events before distribution. Keep workers disconnected from real external services. Only restore an archive from a trusted sender.
 
@@ -22,7 +22,7 @@ For a full handover, transfer the trusted database archive and repository revisi
 Use this option only while the source has exactly 3,100,000 benchmark applications. Complete the preparation above and stop all writers. The sender runs this command.
 
 ~~~powershell
-python scripts/team_snapshot.py export D:/Talentra-transfer/partial01 --bin D:/Downloads/postgres/bin --partial-applications 3100000
+python scripts/team_snapshot.py export D:/Talentra-transfer/partial01 --prompt --bin D:/Downloads/postgres/bin --partial-applications 3100000
 ~~~
 
 Transfer the completed folder and digest as described below. On the recipient machine, verify first and restore only after approval for the new local database.

@@ -1,6 +1,7 @@
 """Export, verify or restore the isolated Talentra laptop benchmark."""
 import argparse
 import hashlib
+from getpass import getpass
 import json
 import os
 from pathlib import Path
@@ -82,7 +83,9 @@ def main():
     parser.add_argument("--sha256", default="")
     parser.add_argument("--target", default="")
     parser.add_argument("--partial-applications", type=int, help="Explicit exact count for an unfinished local benchmark")
+    parser.add_argument("--prompt", action="store_true", help="Prompt locally for the export password")
     args = parser.parse_args()
+    require(not args.prompt or args.action == "export", "--prompt is for export only.")
     expected = args.partial_applications if args.partial_applications is not None else 5000000
     if args.partial_applications is not None:
         require(1000000 <= expected < 5000000, "Partial count must be in [1000000, 5000000).")
@@ -99,16 +102,22 @@ def main():
     local = dict(host="127.0.0.1", port=5432, user=args.user, connect_timeout=8)
     flags = ["-h","127.0.0.1","-p","5432","-U",args.user,"-w"]
 
+    dump_env = None
+
     def run(tool, *params):
         path = shutil.which(tool, path=args.bin)
         require(path, f"Cannot find {tool}. Specify --bin.")
-        result = subprocess.run([path,*params], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        result = subprocess.run([path,*params], env=dump_env if tool == "pg_dump" else None, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         require(result.returncode == 0, f"{tool} failed ({result.returncode}). Check roles, client version, disk and passfile.")
 
     archive, manifest = folder/"talentra.dump", folder/"manifest.json"
     if args.action == "export":
         require(not folder.exists(), "Choose a new export directory.")
         start = monotonic()
+        if args.prompt:
+            require(sys.stdin.isatty(), "Use an interactive terminal.")
+            local["password"] = getpass("Local PostgreSQL password (hidden): ")
+            dump_env = dict(os.environ, PGPASSWORD=local["password"])
         with psycopg.connect(dbname=SOURCE, **local) as conn:
             checks = evidence(conn, expected)
             snapshot = conn.execute("SELECT pg_export_snapshot()").fetchone()[0]

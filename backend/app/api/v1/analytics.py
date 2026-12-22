@@ -42,6 +42,7 @@ class AnalyticsMetrics(BaseModel):
     published_jobs: int
     applications: int
     unique_applicants: int
+    unique_joined_applicants: int
     joined: int
     applications_last_30_days: int
     applications_per_job: float
@@ -130,6 +131,8 @@ def get_analytics_overview(
                 (SELECT count(*) FROM visible_applications) AS applications,
                 (SELECT count(DISTINCT candidate_profile_id)
                    FROM visible_applications) AS unique_applicants,
+                (SELECT count(DISTINCT candidate_profile_id) FROM visible_applications
+                  WHERE application_status_key = 'application_status.joined') AS unique_joined_applicants,
                 (SELECT count(*) FROM visible_applications
                   WHERE application_status_key = 'application_status.joined') AS joined,
                 (SELECT count(*) FROM visible_applications

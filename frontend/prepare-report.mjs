@@ -61,6 +61,8 @@ function combine(files) {
           (k) => validCount(f.audit[k]),
         ) ||
         f.audit.applicants > data.total ||
+        f.audit.applicants > f.audit.profiles ||
+        Boolean(f.audit.applicants) !== Boolean(data.total) ||
         f.audit.missing > data.total ||
         f.audit.broken > data.total ||
         f.audit.unassigned > data.jobs

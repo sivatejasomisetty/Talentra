@@ -129,7 +129,7 @@ function Sources({ data }) {
     <section id="channels">
       <div className="tools">
         <h2>
-          Where hires <em>come from.</em>
+          Applications <em>by source.</em>
         </h2>
         <select
           aria-label="Submission period"
@@ -220,7 +220,8 @@ function Details({ data, view }) {
     ["Applications", m.applications],
     ["Unique applicants", m.unique_applicants],
     ["Applications per job", m.applications_per_job],
-    ["Joined", m.joined],
+    ["Applicants who joined", m.unique_joined_applicants],
+    ["Applications marked joined", m.joined],
     ["Last 30 days", m.applications_last_30_days],
     ["Median days to join", m.median_days_to_join],
   ];

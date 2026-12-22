@@ -21,6 +21,7 @@ export const validateOverview = (data) => {
     "published_jobs",
     "applications",
     "unique_applicants",
+    "unique_joined_applicants",
     "joined",
     "applications_last_30_days",
   ];
@@ -41,6 +42,12 @@ export const validateOverview = (data) => {
     data.data_quality.applications_missing_status_history < 0 ||
     data.metrics.published_jobs > data.metrics.total_jobs ||
     data.metrics.unique_applicants > data.metrics.applications ||
+    data.metrics.unique_joined_applicants > data.metrics.unique_applicants ||
+    data.metrics.unique_joined_applicants > data.metrics.joined ||
+    Boolean(data.metrics.joined) !== Boolean(data.metrics.unique_joined_applicants) ||
+    data.metrics.unique_applicants - data.metrics.unique_joined_applicants >
+      data.metrics.applications - data.metrics.joined ||
+    data.data_quality.applications_missing_status_history > data.metrics.applications ||
     data.metrics.joined > data.metrics.applications ||
     data.metrics.applications_last_30_days > data.metrics.applications
   ) {
@@ -193,6 +200,7 @@ export const previewData = {
     published_jobs: 124,
     applications: 2706,
     unique_applicants: 1840,
+    unique_joined_applicants: 65,
     joined: 68,
     applications_last_30_days: 374,
     applications_per_job: 14.55,

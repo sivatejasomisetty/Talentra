@@ -40,6 +40,8 @@ def create_app() -> FastAPI:
         token = correlation_id_var.set(cid)
         try:
             response = await call_next(request)
+            if request.url.path.startswith(("/api/", "/auth/")):
+                response.headers["Cache-Control"] = "no-store"
             response.headers["X-Correlation-Id"] = cid
             return response
         finally:
@@ -47,9 +49,27 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
 
+    browser_lib = Path(__file__).resolve().parents[1] / "node_modules/oidc-client-ts/dist/browser/oidc-client-ts.min.js"
+
+    @app.get("/auth/browser", include_in_schema=False)
+    def browser_config() -> dict[str, str]:
+        if not (settings.oidc_configured and settings.oidc_browser_client_id
+                and settings.oidc_issuer.startswith("https://") and browser_lib.is_file()):
+            return {}
+        return {"authority": settings.oidc_issuer, "client_id": settings.oidc_browser_client_id,
+                "audience": settings.oidc_audience}
+
+    @app.get("/auth/client.js", include_in_schema=False)
+    def browser_client() -> Response:
+        if not browser_lib.is_file():
+            return Response(status_code=404)
+        return FileResponse(browser_lib, media_type="application/javascript")
+
     @app.get("/analytics", include_in_schema=False)
     def analytics_dashboard() -> FileResponse:
         response = FileResponse(dashboard_path)
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
         response.headers["Cache-Control"] = "no-store"
         return response
 

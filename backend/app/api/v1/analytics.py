@@ -91,7 +91,13 @@ def get_analytics_overview(
     if not role_check:
         raise AuthorizationError("Your workspace role does not allow analytics access")
 
-    params = {"tenant_id": tenant_id}
+    # Public job discovery policies can also apply to a recruiter with a candidate profile.
+    assigned_only = session.execute(text("""
+        SELECT security.has_tenant_role(:tenant_id, 'recruiter')
+           AND NOT (security.has_tenant_role(:tenant_id, 'tenant_admin')
+                 OR security.has_tenant_role(:tenant_id, 'employer_admin'))
+    """), {"tenant_id": tenant_id}).scalar_one()
+    params = {"tenant_id": tenant_id, "assigned_only": assigned_only}
     metrics_row = session.execute(
         text(
             """
@@ -99,6 +105,7 @@ def get_analytics_overview(
                 SELECT id, job_status_key
                 FROM recruitment.job_requirement
                 WHERE tenant_id = :tenant_id
+                  AND (NOT :assigned_only OR security.is_assigned_job_member(id, tenant_id))
                   AND deleted_at IS NULL
             ),
             visible_applications AS (
@@ -158,7 +165,7 @@ def get_analytics_overview(
                 JOIN recruitment.application_status_event e
                   ON e.application_id = a.id
                  AND e.new_status_key = 'application_status.joined'
-                WHERE a.tenant_id = :tenant_id
+                WHERE a.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
                   AND j.deleted_at IS NULL
                 GROUP BY a.id, a.submitted_at
             ) AS joined
@@ -177,7 +184,7 @@ def get_analytics_overview(
             FROM recruitment.application a
             JOIN recruitment.job_requirement j
               ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id AND j.deleted_at IS NULL
+            WHERE a.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
             GROUP BY a.application_status_key
             ORDER BY value DESC, label
             """
@@ -193,7 +200,7 @@ def get_analytics_overview(
             FROM recruitment.application a
             JOIN recruitment.job_requirement j
               ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id
+            WHERE a.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
               AND j.deleted_at IS NULL
               AND a.submitted_at >= date_trunc('month', CURRENT_DATE) - interval '11 months'
             GROUP BY date_trunc('month', a.submitted_at)
@@ -228,6 +235,7 @@ def get_analytics_overview(
                    count(*) AS value
             FROM recruitment.job_requirement
             WHERE tenant_id = :tenant_id
+              AND (NOT :assigned_only OR security.is_assigned_job_member(id, tenant_id))
               AND job_status_key = 'job_status.published'
               AND deleted_at IS NULL
             GROUP BY employment_type_key
@@ -241,7 +249,8 @@ def get_analytics_overview(
             """
             SELECT split_part(job_status_key, '.', 2) AS label, count(*) AS value
             FROM recruitment.job_requirement
-            WHERE tenant_id = :tenant_id AND deleted_at IS NULL
+            WHERE tenant_id = :tenant_id
+              AND (NOT :assigned_only OR security.is_assigned_job_member(id, tenant_id)) AND deleted_at IS NULL
             GROUP BY job_status_key
             ORDER BY value DESC, label
             """
@@ -255,6 +264,7 @@ def get_analytics_overview(
                    count(*) AS value
             FROM recruitment.job_requirement
             WHERE tenant_id = :tenant_id
+              AND (NOT :assigned_only OR security.is_assigned_job_member(id, tenant_id))
               AND job_status_key = 'job_status.published'
               AND deleted_at IS NULL
             GROUP BY coalesce(nullif(btrim(city_name), ''), 'Location not specified')
@@ -271,6 +281,7 @@ def get_analytics_overview(
                    count(*) AS value
             FROM recruitment.job_requirement
             WHERE tenant_id = :tenant_id
+              AND (NOT :assigned_only OR security.is_assigned_job_member(id, tenant_id))
               AND job_status_key = 'job_status.published'
               AND deleted_at IS NULL
             GROUP BY job_category_key
@@ -287,7 +298,7 @@ def get_analytics_overview(
             FROM recruitment.application a
             JOIN recruitment.job_requirement j
               ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id AND j.deleted_at IS NULL
+            WHERE a.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
             GROUP BY a.application_source_key
             ORDER BY value DESC, label
             """
@@ -307,7 +318,7 @@ def get_analytics_overview(
             FROM recruitment.job_requirement j
             LEFT JOIN recruitment.application a
               ON a.job_requirement_id = j.id AND a.tenant_id = j.tenant_id
-            WHERE j.tenant_id = :tenant_id AND j.deleted_at IS NULL
+            WHERE j.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
             GROUP BY j.id, j.title, j.city_name, j.job_status_key
             ORDER BY applications DESC, j.title
             LIMIT 10
@@ -322,7 +333,7 @@ def get_analytics_overview(
             FROM recruitment.job_requirement j
             JOIN recruitment.job_skill js ON js.job_requirement_id = j.id
             JOIN master.skill s ON s.id = js.skill_id
-            WHERE j.tenant_id = :tenant_id
+            WHERE j.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
               AND j.job_status_key = 'job_status.published'
               AND j.deleted_at IS NULL
               AND js.is_required
@@ -340,7 +351,7 @@ def get_analytics_overview(
             FROM recruitment.application a
             JOIN recruitment.job_requirement j
               ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id
+            WHERE a.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
               AND j.deleted_at IS NULL
               AND NOT EXISTS (
                   SELECT 1

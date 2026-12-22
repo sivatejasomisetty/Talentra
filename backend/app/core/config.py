@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     db_pool_timeout: int = Field(default=30, ge=1)
     db_pool_recycle: int = Field(default=1800, ge=60)
 
+    oidc_browser_client_id: str = Field(default="")
     oidc_issuer: str = Field(default="")
     oidc_audience: str = Field(default="")
     oidc_jwks_url: str = Field(default="")

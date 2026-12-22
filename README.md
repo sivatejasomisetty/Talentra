@@ -172,7 +172,7 @@ Some tests use the demo IDs and are not designed to run after a large benchmark 
 
 ## 8. Live workspace analytics dashboard
 
-The dashboard is served by the private FastAPI backend at `/analytics`; it calls `GET /api/v1/analytics/overview` and does not ask users to export or upload files. The browser never receives `DATABASE_URL`. The host Talentra app must provide its authenticated session callback and selected tenant before opening the dashboard:
+The dashboard is served by the private FastAPI backend at `/analytics`; it calls `GET /api/v1/analytics/overview` and does not ask users to export or upload files. The browser never receives `DATABASE_URL`. For individual sign-in, follow the [team handoff guide](docs/team_access.md). An embedded host can also supply the session before the dashboard runs.
 
 ```javascript
 window.TALENTRA_AUTH = {
@@ -185,7 +185,7 @@ The endpoint verifies the OIDC bearer token, resolves its issuer/subject through
 
 When opened without the authenticated host integration (including directly as a `file://` page), the dashboard displays a conspicuous **Demo preview · not live** banner and internally defined synthetic chart values so the visual layout can be reviewed. Those preview values are not queried from or inserted into PostgreSQL and must never be reported as actual Talentra metrics.
 
-After setting local `DATABASE_URL`, OIDC issuer/audience/JWKS settings, and applying migrations plus app-role grants to an approved development database, start the API from the repository root with `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000` and open `http://127.0.0.1:8000/analytics`. The user's tenant membership is checked by `security.set_request_context`; the browser-provided tenant ID is not treated as identity proof. No live database query has been verified by this documentation.
+After setting local `DATABASE_URL`, OIDC issuer/audience/JWKS settings, and applying migrations plus app-role grants to an approved development database, start the API from the repository root with `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000` and open `http://127.0.0.1:8000/analytics`. The API checks active membership before calling `security.set_request_context`; the browser-provided tenant ID is not treated as identity proof. No live database query has been verified by this documentation.
 
 For offline benchmark analysis only, `benchmarks/analytics_snapshot.sql` remains available to export an aggregate snapshot. Verify the benchmark relationships first with:
 

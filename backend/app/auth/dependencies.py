@@ -2,13 +2,14 @@ from collections.abc import Generator
 from uuid import UUID
 
 from fastapi import Depends, Header, Request
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.auth.identity import resolve_internal_user_id
 from app.auth.oidc import OIDCTokenVerifier
 from app.auth.principal import Principal
 from app.core.config import Settings, get_settings
-from app.core.exceptions import AuthenticationError
+from app.core.exceptions import AuthenticationError, AuthorizationError
 from app.db.context import set_request_context
 from app.db.session import transaction_scope
 
@@ -45,8 +46,17 @@ def get_db_session(
 ) -> Generator[Session, None, None]:
     session_factory = getattr(request.app.state, "session_factory", None)
     with transaction_scope(session_factory) as session:
+        # All overview queries must observe the same committed loader batches.
+        if request.method == "GET":
+            session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
         user_id = principal.internal_user_id or resolve_internal_user_id(
             session, principal.issuer, principal.subject
         )
-        set_request_context(session, user_id, tenant_id or principal.tenant_id)
+        workspace = tenant_id or principal.tenant_id
+        if workspace and not session.execute(
+            text("SELECT security.is_tenant_member(:workspace, :actor)"),
+            {"workspace": workspace, "actor": user_id},
+        ).scalar_one():
+            raise AuthorizationError("Active workspace membership required")
+        set_request_context(session, user_id, workspace)
         yield session

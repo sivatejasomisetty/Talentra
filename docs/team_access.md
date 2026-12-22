@@ -1,0 +1,48 @@
+# Team access and benchmark handoff
+
+## Keep the large load local
+
+The docket calls for a laptop run with 1 million profiles, 100,000 jobs and 5 million applications. Keep the existing talentra_bench loader running alone. The larger 10 million profile and 100 million application case needs extrapolation. Share aggregate evidence with the team. Keep PostgreSQL on the private host.
+
+From a separate psql session in the repository root, connected to the local benchmark with an authorized role that can see the synthetic rows, run the following.
+
+```sql
+SELECT current_database(), current_user;
+\i benchmarks/load_progress.sql
+```
+
+Check the connection locally and omit connection details from evidence. The query probes one deterministic application ID per 50,000-row batch. Missing markers can reflect RLS. Old markers can reflect previous attempts. Even 100 visible markers cannot prove completeness. After the last insert, allow the loader to finish its visibility grants and both ANALYZE statements. Save the exit status.
+
+After completion, use the same authorized local session to run the read-only counts and record the scale-prefixed totals separately from the demo totals.
+
+```sql
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+\i benchmarks/row_counts.sql
+SELECT pg_database_size(current_database()) AS database_bytes;
+COMMIT;
+```
+
+For full integrity checks use the README benchmark validation workflow on a confirmed disposable test target with the demo prerequisites. It includes business tests that perform writes. Record the commit, counts, history coverage, failing checks and machine specifications. Collect top-ten query plans and p50/p95/p99, index comparisons, access and audit results, and a timed restore into a separate empty target before Gate 2 sign-off.
+
+## Give each teammate an account
+
+1. Use a small approved integration database for the team demo. Host FastAPI with private network access to PostgreSQL and an HTTPS address reachable by teammates. Keep the database URL in the API secret store. Use the restricted talentra_app role over TLS. Give maintainers individual infrastructure invitations through the owner. Use disposable branches for migration work.
+2. Verify V025 and the app grants including security.resolve_external_identity on the chosen target. The owner must confirm the project, branch, database and role before any provisioning. The current code performs no account creation on login.
+3. Register a public browser client in the team's identity provider. Enable authorization code with PKCE, fragment response mode, discovery and token endpoint CORS for the exact UI origin. Register the exact HTTPS origin plus /analytics as redirect URI. For local testing use http://127.0.0.1:8000/analytics if supported. Issue signed JWT access tokens for the configured API audience. The client sends the audience parameter and requests openid. Use a distinct browser client ID and API audience.
+4. Configure OIDC_BROWSER_CLIENT_ID, OIDC_ISSUER, OIDC_AUDIENCE, OIDC_JWKS_URL and DATABASE_URL in the backend environment. From backend, install the Python dependencies per its README, run npm ci and start python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 for local use. Keep node_modules/oidc-client-ts available at runtime. Disable logging of authorization headers, callback parameters and request bodies.
+5. Invite individuals through the provider. Through the approved provisioning workflow link each verified issuer and subject to one active identity.user_account. Never match accounts by display name or grant a role from a browser selection. Give workspace members their workspace UUID separately. The API verifies membership and permission on each request.
+6. Open /analytics and sign in. Without browser configuration the page provides synthetic preview only. The browser keeps the access token in memory. Refreshing the page or ending the local session clears local access. Sign out of the provider separately on shared machines.
+
+| Person | Link or assignment | Acceptance check |
+|---|---|---|
+| Student or candidate | Own candidate profile, campus affiliation where appropriate | Personal application count, no hiring access based on student status |
+| Gig worker | Own gig worker profile | Personal assignment count, no hiring access based on worker status |
+| Recruiter | Active membership, recruiter grant, active job team assignments | Assigned jobs only, including when also a candidate |
+| Hiring administrator | Active membership and employer_admin or tenant_admin | Authorized workspace aggregates only |
+| Placement officer | Active membership and placement_officer grant | Verify visibility with granted and ungranted records under RLS |
+
+Test a revoked member, an unlinked identity and a second tenant. Verify denied refresh clears old data. Revoke memberships, job assignments and provider access during offboarding. Personal counts reflect visible rows. Workspace registrations count active affiliations. The dashboard does not report global benchmark progress.
+
+## Checks without a database
+
+From backend run python -m pytest tests/unit -q and node tests/dashboard.cjs after npm ci with Chrome installed. The browser test uses a simulated API. Test the real provider callback, personal visibility, role matrix and simultaneous sessions on an approved disposable database before deployment.

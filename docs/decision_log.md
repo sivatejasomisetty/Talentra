@@ -111,3 +111,9 @@ The checked-in migrations include V001-V022. The ERD metadata and `talentra_sche
 **Status:** Implemented in the API and dashboard source. Migration V025 and runtime integration have not been applied or validated against a live database; the hosting Talentra app must supply the authenticated token callback and selected tenant.
 
 Module ownership uses the role labels in the docket, not named individuals: Phase 1 common modules are team-owned; Phase 2 assigns Administration to Member A, Organisation to Member B, and Gig to Member C; Phase 3 assigns Licences to A, Sourcing to B, and Subscriptions to C; Phase 4 items are team-owned. Replace those role labels only after the actual team confirms its assignments.
+
+## ADR-017 — Partial benchmark reporting and private application mart
+
+Local reporting uses aggregate counts by UTC day, source and status. Channel comparisons are illustrative because the seed couples source and status. V026 stores one fact per tenant and application without a person identifier. Composite keys prevent cross-tenant job references. Owner-only access and default-deny RLS keep the runtime API on authorized transactional data. Refresh publishes facts and snapshot time atomically.
+
+Run tests/application_mart.sql on a disposable demo database after runtime grants. For concurrency, hold a repeatable-read transaction open after refreshing the demo employer in session A. In session B refresh the same tenant under repeatable read and expect SQLSTATE 55P03. Roll back both. Commit two fresh refreshes with unchanged inputs and compare daily totals and job keys. Then change a job city and verify a single current job version remains. Measure refresh time and disk use before scheduling.

@@ -137,7 +137,7 @@ Use a **bridge** topology only if measured isolation, residency, or noisy-neighb
 
 ## 7. OLTP and analytics boundary
 
-The transactional schemas remain the source of truth. The current `analytics` schema contains read-only views over OLTP tables; it is **not** yet the docket's completed star schema with conformed dimensions, facts, slowly changing dimension keys, and refresh rules. Do not describe those analytical deliverables as complete until they are added and validated. Start with the docket KPI inventory, then choose batch snapshots/materialized views only where freshness and measured query cost justify them.
+V026 defines a private application star. Each fact references a UTC submission day, source, current status and tenant-qualified job version. The owner refreshes one tenant in a fresh repeatable-read transaction. The daily aggregate is a view over facts. Refresh scans the tenant, removes facts for deleted jobs and updates changed facts. Previous job attributes retain observed validity intervals. Refresh restates applications against the latest observed job version. Historical transitions remain in OLTP. Event facts, scheduling and incremental refresh are pending. No live V026 validation has been recorded.
 
 The private FastAPI dashboard endpoint provides live tenant-scoped aggregates from transactional tables. It must keep its OIDC identity resolution, role check, transaction-local context, and RLS-protected queries server-side. The candidate-registration metric counts active tenant affiliations; it is not a global login-registration count. This API is an operational dashboard, not the docket's analytical warehouse/star schema.
 

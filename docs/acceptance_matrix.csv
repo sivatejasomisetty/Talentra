@@ -24,5 +24,5 @@ India phone country-prefix rule,Account/profile owner,identity.user_account.phon
 Append-only outreach and restricted error-log reads,API runtime role,sourcing.outreach_event + security.error_event,scripts/create_app_role.sql + tests/audit_event_isolation.sql,Not yet runtime-verified: audit test stopped at the Tenant A visibility assertion before reaching these checks; Neon not used
 Subscription-period overlap,Licence owner,licensing.subscription_period exclusion constraint,tests/concurrency_and_integrity.sql,Constraint present; explicit overlap test pending
 Reserved keyword check,Team,PostgreSQL 18 identifier set,docs/rule_compliance.md,Not evidenced; run and record a schema-wide check
-Analytics star schema,Analytics owner,analytics dimensions + facts + refresh rules,docs/architecture.md,Not implemented; current analytics objects are OLTP-backed views
+Analytics star schema,Analytics owner,analytics dimensions + facts + refresh rules,docs/architecture.md,V026 application star and daily aggregate drafted; tests/application_mart.sql pending live validation; event facts and scheduling pending
 Timed backup and restore,Team,approved disposable database,Backup/restore log,No evidence found; not run here

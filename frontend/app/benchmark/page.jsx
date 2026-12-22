@@ -1,45 +1,11 @@
 "use client";
+import snapshot from "./results.json";
 import { useState } from "react";
 
 const number = (n) => n.toLocaleString("en-US");
 const dateKey = (ms) => new Date(ms).toISOString().slice(0, 10);
 const day = 86400000;
 const total = (rows) => rows.reduce((n, r) => n + r[3], 0);
-const validCount = (n) => Number.isSafeInteger(n) && n >= 0;
-
-function validate(data) {
-  if (
-    data.kind !== "talentra-scale-v1" ||
-    !Number.isFinite(Date.parse(data.at)) ||
-    !validCount(data.jobs) ||
-    !validCount(data.total) ||
-    !Array.isArray(data.cells) ||
-    (data.total > 0 && !data.jobs) ||
-    data.cells.length > 50000
-  )
-    throw Error();
-  const seen = new Set();
-  for (const row of data.cells) {
-    if (!Array.isArray(row) || row.length !== 4) throw Error();
-    const [date, source, status, n] = row;
-    const key = [date, source, status].join("|");
-    if (
-      typeof date !== "string" ||
-      dateKey(date) !== date ||
-      date > dateKey(data.at) ||
-      ![source, status].every(
-        (s) => typeof s === "string" && /^[a-z0-9_]{1,48}$/.test(s),
-      ) ||
-      !validCount(n) ||
-      !n ||
-      seen.has(key)
-    )
-      throw Error();
-    seen.add(key);
-  }
-  if (total(data.cells) !== data.total) throw Error();
-}
-
 function group(rows, index) {
   const counts = new Map();
   for (const row of rows)
@@ -78,6 +44,7 @@ function Breakdown({ title, rows, index, selected, set, color }) {
 }
 
 function Report({ data }) {
+  const [month, focus] = useState("");
   const [days, period] = useState(0),
     [source, channel] = useState(""),
     [status, stage] = useState("");
@@ -89,24 +56,39 @@ function Report({ data }) {
   const bySource = rows.filter((r) => !source || r[1] === source);
   const byStatus = rows.filter((r) => !status || r[2] === status);
   const selected = bySource.filter((r) => !status || r[2] === status);
-  const n = total(selected);
+  const filtered = month
+    ? selected.filter((r) => r[0].startsWith(month))
+    : selected;
+  const n = total(filtered);
+  const joined = total(filtered.filter((r) => r[2] === "joined"));
+  const inMonth = (rs) =>
+    month ? rs.filter((r) => r[0].startsWith(month)) : rs;
   const monthly = new Map();
   for (const [date, , , count] of selected) {
     const month = date.slice(0, 7);
     monthly.set(month, (monthly.get(month) || 0) + count);
   }
-  const months = [...monthly].sort(([a], [b]) => a.localeCompare(b));
+  const months = [...new Set(rows.map((r) => r[0].slice(0, 7)))]
+    .sort()
+    .map((m) => [m, monthly.get(m) || 0]);
+  const label = (m) =>
+    new Date(m + "-01T00:00:00Z").toLocaleDateString("en-US", {
+      month: "short",
+      year: "2-digit",
+      timeZone: "UTC",
+    });
   const max = Math.max(1, ...monthly.values());
   const clear = () => {
+    focus("");
     stage("");
     channel("");
   };
   return (
     <>
       <div className="tools">
-        <h2>
-          Application <em>activity.</em>
-        </h2>
+        <h1>
+          Hiring <em>pulse.</em>
+        </h1>
         <select
           aria-label="Submission dates"
           value={days}
@@ -136,36 +118,61 @@ function Report({ data }) {
           </div>
           <strong id="headline">{number(n)}</strong>
           <p>
-            Matching applications out of {number(data.total)} captured across{" "}
-            {number(data.jobs)} benchmark jobs.
+            {month ? label(month) : "Selected period"} · {number(joined)} marked
+            joined
           </p>
           <p className="caption">
-            {data.total < 5000000
-              ? "Partial load"
-              : data.total === 5000000
-                ? "Target count reached · integrity audit pending"
-                : "Above target · review counts"}{" "}
-            · {number(data.total)} / 5,000,000
+            {n
+              ? ((100 * joined) / n).toFixed(2) +
+                "% of this selection is at joined status."
+              : "No matching submissions."}
           </p>
         </div>
         <div className="plot">
-          <h2>By submission month</h2>
-          {months.length === 0 && <p>No applications in this selection.</p>}
-          {months.map(([month, count]) => (
-            <div className="comparison-row" key={month}>
-              <span>{month}</span>
-              <div>
-                <i style={{ width: (100 * count) / max + "%" }} />
-              </div>
-              <output>{number(count)}</output>
-            </div>
-          ))}
+          <div className="kicker">Applications by submission month</div>
+          <div className="months">
+            {months.map(([key, count], i) => (
+              <button
+                key={key}
+                title={label(key) + " · " + number(count)}
+                aria-label={label(key) + " · " + number(count)}
+                aria-pressed={key === month}
+                onClick={() => focus(key === month ? "" : key)}
+              >
+                <span>
+                  {count >= 1000 ? (count / 1000).toFixed(1) + "k" : count}
+                </span>
+                <i style={{ height: (count * 82) / max + "%" }} />
+                <small>{label(key).split(" ")[0]}</small>
+              </button>
+            ))}
+          </div>
+          <div className="caption">
+            Select a month to filter both breakdowns. Select it again to clear.
+          </div>
         </div>
       </section>
+      <div className="benchstats">
+        {[
+          [data.total, "Applications"],
+          [data.audit.applicants, "Distinct applicants"],
+          [data.jobs, "Jobs"],
+          [data.audit.profiles, "Candidate profiles"],
+        ].map(([value, title]) => (
+          <div key={title}>
+            <div className="kicker">{title}</div>
+            <strong>{number(value)}</strong>
+          </div>
+        ))}
+      </div>
+      <p className="caption">
+        Full snapshot · {number(data.total)} of 5,000,000 target applications ·{" "}
+        {((100 * data.total) / 5000000).toFixed(1)}% loaded
+      </p>
       <div className="grid charts">
         <Breakdown
           title="Current status"
-          rows={bySource}
+          rows={inMonth(bySource)}
           index={2}
           selected={status}
           set={stage}
@@ -173,7 +180,7 @@ function Report({ data }) {
         />
         <Breakdown
           title="Application source"
-          rows={byStatus}
+          rows={inMonth(byStatus)}
           index={1}
           selected={source}
           set={channel}
@@ -181,15 +188,15 @@ function Report({ data }) {
         />
       </div>
       <p className="caption">
-        Snapshot taken {new Date(data.at).toLocaleString()}. Dates are synthetic
-        submission dates. The generator assigns every joined application to
-        campus, so these figures cannot establish channel effectiveness.
+        Dates are synthetic submission dates. The generator assigns every joined
+        application to campus, so these figures cannot establish channel
+        effectiveness.
       </p>
     </>
   );
 }
 
-function Evidence({ data }) {
+function Evidence({ data, view }) {
   const [percentile, choose] = useState("p95");
   const audit = data.audit,
     timings = data.timings;
@@ -199,7 +206,7 @@ function Evidence({ data }) {
   const peak = rows[0]?.[percentile] || 1;
   return (
     <>
-      {audit && (
+      {view === "Integrity" && audit && (
         <section className="chart-card">
           <div className="tools">
             <h2>
@@ -223,7 +230,7 @@ function Evidence({ data }) {
           </div>
         </section>
       )}
-      {timings && (
+      {view === "Performance" && timings && (
         <section className="chart-card">
           <div className="tools">
             <h2>
@@ -249,6 +256,10 @@ function Evidence({ data }) {
               observation.
             </p>
           )}
+          <p className="slowest">
+            {rows[0].label} · {number(rows[0][percentile] / 1000)} s at{" "}
+            {percentile}
+          </p>
           {rows.map((r) => (
             <div key={r.label}>
               <p>{r.label}</p>
@@ -267,132 +278,50 @@ function Evidence({ data }) {
   );
 }
 
-function combine(files) {
-  const pulse = files.find((f) => f.kind === "talentra-scale-v1");
-  validate(pulse);
-  const data = { ...pulse, audit: null, timings: null };
-  for (const f of files) {
-    if (f === pulse) continue;
-    if (f.audit && !data.audit) {
-      if (
-        f.checked !== data.at ||
-        f.source !== "talentra_bench" ||
-        f.audit.applications !== data.total ||
-        f.audit.jobs !== data.jobs ||
-        !["profiles", "applicants", "unassigned", "broken", "missing"].every(
-          (k) => validCount(f.audit[k]),
-        ) ||
-        f.audit.applicants > data.total ||
-        f.audit.missing > data.total ||
-        f.audit.broken > data.total ||
-        f.audit.unassigned > data.jobs
-      )
-        throw Error();
-      data.audit = f.audit;
-    } else if (f.queries && !data.timings) {
-      if (
-        f.snapshot !== data.at ||
-        !validCount(f.runs) ||
-        f.runs < 5 ||
-        f.runs > 100 ||
-        !Array.isArray(f.queries) ||
-        f.queries.length > 12 ||
-        !f.queries.length
-      )
-        throw Error();
-      for (const [i, q] of f.queries.entries()) {
-        if (
-          typeof q.label !== "string" ||
-          !q.label.startsWith("Q" + String(i + 1).padStart(2, "0") + ":") ||
-          !Array.isArray(q.execution_ms) ||
-          q.execution_ms.length !== f.runs ||
-          !q.execution_ms.every((n) => Number.isFinite(n) && n >= 0)
-        )
-          throw Error();
-        const sorted = q.execution_ms.slice().sort((a, b) => a - b);
-        for (const p of [50, 95, 99]) {
-          const pos = ((sorted.length - 1) * p) / 100,
-            lo = Math.floor(pos);
-          const v =
-            sorted[lo] + (sorted[Math.ceil(pos)] - sorted[lo]) * (pos - lo);
-          if (
-            !Number.isFinite(q["p" + p]) ||
-            q["p" + p] < 0 ||
-            Math.abs(v - q["p" + p]) > 0.00051
-          )
-            throw Error();
-        }
-      }
-      data.timings = f;
-    } else throw Error();
-  }
-  return data;
-}
-
 export default function Benchmark() {
-  const [snapshot, set] = useState(null),
-    [message, say] = useState("");
-  async function read(e) {
-    const files = Array.from(e.target.files);
-    if (!files.length) return;
-    e.target.value = "";
-    set(null);
-    say("Reading capture…");
-    try {
-      if (files.length > 3 || files.some((f) => f.size > 4000000))
-        throw Error();
-      const data = combine(
-        await Promise.all(files.map(async (f) => JSON.parse(await f.text()))),
-      );
-      set(data);
-      say("");
-    } catch {
-      say(
-        "This capture is invalid or the totals disagree. Select a fresh local-pulse.json.",
-      );
-    }
-  }
+  const [view, select] = useState("Overview");
   return (
-    <main className="shell">
+    <main className="shell bench">
       <header className="topbar">
         <a className="wordmark" href="/">
+          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+            <path fill="#fa5426" d="M1 3h30v8H20v18h-8V11H1z" />
+            <path
+              d="M1 13h9v9a9 9 0 0 1-9-9m30 0h-9v9a9 9 0 0 0 9-9"
+              fill="currentColor"
+            />
+          </svg>
           talentra
         </a>
+        <nav id="tabs" aria-label="Benchmark sections">
+          {["Overview", "Integrity", "Performance"].map((name) => (
+            <button
+              key={name}
+              aria-pressed={view === name}
+              onClick={() => select(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </nav>
         <span className="report-badge demo">Synthetic benchmark</span>
       </header>
-      <div className="titleline">
-        <h1>
-          Benchmark <em>report.</em>
-        </h1>
+      <div className="stamp">
+        PostgreSQL snapshot ·{" "}
+        {new Date(snapshot.at).toLocaleString("en-GB", {
+          timeZone: "Asia/Kolkata",
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        })}{" "}
+        IST
       </div>
-      <p className="intro">
-        Explore a PostgreSQL snapshot on this device. The file stays in your
-        browser.
-      </p>
-      <div className="tools">
-        <label htmlFor="capture">
-          Open local-pulse.json with optional matching audit and timing files
-        </label>
-        <input
-          type="file"
-          multiple
-          id="capture"
-          accept=".json"
-          onChange={read}
-        />
+      <div hidden={view !== "Overview"}>
+        <Report data={snapshot} />
       </div>
-      <div role="status">{message}</div>
-      {snapshot ? (
-        <>
-          <Report data={snapshot} />
-          <Evidence data={snapshot} />
-        </>
-      ) : (
-        <p>
-          Choose an aggregate capture to see applications by source, current
-          status and submission month.
-        </p>
-      )}
+      <Evidence data={snapshot} view={view} />
     </main>
   );
 }

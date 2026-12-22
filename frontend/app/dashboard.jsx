@@ -453,8 +453,8 @@ function Personal({ user }) {
     </section>
   );
 }
-export default function Dashboard() {
-  const [data, show] = useState(previewData),
+export default function Dashboard({authenticatedOnly=false}) {
+  const [data, show] = useState(authenticatedOnly ? null : previewData),
     [message, say] = useState(""),
     [manager, configure] = useState(null),
     [user, signIn] = useState(null),
@@ -469,7 +469,7 @@ export default function Dashboard() {
       if (!response.ok) throw Error();
       const config = await response.json();
       if (!config.client_id) {
-        if (callback) throw Error();
+        if (callback || authenticatedOnly) throw Error();
         return;
       }
       const oidc = await import("oidc-client-ts");
@@ -573,6 +573,7 @@ export default function Dashboard() {
           </button>
         )}
       </header>
+      {authenticatedOnly && !user && <div className="titleline"><h1>Hiring <em>workspace.</em></h1><a className="secondary" href="/benchmark">Benchmark report</a></div>}
       {user && <Personal user={user} />}
       {user && (
         <form className="tools" onSubmit={load}>

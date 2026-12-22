@@ -322,3 +322,19 @@
 .slice[aria-pressed=true]{background:#e8e5fa;box-shadow:inset 3px 0 #5146cf;padding-left:10px}
 .slice span:first-child{text-transform:capitalize;overflow-wrap:anywhere}
 .slice span:last-child{text-align:right}
+
+.bench h1{margin-right:auto}
+.stamp{font:13px monospace;color:#625f5b;margin:22px 0 12px}
+.months{height:260px;display:flex;gap:1.2%;margin:12px 0;background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),#dedbd1 calc(25% - 1px),#dedbd1 25%)}
+.months button{display:flex;flex-direction:column;justify-content:end;align-items:center;gap:6px;flex:1;min-width:0;border:0;background:transparent;padding:0;font:12px monospace;color:#312e29}
+.months i{width:90%;background:#5449da;border-radius:4px 4px 0 0}
+.months button:hover i,.months button[aria-pressed=true] i{background:#ed5929}
+.months button[aria-pressed=true] span{font-weight:bold}
+.months small{font:13px Arial}
+.benchstats{display:grid;grid-template-columns:repeat(4,1fr);padding:24px 0 0;gap:18px}
+.benchstats strong{font:clamp(27px,2.7vw,44px) Arial;letter-spacing:-.055em}
+.slowest{font:32px Georgia;border-bottom:1px solid #333;padding:24px 0}
+.bench .feature{grid-template-columns:34% minmax(0,1fr);gap:3%}
+.bench #headline{font-size:clamp(44px,6vw,100px)}
+@media(max-width:1050px){.bench .feature{grid-template-columns:1fr;gap:20px}.benchstats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){.months button span{display:none}.months small{font-size:10px}.months{height:190px}.bench #headline{font-size:58px}.bench h1{width:100%}}

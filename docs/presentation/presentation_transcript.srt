@@ -1,0 +1,179 @@
+1
+00:00:00,000 --> 00:00:00,800
+Presenter: Now?
+
+2
+00:00:01,000 --> 00:00:02,300
+Reviewer: Yeah, it is visible now.
+
+3
+00:00:04,000 --> 00:00:06,600
+Presenter: These are the KPIs in hiring pipeline.
+
+4
+00:00:12,350 --> 00:00:12,900
+Reviewer: Okay.
+
+5
+00:00:21,700 --> 00:00:25,950
+Reviewer: Can you scroll up? Can you scroll up once, in hiring pipeline?
+
+6
+00:00:38,450 --> 00:00:40,900
+Reviewer: Okay. You can move to the next section.
+
+7
+00:00:46,750 --> 00:00:48,200
+Reviewer: Second one is…
+
+8
+00:00:48,200 --> 00:00:49,700
+Presenter: Candidates and search.
+
+9
+00:00:50,000 --> 00:00:51,300
+Unclear: [Brief indistinct speech.]
+
+10
+00:00:58,700 --> 00:00:59,200
+Reviewer: Okay.
+
+11
+00:01:04,360 --> 00:01:06,920
+Presenter: These are from employers and sourcing.
+
+12
+00:01:23,050 --> 00:01:23,500
+Reviewer: Okay.
+
+13
+00:01:53,670 --> 00:01:55,500
+Presenter: These are all the KPIs, sir.
+
+14
+00:01:56,000 --> 00:01:56,800
+Reviewer: Okay.
+
+15
+00:01:57,600 --> 00:02:00,500
+Presenter: And we have some modifications in the dashboard too.
+
+16
+00:02:02,200 --> 00:02:03,700
+Presenter: Shall I showcase it, sir? [Overlapping speech.]
+
+17
+00:02:03,700 --> 00:02:07,583
+Reviewer: What you can also do is, your KPIs are there, na? You can further
+
+18
+00:02:07,583 --> 00:02:11,467
+cluster down your KPIs as, what are the KPIs which will reflect
+
+19
+00:02:11,467 --> 00:02:15,350
+your business-related impact?
+
+20
+00:02:17,000 --> 00:02:18,000
+Presenter: Okay, okay, sir.
+
+21
+00:02:18,800 --> 00:02:23,100
+Reviewer: Like business… in this set of KPIs, what are all the business KPIs?
+
+22
+00:02:23,100 --> 00:02:27,400
+What are the financial KPIs? Non-financial KPIs, operational KPIs,
+
+23
+00:02:27,400 --> 00:02:31,700
+correct, na?
+
+24
+00:02:31,900 --> 00:02:33,270
+Presenter: Okay, sir.
+
+25
+00:02:34,580 --> 00:02:35,000
+Reviewer: Okay.
+
+26
+00:02:37,030 --> 00:02:37,400
+Presenter: Sir… [Pause.]
+
+27
+00:02:41,460 --> 00:02:43,300
+Reviewer: [Opening unclear] …able to see your screen.
+
+28
+00:02:43,300 --> 00:02:46,575
+Presenter: We are under data verification, sir, and these are some
+
+29
+00:02:46,575 --> 00:02:49,850
+modifications we have done in the dashboard.
+
+30
+00:02:54,580 --> 00:02:55,000
+Reviewer: Okay.
+
+31
+00:03:05,310 --> 00:03:05,900
+Presenter: And…
+
+32
+00:03:15,180 --> 00:03:17,540
+Presenter: These are the candidate analytics.
+
+33
+00:03:29,560 --> 00:03:31,400
+Presenter: And we still need to work on this, sir.
+
+34
+00:03:33,290 --> 00:03:33,600
+Reviewer: Okay.
+
+35
+00:03:37,720 --> 00:03:40,810
+Reviewer: I’m able to see the improvement from yesterday to today. You
+
+36
+00:03:40,810 --> 00:03:43,900
+yourself will be able to see it, correct?
+
+37
+00:03:44,200 --> 00:03:48,300
+Presenter: Yes, sir. Sir, is there any suggestions you need to add?
+
+38
+00:03:49,450 --> 00:03:55,180
+Reviewer: Correct. So what you can do is, you can give some sort of filtering
+
+39
+00:03:55,180 --> 00:04:00,910
+and sorting for the end user when he’s seeing the dashboard, na?
+
+40
+00:04:01,000 --> 00:04:01,500
+Presenter: Mm.
+
+41
+00:04:01,700 --> 00:04:07,300
+Reviewer: Like if you want to see data for a specific range. If you want to
+
+42
+00:04:07,300 --> 00:04:12,900
+see data only for last one month, last ten days…
+
+43
+00:04:13,000 --> 00:04:13,400
+Presenter: Mm.
+
+44
+00:04:13,550 --> 00:04:16,200
+Reviewer: …or last one year. Correct?
+
+45
+00:04:17,050 --> 00:04:18,930
+Presenter: Yes, sir. Okay, sir.

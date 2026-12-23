@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Talentra · KPI field guide</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:0 5vw 4rem;max-width:1460px;background:#f8f7f2;color:#1c1b18;font:16px/1.5 Arial,sans-serif}
+header,section,nav,summary,.tools{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #aaa89e;padding:17px 0}
+b.logo{font:bold 30px Arial;letter-spacing:-2px}b.logo i{color:#f0541d;font-style:normal}
+small,label,output{font:600 12px/1.6 monospace;letter-spacing:.04em;color:#545049;text-transform:uppercase}
+h1{font:normal clamp(44px,6vw,84px)/1 Georgia;letter-spacing:-.065em;margin:38px 0 18px}p{max-width:78ch}
+section{margin:24px 0 16px;align-items:stretch}section button{flex:1;text-align:left;min-width:145px;padding:12px;border:0;border-top:2px solid #bbb8ac;border-radius:0}
+section strong{display:block;font:34px Georgia}a{color:#5146cf}button,input,select{background:transparent;padding:10px 12px;border:1px solid #aaa89e;border-radius:4px;color:inherit;font:15px Arial;cursor:pointer}
+button:hover,summary:hover{background:#eeebe1}button[aria-pressed=true]{color:#fff;background:#5146cf;border-color:#5146cf}
+input{cursor:text}input,select{display:block;margin-top:6px;width:100%;max-width:100%}
+label{flex:1;min-width:150px}label:first-child{flex:1.5}.tools{align-items:end;margin:27px 0 16px}
+#scope{border-left:3px solid #ed5929;padding-left:14px}nav{justify-content:space-between;margin:22px 0}
+details{border-top:1px solid #c9c6ba}summary{padding:15px 0;cursor:pointer;list-style:none;display:grid;grid-template-columns:36px 1.4fr 1fr 125px 75px 20px}
+summary:after{content:'+';font:24px Georgia;color:#5146cf}details[open]>summary:after{content:'−'}
+summary span{font-size:14px;color:#5b5851}summary b{font-weight:600}summary time{font:13px monospace}
+em{color:#5146cf}article{padding:0 16px 18px 52px;overflow-wrap:anywhere}
+article p{margin:7px 0}code{font-size:14px}#key{font-size:14px;color:#55524c}
+#transcript{margin:30px 0}#transcript summary{grid-template-columns:1fr 24px;font:28px Georgia}
+#transcript div{padding:10px 0;display:grid;grid-template-columns:64px 105px 1fr;gap:10px;border-top:1px solid #dedbd2}
+@media(max-width:780px){summary{grid-template-columns:26px 1fr auto 16px;gap:8px}summary span{display:none}summary b{font-size:15px}article{padding-left:0}section button{min-width:100px;font-size:14px}#transcript div{display:block}#transcript b{margin:0 8px}label{min-width:130px}}
+@media print{.tools,nav,section{display:none}details{break-inside:avoid}#transcript{break-inside:auto}}
+</style>
+<header><b class="logo"><i>◩</i> talentra</b><small>Team review / 04:20 recording</small><a href="#transcript">Read transcript ↓</a></header>
+<h1>What to <em>measure.</em></h1>
+<p>At 02:03 the reviewer asks for business, financial, non-financial and operational groupings. At 03:49 he asks for filters and sorting, including 10 days, one month, one year and custom dates.</p>
+<p id="key">The names, timestamps and formulas follow the screen. Groups, scope, priorities and implementation rules are team proposals. Counts below are metrics in this guide, never production data.</p>
+<section id="groups" aria-label="Filter by KPI group"></section>
+<div class="tools">
+<label>Find a metric<input type="search" id="query" placeholder="Try offers or retention"></label>
+<label>Perspective<select id="role"><option value="">All roles</option></select></label>
+<label>Section<select id="area"><option value="">All sections</option></select></label>
+<label>Priority<select id="priority"><option value="">All priorities</option><option>First</option><option>Next</option></select></label>
+<label>Data<select id="state"><option value="">All inputs</option><option>Model</option><option>Partial</option><option>Gap</option></select></label>
+<label>Sort<select id="sort"><option value="id">Guide order</option><option value="name">Name</option><option value="priority">Priority</option><option value="state">Data readiness</option></select></label>
+</div>
+<p id="scope"></p>
+<p id="key2"><b>Model</b> · relevant schema exists, calculation unverified. <b>Partial</b> · a related measure differs. <b>Gap</b> · add evidence or attribution. Open a row for formulas and acceptance checks.</p>
+<nav><output id="count" aria-live="polite"></output><button id="reset">Reset filters</button><button id="expand">Expand all</button><button id="csv">Download selection ↓</button></nav>
+<div id="results"></div>
+<details id="transcript"><summary>Presentation transcript</summary><p>Lightly edited speech, approximate timestamps. Quick scrolling and long pauses omitted. The 50 numbered items were displayed visually.</p></details>
+<script>
+const data=[
+  {
+    "id": 1,
+    "name": "Stage conversion",
+    "section": "Hiring pipeline",
+    "time": "00:10",
+    "group": "Business",
+    "priority": "First",
+    "roles": "Recruiter; Company; Admin; Placement officer",
+    "state": "Model",
+    "formula": "Reached next stage ÷ reached this stage",
+    "source": "recruitment.application_status_event",
+    "rule": "Count distinct application IDs that reached both in order. Exclude skipped stages from that numerator and show skips separately."
+  },
+  {
+    "id": 2,
+    "name": "Time to fill",
+    "section": "Hiring pipeline",
+    "time": "00:10",
+    "group": "Operational",
+    "priority": "First",
+    "roles": "Recruiter; Company; Admin",
+    "state": "Model",
+    "formula": "Median days from posting to joining",
+    "source": "recruitment.job_requirement + application_status_event",
+    "rule": "Use published_at to first joined event per filled opening. Report application-to-join separately. Multiple positions require a declared opening rule."
+  },
+  {
+    "id": 3,
+    "name": "Fill rate",
+    "section": "Hiring pipeline",
+    "time": "00:10",
+    "group": "Business",
+    "priority": "First",
+    "roles": "Company; Admin",
+    "state": "Gap",
+    "formula": "Filled positions ÷ posted positions",
+    "source": "recruitment.job_requirement.positions_available + filled opening",
+    "rule": "Freeze posted capacity at publication. Link each fill to one opening. Track overfills explicitly."
+  },
+  {
+    "id": 4,
+    "name": "Offer-to-join rate",
+    "section": "Hiring pipeline",
+    "time": "00:10",
+    "group": "Business",
+    "priority": "First",
+    "roles": "Recruiter; Company; Admin; Placement officer",
+    "state": "Model",
+    "formula": "Joins ÷ offers made",
+    "source": "recruitment.application_status_event",
+    "rule": "Use distinct offered applications that later joined, divided by offered applications in the same cohort. Count repeat offers once under this definition."
+  },
+  {
+    "id": 5,
+    "name": "Shortlist rate",
+    "section": "Hiring pipeline",
+    "time": "00:10",
+    "group": "Business",
+    "priority": "First",
+    "roles": "Recruiter; Company; Admin; Placement officer",
+    "state": "Model",
+    "formula": "Shortlisted ÷ applications",
+    "source": "recruitment.application + application_status_event",
+    "rule": "Use first shortlist per application. Current shortlist status excludes candidates who progressed."
+  },
+  {
+    "id": 6,
+    "name": "Interview-to-offer rate",
+    "section": "Hiring pipeline",
+    "time": "00:10",
+    "group": "Business",
+    "priority": "First",
+    "roles": "Recruiter; Company; Admin; Placement officer",
+    "state": "Model",
+    "formula": "Offered ÷ interviewed",
+    "source": "recruitment.application_status_event",
+    "rule": "Require interview before offer. Confirm whether interview status means attended or merely scheduled."
+  },
+  {
+    "id": 7,
+    "name": "Offer acceptance rate",
+    "section": "Hiring pipeline",
+    "time": "00:10",
+    "group": "Business",
+    "priority": "Next",
+    "roles": "Recruiter; Company; Admin; Placement officer",
+    "state": "Gap",
+    "formula": "Accepted offers ÷ offers made",
+    "source": "Offer decision event required",
+    "rule": "Record issued offer ID, version, decision and time. Joining and accepting an offer are distinct events."
+  },
+  {
+    "id": 8,
+    "name": "Rejection rate",
+    "section": "Hiring pipeline",
+    "time": "00:17",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Recruiter; Company; Admin; Placement officer",
+    "state": "Model",
+    "formula": "Rejected ÷ applications",
+    "source": "recruitment.application_status_event",
+    "rule": "Count distinct applications reaching rejection. Separate withdrawals and report reopened cases."
+  },
+  {
+    "id": 9,
+    "name": "Time to first response",
+    "section": "Hiring pipeline",
+    "time": "00:17",
+    "group": "Operational",
+    "priority": "First",
+    "roles": "Recruiter; Company; Admin; Placement officer",
+    "state": "Model",
+    "formula": "Median time from submission to first status change",
+    "source": "recruitment.application + application_status_event",
+    "rule": "Ignore automatic initial applied events and unchanged statuses. Pair with unanswered count and age. This is a status change, not proof of communication."
+  },
+  {
+    "id": 10,
+    "name": "Applications per job",
+    "section": "Hiring pipeline",
+    "time": "00:17",
+    "group": "Business",
+    "priority": "First",
+    "roles": "Recruiter; Company; Admin",
+    "state": "Partial",
+    "formula": "Applications ÷ jobs posted",
+    "source": "recruitment.application + job_requirement",
+    "rule": "Use jobs first published in the selected window including zero-application jobs. The API currently divides by all visible jobs including drafts."
+  },
+  {
+    "id": 11,
+    "name": "Old open jobs",
+    "section": "Hiring pipeline",
+    "time": "00:17",
+    "group": "Operational",
+    "priority": "First",
+    "roles": "Recruiter; Company; Admin",
+    "state": "Model",
+    "formula": "Open jobs older than 30 days ÷ open jobs",
+    "source": "recruitment.job_requirement",
+    "rule": "At snapshot require published, unexpired, undeleted and remaining capacity. Use publication time. Historical open state requires snapshots."
+  },
+  {
+    "id": 12,
+    "name": "New registrations",
+    "section": "Candidates and search",
+    "time": "00:24",
+    "group": "Business",
+    "priority": "Next",
+    "roles": "Super admin",
+    "state": "Partial",
+    "formula": "Candidate registrations per month",
+    "source": "profile.candidate_profile.created_at",
+    "rule": "Count first profile creation once per person. Current active affiliation creation is a separate workspace statistic."
+  },
+  {
+    "id": 13,
+    "name": "Monthly active candidates",
+    "section": "Candidates and search",
+    "time": "00:24",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Super admin",
+    "state": "Model",
+    "formula": "Candidates with activity in the month",
+    "source": "profile.candidate_activity_event",
+    "rule": "Distinct candidates with qualifying human activity in UTC month. Publish the qualifying event list."
+  },
+  {
+    "id": 14,
+    "name": "30-day retention",
+    "section": "Candidates and search",
+    "time": "00:24",
+    "group": "Non-financial",
+    "priority": "First",
+    "roles": "Super admin",
+    "state": "Model",
+    "formula": "New candidates active around day 30 ÷ new candidates",
+    "source": "profile.candidate_profile + candidate_activity_event",
+    "rule": "Proposed exact UTC day 30. Exclude cohorts that have not finished day 30. Distinct retained people only."
+  },
+  {
+    "id": 15,
+    "name": "Profile completion",
+    "section": "Candidates and search",
+    "time": "00:24",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Candidate; Super admin",
+    "state": "Model",
+    "formula": "Candidates at 80% or higher ÷ all candidates",
+    "source": "profile.candidate_profile.profile_completion_score",
+    "rule": "Freeze score version and snapshot. For personal use show only own score and missing fields."
+  },
+  {
+    "id": 16,
+    "name": "Resume creation rate",
+    "section": "Candidates and search",
+    "time": "00:24",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Candidate; Super admin",
+    "state": "Model",
+    "formula": "Candidates with a resume ÷ all candidates",
+    "source": "profile.resume_document",
+    "rule": "Existence of at least one valid current resume per person. Multiple versions do not increase the count."
+  },
+  {
+    "id": 17,
+    "name": "Assessment completion",
+    "section": "Candidates and search",
+    "time": "00:24",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Candidate; Super admin",
+    "state": "Model",
+    "formula": "Completed ÷ started assessments",
+    "source": "profile.self_assessment",
+    "rule": "Cohort by started_at. One attempt per ID. Require completed_at on or after start."
+  },
+  {
+    "id": 18,
+    "name": "Search-to-apply rate",
+    "section": "Candidates and search",
+    "time": "00:24",
+    "group": "Business",
+    "priority": "First",
+    "roles": "Super admin",
+    "state": "Gap",
+    "formula": "Searches followed by application within 7 days ÷ searches",
+    "source": "profile.job_search_event + application attribution",
+    "rule": "Link search and matched job. Attribute each application once to its last eligible search. Count distinct converted searches after 7 complete days."
+  },
+  {
+    "id": 19,
+    "name": "Job alert conversion",
+    "section": "Candidates and search",
+    "time": "01:03",
+    "group": "Business",
+    "priority": "Next",
+    "roles": "Super admin",
+    "state": "Gap",
+    "formula": "Alerts leading to application ÷ alerts sent",
+    "source": "communication.notification_delivery + application attribution",
+    "rule": "Use sent job alerts and a traceable link to the same candidate and job. Choose and publish an attribution window."
+  },
+  {
+    "id": 20,
+    "name": "Blocking rate",
+    "section": "Candidates and search",
+    "time": "01:03",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Super admin",
+    "state": "Model",
+    "formula": "Candidates who blocked someone ÷ all candidates",
+    "source": "profile.blocked_party",
+    "rule": "Distinct blocking candidates in period. Separate current blocks from new actions. Suppress small groups and never disclose identities."
+  },
+  {
+    "id": 21,
+    "name": "New employers",
+    "section": "Employers and sourcing",
+    "time": "01:08",
+    "group": "Business",
+    "priority": "Next",
+    "roles": "Super admin",
+    "state": "Model",
+    "formula": "Employers registered per month",
+    "source": "organisation.organisation",
+    "rule": "Count employer organisations once at creation. Exclude branches and unrelated organisation types."
+  },
+  {
+    "id": 22,
+    "name": "Active employers",
+    "section": "Employers and sourcing",
+    "time": "01:08",
+    "group": "Business",
+    "priority": "Next",
+    "roles": "Super admin",
+    "state": "Model",
+    "formula": "Employers posting or hiring in month",
+    "source": "organisation.organisation + recruitment events",
+    "rule": "Union organisations with a publication or a joined event. Count each employer once per month."
+  },
+  {
+    "id": 23,
+    "name": "Repeat employer rate",
+    "section": "Employers and sourcing",
+    "time": "01:08",
+    "group": "Business",
+    "priority": "Next",
+    "roles": "Super admin",
+    "state": "Model",
+    "formula": "Earlier employers posting again ÷ earlier employers",
+    "source": "recruitment.job_requirement.published_at",
+    "rule": "Use previous calendar month posting employers as the denominator and their intersection with current month posters as numerator."
+  },
+  {
+    "id": 24,
+    "name": "Verification success rate",
+    "section": "Employers and sourcing",
+    "time": "01:08",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Admin; Super admin",
+    "state": "Model",
+    "formula": "Verified companies ÷ checked companies",
+    "source": "organisation.verification_event",
+    "rule": "Choose one latest completed decision per organisation and verification kind. Show pending separately."
+  },
+  {
+    "id": 25,
+    "name": "Verification time",
+    "section": "Employers and sourcing",
+    "time": "01:08",
+    "group": "Operational",
+    "priority": "Next",
+    "roles": "Admin; Super admin",
+    "state": "Gap",
+    "formula": "Median days to verify a company",
+    "source": "organisation.verification_event + request timestamp",
+    "rule": "Use verification submission to first verified decision. checked_at alone cannot establish submission time."
+  },
+  {
+    "id": 26,
+    "name": "Profile download rate",
+    "section": "Employers and sourcing",
+    "time": "01:08",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Recruiter; Company; Admin",
+    "state": "Model",
+    "formula": "Downloads ÷ profile views",
+    "source": "recruitment.profile_access_event",
+    "rule": "Count authorized download and view events. Raw ratio can exceed 100%. For conversion define unique viewed profiles later downloaded."
+  },
+  {
+    "id": 27,
+    "name": "Outreach response rate",
+    "section": "Employers and sourcing",
+    "time": "01:08",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Recruiter; Company; Consultant",
+    "state": "Model",
+    "formula": "Replies ÷ candidates contacted",
+    "source": "sourcing.outreach_event",
+    "rule": "Use distinct contacted people who replied ÷ distinct contacted people for a bounded campaign. Match reply to prior contact."
+  },
+  {
+    "id": 28,
+    "name": "Consultant acceptance rate",
+    "section": "Employers and sourcing",
+    "time": "01:08",
+    "group": "Business",
+    "priority": "Next",
+    "roles": "Company; Admin; Consultant",
+    "state": "Model",
+    "formula": "Accepted requests ÷ decided requests",
+    "source": "sourcing.consultant_engagement",
+    "rule": "Count decided invitations once as accepted or declined using decision time. Preserve original decision after revocation."
+  },
+  {
+    "id": 29,
+    "name": "Consultant placement rate",
+    "section": "Employers and sourcing",
+    "time": "01:23",
+    "group": "Business",
+    "priority": "Next",
+    "roles": "Company; Admin; Consultant",
+    "state": "Gap",
+    "formula": "Joins ÷ candidates sourced",
+    "source": "sourcing.sourced_candidate + attributed application",
+    "rule": "Link submission to an application and joined event on that job. Deduplicate by person and requisition under an agreed attribution rule."
+  },
+  {
+    "id": 30,
+    "name": "Gig acceptance rate",
+    "section": "Gig work",
+    "time": "01:28",
+    "group": "Business",
+    "priority": "First",
+    "roles": "Gig worker; Company; Admin",
+    "state": "Model",
+    "formula": "Accepted ÷ gig applications",
+    "source": "gig.gig_application + gig_assignment",
+    "rule": "Use distinct applications ever accepted with an assignment. Preserve a later cancellation separately."
+  },
+  {
+    "id": 31,
+    "name": "Gig completion rate",
+    "section": "Gig work",
+    "time": "01:28",
+    "group": "Operational",
+    "priority": "First",
+    "roles": "Gig worker; Company; Admin",
+    "state": "Model",
+    "formula": "Completed ÷ assignments",
+    "source": "gig.gig_assignment",
+    "rule": "Use assignments due by cutoff. Pair completion with cancellation and overdue counts. Verify external fulfilment."
+  },
+  {
+    "id": 32,
+    "name": "Average gig rating",
+    "section": "Gig work",
+    "time": "01:28",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Gig worker; Company",
+    "state": "Model",
+    "formula": "Sum of ratings ÷ rating count",
+    "source": "gig.gig_rating",
+    "rule": "Use one valid rating per assignment and direction. Show sample size, scale and missing rating count."
+  },
+  {
+    "id": 33,
+    "name": "Gig fill time",
+    "section": "Gig work",
+    "time": "01:28",
+    "group": "Operational",
+    "priority": "Next",
+    "roles": "Company; Admin",
+    "state": "Model",
+    "formula": "Median request-to-acceptance time",
+    "source": "gig.gig_request + gig_assignment",
+    "rule": "Use request created_at to first accepted assignment creation. For capacity above one show time to full capacity separately."
+  },
+  {
+    "id": 34,
+    "name": "Repeat gig worker rate",
+    "section": "Gig work",
+    "time": "01:38",
+    "group": "Business",
+    "priority": "Next",
+    "roles": "Company; Admin; Super admin",
+    "state": "Model",
+    "formula": "Workers with 2+ gigs ÷ workers with a gig",
+    "source": "gig.gig_assignment",
+    "rule": "Use distinct workers and completed assignments in the same period. Scope to authorised requester or platform aggregate."
+  },
+  {
+    "id": 35,
+    "name": "Favourite worker rehire rate",
+    "section": "Gig work",
+    "time": "01:38",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Company; Admin",
+    "state": "Gap",
+    "formula": "Gigs given to favourites ÷ accepted gigs",
+    "source": "gig.worker_list_entry + gig_assignment",
+    "rule": "The slide measures favourite share. For true rehire require a prior completion and favourite status at acceptance by the same requester."
+  },
+  {
+    "id": 36,
+    "name": "Blacklist rate",
+    "section": "Gig work",
+    "time": "01:38",
+    "group": "Non-financial",
+    "priority": "Next",
+    "roles": "Admin",
+    "state": "Model",
+    "formula": "Blacklisted workers ÷ active workers",
+    "source": "gig.worker_list_entry + gig_worker_profile",
+    "rule": "Use restricted active workers within the same requester scope and snapshot. Never publish a global worker blacklist."
+  },
+  {
+    "id": 37,
+    "name": "Net revenue",
+    "section": "Money",
+    "time": "01:43",
+    "group": "Financial",
+    "priority": "First",
+    "roles": "Billing admin; Admin",
+    "state": "Model",
+    "formula": "Payments − refunds",
+    "source": "billing.payment_order + billing.refund",
+    "rule": "Present as net collections by currency. Sum succeeded orders and processed refunds separately. Do not label wallet deposits earned revenue."
+  },
+  {
+    "id": 38,
+    "name": "Revenue per employer",
+    "section": "Money",
+    "time": "01:43",
+    "group": "Financial",
+    "priority": "Next",
+    "roles": "Billing admin; Admin",
+    "state": "Gap",
+    "formula": "Net revenue ÷ paying employers",
+    "source": "billing.payment_order + employer attribution",
+    "rule": "Map payers to actual employers first. Match currency, time and scope. A tenant may represent multiple organisations."
+  },
+  {
+    "id": 39,
+    "name": "Wallet recharge value",
+    "section": "Money",
+    "time": "01:43",
+    "group": "Financial",
+    "priority": "Next",
+    "roles": "Billing admin; Admin",
+    "state": "Model",
+    "formula": "Total successful recharges",
+    "source": "billing.wallet_ledger_entry + billing.wallet",
+    "rule": "Use confirmed recharge references only. Exclude credits for adjustments and refunds. Reverse compensations once."
+  },
+  {
+    "id": 40,
+    "name": "Credit usage",
+    "section": "Money",
+    "time": "01:43",
+    "group": "Financial",
+    "priority": "Next",
+    "roles": "Billing admin; Admin",
+    "state": "Model",
+    "formula": "Credits spent per month",
+    "source": "billing.wallet_ledger_entry",
+    "rule": "Sum magnitude of valid debit entries by unit. Subtract linked reversals once and keep credit units separate from money."
+  },
+  {
+    "id": 41,
+    "name": "Subscription renewal rate",
+    "section": "Money",
+    "time": "01:43",
+    "group": "Financial",
+    "priority": "First",
+    "roles": "Billing admin; Admin",
+    "state": "Model",
+    "formula": "Renewed ÷ due for renewal",
+    "source": "licensing.subscription_period",
+    "rule": "Use eligible expiring licences with a paid successor period. Define grace window and exclude immature renewals."
+  },
+  {
+    "id": 42,
+    "name": "Cancellation rate",
+    "section": "Money",
+    "time": "01:43",
+    "group": "Financial",
+    "priority": "Next",
+    "roles": "Billing admin; Admin",
+    "state": "Gap",
+    "formula": "Cancelled ÷ subscriptions active at period start",
+    "source": "licensing.subscription_period + cancellation event",
+    "rule": "Count only starting subscriptions cancelled during interval. Record actual cancellation time and distinguish expiry."
+  },
+  {
+    "id": 43,
+    "name": "Payment success rate",
+    "section": "Money",
+    "time": "01:43",
+    "group": "Financial",
+    "priority": "First",
+    "roles": "Billing admin; Admin",
+    "state": "Gap",
+    "formula": "Successful ÷ attempted payments",
+    "source": "billing.payment_order + provider attempts",
+    "rule": "Order success is a proxy. Require unique provider attempts for retries. Deduplicate callbacks and show pending."
+  },
+  {
+    "id": 44,
+    "name": "Refund rate",
+    "section": "Money",
+    "time": "01:43",
+    "group": "Financial",
+    "priority": "Next",
+    "roles": "Billing admin; Admin",
+    "state": "Model",
+    "formula": "Refunded amount ÷ collected amount",
+    "source": "billing.refund + payment_order",
+    "rule": "Use processed refund amounts linked to the same settled order cohort and currency. Include partial refunds once."
+  },
+  {
+    "id": 45,
+    "name": "Licence seat usage",
+    "section": "Platform and support",
+    "time": "01:48",
+    "group": "Operational",
+    "priority": "First",
+    "roles": "Admin; Billing admin",
+    "state": "Model",
+    "formula": "Seats allocated ÷ seats allowed",
+    "source": "licensing.licence + seat_allocation",
+    "rule": "At cutoff count live allocations against capacity of the same active licences. Aggregate as ratio of sums and flag excess."
+  },
+  {
+    "id": 46,
+    "name": "Device limit breaches",
+    "section": "Platform and support",
+    "time": "01:48",
+    "group": "Operational",
+    "priority": "Next",
+    "roles": "Admin; Super admin",
+    "state": "Gap",
+    "formula": "Blocked attempts per month",
+    "source": "licensing.registered_device + denial event",
+    "rule": "Count durable device-cap denials only. A rollback may lose a rejection log. Exclude invalid passwords."
+  },
+  {
+    "id": 47,
+    "name": "Failed login rate",
+    "section": "Platform and support",
+    "time": "01:53",
+    "group": "Operational",
+    "priority": "Next",
+    "roles": "Super admin",
+    "state": "Gap",
+    "formula": "Failed ÷ attempted logins",
+    "source": "Identity provider authentication events",
+    "rule": "Use independent authentication attempts with final outcomes. Do not infer failures from sessions or record credentials."
+  },
+  {
+    "id": 48,
+    "name": "Notification delivery rate",
+    "section": "Platform and support",
+    "time": "01:53",
+    "group": "Operational",
+    "priority": "Next",
+    "roles": "Admin; Super admin",
+    "state": "Model",
+    "formula": "Delivered ÷ sent",
+    "source": "communication.notification_delivery",
+    "rule": "Same sent cohort and channel. Deduplicate receipts and expose pending or unsupported delivery receipts separately."
+  },
+  {
+    "id": 49,
+    "name": "Ticket resolution time",
+    "section": "Platform and support",
+    "time": "01:53",
+    "group": "Operational",
+    "priority": "Next",
+    "roles": "Admin; Super admin",
+    "state": "Partial",
+    "formula": "Median time from opening to closing",
+    "source": "support.support_ticket",
+    "rule": "Use created_at to resolved_at only as a labelled proxy for closure. Include open ticket backlog and handle reopens."
+  },
+  {
+    "id": 50,
+    "name": "Sync failure rate",
+    "section": "Platform and support",
+    "time": "01:53",
+    "group": "Operational",
+    "priority": "Next",
+    "roles": "Super admin",
+    "state": "Model",
+    "formula": "Failed records ÷ records synced",
+    "source": "integration.sync_event",
+    "rule": "Define denominator as attempted records including failures. Count one final outcome per source record per run and direction. Require run attribution for retries."
+  }
+];
+const speech=[
+  [
+    "00:00",
+    "Presenter",
+    "Now?"
+  ],
+  [
+    "00:01",
+    "Reviewer",
+    "Yeah, it is visible now."
+  ],
+  [
+    "00:04",
+    "Presenter",
+    "These are the KPIs in hiring pipeline."
+  ],
+  [
+    "00:12",
+    "Reviewer",
+    "Okay."
+  ],
+  [
+    "00:22",
+    "Reviewer",
+    "Can you scroll up? Can you scroll up once, in hiring pipeline?"
+  ],
+  [
+    "00:38",
+    "Reviewer",
+    "Okay. You can move to the next section."
+  ],
+  [
+    "00:47",
+    "Reviewer",
+    "Second one is…"
+  ],
+  [
+    "00:48",
+    "Presenter",
+    "Candidates and search."
+  ],
+  [
+    "00:50",
+    "Unclear",
+    "[Brief indistinct speech.]"
+  ],
+  [
+    "00:59",
+    "Reviewer",
+    "Okay."
+  ],
+  [
+    "01:04",
+    "Presenter",
+    "These are from employers and sourcing."
+  ],
+  [
+    "01:23",
+    "Reviewer",
+    "Okay."
+  ],
+  [
+    "01:54",
+    "Presenter",
+    "These are all the KPIs, sir."
+  ],
+  [
+    "01:56",
+    "Reviewer",
+    "Okay."
+  ],
+  [
+    "01:58",
+    "Presenter",
+    "And we have some modifications in the dashboard too."
+  ],
+  [
+    "02:02",
+    "Presenter",
+    "Shall I showcase it, sir? [Overlapping speech.]"
+  ],
+  [
+    "02:03",
+    "Reviewer",
+    "What you can also do is, your KPIs are there, na? You can further cluster down your KPIs as, what are the KPIs which will reflect your business-related impact?"
+  ],
+  [
+    "02:17",
+    "Presenter",
+    "Okay, okay, sir."
+  ],
+  [
+    "02:19",
+    "Reviewer",
+    "Like business… in this set of KPIs, what are all the business KPIs? What are the financial KPIs? Non-financial KPIs, operational KPIs, correct, na?"
+  ],
+  [
+    "02:32",
+    "Presenter",
+    "Okay, sir."
+  ],
+  [
+    "02:34",
+    "Reviewer",
+    "Okay."
+  ],
+  [
+    "02:37",
+    "Presenter",
+    "Sir… [Pause.]"
+  ],
+  [
+    "02:41",
+    "Reviewer",
+    "[Opening unclear] …able to see your screen."
+  ],
+  [
+    "02:43",
+    "Presenter",
+    "We are under data verification, sir, and these are some modifications we have done in the dashboard."
+  ],
+  [
+    "02:54",
+    "Reviewer",
+    "Okay."
+  ],
+  [
+    "03:05",
+    "Presenter",
+    "And…"
+  ],
+  [
+    "03:15",
+    "Presenter",
+    "These are the candidate analytics."
+  ],
+  [
+    "03:29",
+    "Presenter",
+    "And we still need to work on this, sir."
+  ],
+  [
+    "03:33",
+    "Reviewer",
+    "Okay."
+  ],
+  [
+    "03:38",
+    "Reviewer",
+    "I’m able to see the improvement from yesterday to today. You yourself will be able to see it, correct?"
+  ],
+  [
+    "03:44",
+    "Presenter",
+    "Yes, sir. Sir, is there any suggestions you need to add?"
+  ],
+  [
+    "03:49",
+    "Reviewer",
+    "Correct. So what you can do is, you can give some sort of filtering and sorting for the end user when he’s seeing the dashboard, na?"
+  ],
+  [
+    "04:01",
+    "Presenter",
+    "Mm."
+  ],
+  [
+    "04:02",
+    "Reviewer",
+    "Like if you want to see data for a specific range. If you want to see data only for last one month, last ten days…"
+  ],
+  [
+    "04:12",
+    "Presenter",
+    "Mm."
+  ],
+  [
+    "04:13",
+    "Reviewer",
+    "…or last one year. Correct?"
+  ],
+  [
+    "04:17",
+    "Presenter",
+    "Yes, sir. Okay, sir."
+  ]
+];
+const scopes={
+'Candidate':'Your own profile, resume, assessments and applications. Show personal status and next steps instead of population ratios.',
+'Student':'Candidate permissions plus personal campus eligibility, consent and application status. No access to classmates.',
+'Recruiter':'Assigned jobs only. Explain delays using unanswered applications and the first real stage change.',
+'Company':'Employer administrator. Show this organisation’s vacancies, capacity, recruiting and gig outcomes.',
+'Admin':'Workspace administration. Only authorised modules and aggregates for the selected tenant.',
+'Super admin':'Platform operations. Aggregate monitoring only. Never assume blanket access to personal records.',
+'Consultant':'Accepted engagements only, with consent and block checks for every profile.',
+'Placement officer':'Only applications visible through active university grants. Do not duplicate the canonical application.',
+'Gig worker':'Personal applications, assignments and ratings. Keep requester lists private.',
+'Billing admin':'Billing scope only. Reconcile payments, refunds, wallet and licence usage by currency.',
+'Guest':'Public synthetic sample only. No private metrics or role grant.'
+};
+const $=id=>document.getElementById(id);
+const add=(parent,tag,txt)=>{const n=document.createElement(tag);n.textContent=txt;parent.append(n);return n};
+for(const r of Object.keys(scopes))add($('role'),'option',r);
+for(const r of new Set(data.map(d=>d.section)))add($('area'),'option',r);
+let group='',expanded=false,shown=[];
+function draw(){
+ const role=$('role').value, q=$('query').value.toLowerCase().trim(), sort=$('sort').value;
+ $('scope').textContent=scopes[role]||'Select a perspective to plan its landing page. This filter does not confer permissions.';
+ const base=data.filter(d=>(!role||d.roles.split('; ').includes(role==='Student'?'Candidate':role))&&
+  (!$('area').value||d.section===$('area').value)&&
+  (!$('priority').value||d.priority===$('priority').value)&&
+  (!$('state').value||d.state===$('state').value)&&
+  Object.values(d).join(' ').toLowerCase().includes(q));
+ $('groups').replaceChildren();
+ for(const g of ['','Business','Financial','Non-financial','Operational']){
+  const btn=add($('groups'),'button',g||'All groups');
+  add(btn,'strong',base.filter(d=>!g||d.group===g).length);
+  btn.setAttribute('aria-pressed',group===g);
+  btn.onclick=()=>{group=g;draw()};
+ }
+ shown=base.filter(d=>!group||d.group===group).sort((a,b)=>sort==='id'?a.id-b.id:a[sort].localeCompare(b[sort])||a.id-b.id);
+ $('count').textContent=shown.length+' of 50 metrics';
+ $('csv').disabled=!shown.length;
+ $('results').replaceChildren();
+ if(!shown.length)add($('results'),'p',role==='Guest'?scopes.Guest:'No matching metrics. Clear a filter to try again.');
+ for(const d of shown){
+  const row=add($('results'),'details','');row.open=expanded;
+  const head=add(row,'summary','');
+  for(const [tag,content] of [['small',String(d.id).padStart(2,'0')],['b',d.name],['span',d.section],['span',d.group],['time',d.time]])add(head,tag,content);
+  const body=add(row,'article','');
+  add(body,'small',d.priority+' / '+d.state+' / '+d.group+' / '+d.section);
+  add(body,'p',d.formula);add(body,'p',d.rule);add(body,'code',d.source);add(body,'p','Suggested views · '+d.roles);
+ }
+ $('expand').textContent=expanded?'Collapse all':'Expand all';
+}
+document.querySelectorAll('.tools input,.tools select').forEach(el=>el.oninput=draw);
+$('reset').onclick=()=>{group='';expanded=false;$('query').value='';document.querySelectorAll('select').forEach(el=>el.selectedIndex=0);draw()};
+$('expand').onclick=()=>{expanded=!expanded;draw()};
+$('csv').onclick=()=>{
+ const lines=[Object.keys(data[0]),...shown.map(d=>Object.values(d))].map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(','));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='talentra-kpis.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+for(const [time,voice,words] of speech){const r=add($('transcript'),'div','');add(r,'time',time);add(r,'b',voice);add(r,'span',words)}
+$('transcript').querySelector('summary').id='audio';
+document.querySelector('header a').onclick=()=>{$('transcript').open=true};
+draw();
+</script></html>

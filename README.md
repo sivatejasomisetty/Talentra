@@ -2,6 +2,8 @@
 
 This repository is a database-first implementation of the Talentra hackathon brief. It is designed for a **fresh PostgreSQL 18 database** and a small team building a modular monolith. It is not a finished production platform: real authentication, payment/KYC providers, external gig fulfilment, and a production-grade search service still need application code and provider credentials.
 
+**Team handoff** · [Restore the 3.1M archive, resume ingestion and submit work](docs/team_runbook.md) · [Remaining tasks](docs/remaining_tasks.md)
+
 ## 1. Start with the right database branch
 
 Because a teammate is inviting you to their Neon project:

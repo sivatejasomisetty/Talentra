@@ -27,16 +27,41 @@ def test_corrupt_transfer(tmp_path):
         snap.verify(archive, manifest, digest)
 
 
-def test_existing_database_stops_restore(tmp_path, monkeypatch):
+@pytest.mark.parametrize("target", [["--target", "talentra_restore_team"], ["--new-local-benchmark"]])
+def test_existing_database_stops_restore(tmp_path, monkeypatch, target):
     _, _, digest = package(tmp_path)
     monkeypatch.setattr(snap.sys, "argv", ["handoff", "restore", str(tmp_path),
-        "--sha256", digest, "--target", "talentra_restore_team"])
+        "--sha256", digest, *target])
     with patch.object(snap.shutil, "which", side_effect=lambda tool, path: tool), patch.object(
         snap.subprocess, "run", side_effect=[Mock(returncode=0), Mock(returncode=1)]
     ) as command:
         with pytest.raises(ValueError, match="createdb failed"):
             snap.main()
         assert [call.args[0][0] for call in command.call_args_list] == ["pg_restore", "createdb"]
+        assert command.call_args_list[-1].args[0][-1] == (
+            snap.SOURCE if target == ["--new-local-benchmark"] else target[-1])
+
+
+def test_new_laptop_restores_partial_and_validates(tmp_path, monkeypatch):
+    archive, manifest, digest = package(tmp_path)
+    data = json.loads(manifest.read_text())
+    data["evidence"] = {"partial_applications": 3100000}
+    manifest.write_text(json.dumps(data))
+    monkeypatch.setattr(snap.sys, "argv", ["handoff", "restore", str(tmp_path),
+        "--sha256", digest, "--new-local-benchmark", "--partial-applications", "3100000"])
+    with patch.object(snap.shutil, "which", side_effect=lambda tool, path: tool), patch.object(
+        snap.subprocess, "run", return_value=Mock(returncode=0)
+    ) as command, patch.object(snap.psycopg, "connect") as connect, patch.object(
+        snap, "evidence", return_value=data["evidence"]
+    ) as check:
+        snap.main()
+        listing, create, restore = [call.args[0] for call in command.call_args_list]
+        assert listing == ["pg_restore", "--list", str(archive)]
+        assert create[0] == "createdb" and create[-1] == snap.SOURCE
+        assert restore[-3:] == ["-d", snap.SOURCE, str(archive)]
+        assert "--single-transaction" in restore
+        assert connect.call_args.kwargs["dbname"] == snap.SOURCE
+        assert check.call_args.args[1] == 3100000
 
 
 def test_missing_final_grants_blocks_dump():

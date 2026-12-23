@@ -81,7 +81,10 @@ def main():
     parser.add_argument("--bin")
     parser.add_argument("--user", default="postgres")
     parser.add_argument("--sha256", default="")
-    parser.add_argument("--target", default="")
+    targets = parser.add_mutually_exclusive_group()
+    targets.add_argument("--target", default="")
+    targets.add_argument("--new-local-benchmark", action="store_true",
+                         help="Restore on a fresh laptop by creating talentra_bench. Fails if it already exists.")
     parser.add_argument("--partial-applications", type=int, help="Explicit exact count for an unfinished local benchmark")
     parser.add_argument("--prompt", action="store_true", help="Prompt locally for the export password")
     args = parser.parse_args()
@@ -94,7 +97,11 @@ def main():
     require(not folder.is_relative_to(ROOT), "Keep snapshots outside the repository.")
     require(re.fullmatch("[a-zA-Z_][a-zA-Z0-9_]*", args.user), "Invalid role name.")
     require(args.user not in ("talentra_app", "talentra_worker"), "Use a local maintenance role.")
-    if args.action == "restore":
+    if args.new_local_benchmark:
+        require(args.action == "restore", "--new-local-benchmark requires restore.")
+        # Always use createdb below. Never reuse a database, even after a failed restore.
+        args.target = SOURCE
+    elif args.action == "restore":
         check_target(args.target)
     for key in list(os.environ):
         if key.startswith("PG") and key != "PGPASSFILE":

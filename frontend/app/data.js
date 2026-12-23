@@ -53,6 +53,15 @@ export const validateOverview = (data) => {
   ) {
     throw new Error("The analytics API returned inconsistent totals.");
   }
+  const categories = data.category_months;
+  if (!Array.isArray(categories) || categories.some(r =>
+    !r || typeof r.label !== "string" || !r.label || !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.month) ||
+    !Number.isSafeInteger(r.value) || !Number.isSafeInteger(r.joined) ||
+    r.joined < 0 || r.joined > r.value) ||
+    new Set(categories.map(r => r.month + r.label)).size !== categories.length ||
+    categories.reduce((n,r)=>n+r.value,0) !== data.metrics.applications ||
+    categories.reduce((n,r)=>n+r.joined,0) !== data.metrics.joined)
+    throw Error("Category totals do not reconcile");
   const chartFields = [
     "applications_by_status",
     "applications_by_month",
@@ -206,6 +215,7 @@ export const previewData = {
     applications_per_job: 14.55,
     median_days_to_join: 18.5,
   },
+  category_months: [{ month: "2026-12", label: "Unclassified", value: 2706, joined: 68 }],
   applications_by_status: [
     { label: "applied", value: 850 },
     { label: "screening", value: 520 },

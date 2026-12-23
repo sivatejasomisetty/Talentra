@@ -20,6 +20,11 @@ class ChartPoint(BaseModel):
     value: int
 
 
+class CategoryMonth(ChartPoint):
+    month: str
+    joined: int
+
+
 class SourcePoint(ChartPoint):
     joined: int
     aged_applied: int
@@ -65,6 +70,7 @@ class AnalyticsOverview(BaseModel):
     jobs_by_status: list[ChartPoint]
     jobs_by_employment_type: list[ChartPoint]
     jobs_by_city: list[ChartPoint]
+    category_months: list[CategoryMonth]
     jobs_by_category: list[ChartPoint]
     top_skills_in_demand: list[ChartPoint]
     top_jobs_by_applications: list[TopJob]
@@ -286,6 +292,33 @@ def get_analytics_overview(
         ),
         params,
     ).mappings().all()
+    category_months = session.execute(
+        text("""
+            WITH classified AS MATERIALIZED (
+                SELECT j.id, j.tenant_id,
+                       CASE
+                         WHEN j.title ~* '(^|[^a-z])(hardware|firmware|embedded|electronics|pcb|vlsi|fpga)([^a-z]|$)' THEN 'Hardware'
+                         WHEN j.title ~* '(^|[^a-z])(data|ai|ml|machine learning|analytics)([^a-z]|$)' THEN 'Data & AI'
+                         WHEN j.title ~* '(^|[^a-z])(software|developer|backend|frontend|full[ -]?stack|devops|sde|programmer)([^a-z]|$)' THEN 'Software'
+                         WHEN j.title ~* '(^|[^a-z])(designer|ux|ui)([^a-z]|$)' THEN 'Design'
+                         WHEN j.title ~* '(^|[^a-z])(finance|financial|accountant|audit)([^a-z]|$)' THEN 'Finance'
+                         WHEN j.title ~* '(^|[^a-z])(sales|business development)([^a-z]|$)' THEN 'Sales'
+                         WHEN j.title ~* '(^|[^a-z])(operations|logistics|supply chain)([^a-z]|$)' THEN 'Operations'
+                         ELSE 'Unclassified'
+                       END AS label
+                FROM recruitment.job_requirement j
+                WHERE j.tenant_id = :tenant_id AND j.deleted_at IS NULL
+                  AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
+            )
+            SELECT to_char(a.submitted_at AT TIME ZONE 'UTC', 'YYYY-MM') AS month,
+                   j.label, count(*) AS value,
+                   count(*) FILTER (WHERE a.application_status_key = 'application_status.joined') AS joined
+            FROM recruitment.application a
+            JOIN classified j ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
+            WHERE a.tenant_id = :tenant_id
+            GROUP BY 1, 2 ORDER BY 1, 2
+        """), params,
+    ).mappings().all()
     category_rows = session.execute(
         text(
             """
@@ -396,6 +429,7 @@ def get_analytics_overview(
         "jobs_by_status": _chart_rows(job_status_rows),
         "jobs_by_employment_type": _chart_rows(employment_rows),
         "jobs_by_city": _chart_rows(city_rows),
+        "category_months": [dict(row) for row in category_months],
         "jobs_by_category": _chart_rows(category_rows),
         "top_skills_in_demand": _chart_rows(skill_rows),
         "top_jobs_by_applications": [

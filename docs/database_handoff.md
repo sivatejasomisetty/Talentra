@@ -1,5 +1,7 @@
 # Transfer the Talentra benchmark
 
+**Continuing ingestion on a teammate's laptop?** Use the [fresh laptop runbook](team_runbook.md). The restore examples below create review copies. The loader and reports require a separate, fresh local `talentra_bench`.
+
 ## Choose what to share
 
 For judges and teammates exploring the numbers, open the [deployed dashboard](vercel_deployment.md) at `/benchmark`, select a date range, source and status, then use **Copy view link**. Localhost links only work on your machine. Everyone sees the published synthetic snapshot. The numbers update on a new build. Keep customer data out of this public report.

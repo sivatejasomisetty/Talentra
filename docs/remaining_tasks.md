@@ -1,0 +1,36 @@
+# Talentra delivery checklist
+
+Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
+
+## Before the hackathon demo
+
+### Scale and recovery
+
+- [ ] Have one maintainer follow the [handoff guide](database_handoff.md) on an approved fresh destination. Record restore time, count checks, schema version, roles, RLS and API smoke results. The 3.1M archive passed digest and listing checks. It has zero final benchmark visibility grants.
+- [ ] When approved, resume the original local benchmark after prefix verification. The last snapshot has 1M profiles, 100k jobs and 3.1M applications. Finish 1.9M applications and verify 1,000 grants. Regenerate all reports and take a new full backup.
+- [ ] Investigate Q05 recruiter job counts first. Saved partial-run p95 was 73,051 ms over five runs. Capture plans with buffers, compare identical inputs before and after changes, and check that fast queries return representative rows.
+- [ ] Publish all 12 full-scale latency distributions, plans, table and index sizes and assumptions for extrapolating to 10M profiles, 1M jobs and 100M applications in [benchmark results](benchmark_results.md).
+
+### Security and workflows
+
+- [ ] Map the 12 recorded local QA steps on talentra_restore_qa through V026 to assertions. The capture records execution, including audit, RLS, gig, campus and application mart scripts. Confirm actual runtime roles and cover any missing denials for cross-tenant access, unassigned recruiters, profile creation, blocking, consultant engagement and university grants.
+- [ ] Verify gig function execution, restricted error logs, global audit visibility and append-only permissions as the runtime role. Capture independent concurrent sessions for gig capacity and overlap, wallet retries, subscription overlap and device limits.
+- [ ] Resolve the India phone prefix validation gap and document the agreed reapplication cooldown.
+
+### API and demo
+
+- [ ] Confirm the live database integration test runs. Configure the identity provider and verify individual logins, role boundaries, shared workspace links, logout and authenticated refresh against FastAPI.
+- [ ] Choose an authoritative shared database and private API host. Deploy the [Next.js project](vercel_deployment.md) separately from ChartDB. Verify from a teammate's machine. Keep the public simulation, measured benchmark and private workspace distinct.
+- [ ] Demonstrate a permitted action and a denied action. Reconcile visible totals with SQL for that actor. Count distinct people separately from applications.
+
+### Documentation and judging
+
+- [ ] Reconcile stale statuses in the README, compliance report and matrix. Repair CSV rows with unquoted commas. Link each result to a test or artifact with database, revision and date.
+- [ ] Audit V001–V026 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.
+- [ ] Confirm missing KPI and recovery targets, the meaning of “minimum 7”, and outstanding policy decisions with organisers. Rehearse the 5–7 minute demo.
+
+## Production follow-up
+
+- [ ] Define mart refresh scheduling, freshness checks, event facts and reconciliation. V026 already defines an application fact and dimensions.
+- [ ] If a more representative benchmark is needed, build a separate versioned seed with consistent event histories. Preserve existing measurements.
+- [ ] Verify provider integrations for payments, KYC, notifications, gig fulfilment and resume storage. Establish backup retention, restore drills, monitoring and alerting.

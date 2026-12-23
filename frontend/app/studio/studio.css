@@ -1,0 +1,315 @@
+.studio {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  min-height: 100vh;
+  background: #f7f6f1;
+  color: #242135;
+  font: 15px/1.5 system-ui;
+}
+.studio > div {
+  padding: 0 3vw 40px;
+  min-width: 0;
+}
+.studio > nav {
+  background: #17162c;
+  color: #eceafb;
+  padding: 22px 14px;
+}
+.studio > nav a {
+  display: block;
+  padding: 11px 14px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 7px;
+}
+.studio > nav a:first-child {
+  font: 700 34px Georgia;
+  letter-spacing: -2px;
+  margin-bottom: 30px;
+}
+.studio > nav span {
+  color: #ff7048;
+}
+.studio > nav a:hover,
+.studio > nav a[aria-current] {
+  background: #584ad2;
+  color: white;
+}
+.studio > nav small {
+  display: block;
+  margin: 34px 14px 10px;
+  color: #b7b5ce;
+  font: 12px monospace;
+  letter-spacing: 2px;
+}
+.studio header,
+.catTools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.studio header {
+  justify-content: space-between;
+  border-bottom: 1px solid #cecbd7;
+  padding: 23px 0;
+}
+.studio header span {
+  font: 13px monospace;
+  color: #52469e;
+}
+.catPanel,
+.catalog {
+  margin: 34px 0;
+  min-width: 0;
+  color: #232238;
+  font: 14px/1.45 system-ui;
+}
+.catPanel h2,
+.catalog h2 {
+  font: normal clamp(31px, 3vw, 54px)/1.1 Georgia;
+  letter-spacing: -1.5px;
+  margin: 0 auto 12px 0;
+}
+.catPanel h3,
+.catalog h3 {
+  font: 600 18px system-ui;
+  margin: 0 auto 0 0;
+  overflow-wrap: anywhere;
+}
+.catPanel p,
+.catalog p {
+  color: #625f73;
+  margin: 10px 0 20px;
+  overflow-wrap: anywhere;
+}
+.catPanel button,
+.catPanel select,
+.catalog :is(input, button, select) {
+  background: white;
+  color: #27233e;
+  border: 1px solid #cfccda;
+  border-radius: 6px;
+  padding: 9px;
+  font: inherit;
+  cursor: pointer;
+}
+.catStats,
+.catGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 22px 0;
+}
+.catStats > div,
+.catGrid article {
+  background: white;
+  border: 1px solid #e0dde6;
+  border-radius: 12px;
+  padding: clamp(14px, 1.5vw, 28px);
+  min-width: 0;
+}
+.catStats > div:first-child {
+  background: #5042c4;
+  color: white;
+}
+.catStats strong {
+  display: block;
+  font-size: clamp(22px, 2.45vw, 44px);
+  letter-spacing: -1px;
+  font-weight: 530;
+  line-height: 1.5;
+}
+.catGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.catPanel .catBar {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 28% 1fr 23%;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  border: 0;
+  padding: 12px 5px;
+  overflow-wrap: anywhere;
+}
+.catBar b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.catBar span:nth-child(2) {
+  background: #f2f1f7;
+  border-radius: 4px;
+}
+.catBar i {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+}
+.catPanel button:hover,
+.catPanel button[aria-pressed="true"] {
+  background: #eae8ff;
+  color: #37309d;
+}
+.catDates {
+  display: flex;
+  overflow: auto;
+}
+.catDates button {
+  flex: 1;
+  padding: 6px 0;
+  min-width: 19px;
+  font: 12px monospace;
+  border: 0;
+}
+.catGrid svg {
+  width: 100%;
+  display: block;
+  margin: 26px 0 0;
+}
+.trendRead {
+  color: #5146cf;
+  font: 600 20px monospace;
+}
+.atlas {
+  display: grid;
+  grid-template-columns: 20% minmax(0, 1fr) 22%;
+  gap: 15px;
+  background: #17162c;
+  color: white;
+  padding: 18px;
+  border-radius: 12px;
+}
+.atlas > * {
+  min-width: 0;
+}
+.atlas p,
+.atlas small {
+  color: #bfbcd9;
+}
+.atlas small {
+  display: block;
+  margin: 6px 0;
+  font: 12px monospace;
+}
+.atlas aside > div,
+.atlas > section {
+  max-height: 510px;
+  overflow: auto;
+}
+.atlas aside :is(input, select, button) {
+  width: 100%;
+  margin-bottom: 5px;
+  text-align: left;
+}
+.atlas button {
+  color: #eeeefa;
+  background: #282742;
+  border: 1px solid #454460;
+  font: 12px monospace;
+  overflow-wrap: anywhere;
+}
+.atlas button:hover,
+.atlas button[aria-pressed="true"] {
+  background: #5749ca;
+}
+.atlas > section div {
+  padding: 10px 0;
+  border-bottom: 1px solid #44405b;
+  overflow-wrap: anywhere;
+  font: 13px monospace;
+}
+.atlas > section small {
+  color: #73ddc4;
+}
+.network {
+  height: 390px;
+  position: relative;
+  background: radial-gradient(#373653 1px, transparent 1px) 0 0/16px 16px;
+}
+.network svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.network button,
+.network strong {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 31%;
+  padding: 9px 4px;
+}
+.network strong {
+  left: 50%;
+  top: 50%;
+  background: #5548ce;
+  border-radius: 6px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.atlas summary {
+  cursor: pointer;
+  padding-top: 16px;
+}
+@media (max-width: 1100px) {
+  .studio {
+    display: block;
+  }
+  .studio > nav {
+    display: flex;
+    align-items: center;
+    overflow: auto;
+    white-space: nowrap;
+    padding: 8px;
+  }
+  .studio > nav small {
+    display: none;
+  }
+  .studio > nav a:first-child {
+    margin: 0;
+    font-size: 26px;
+  }
+  .atlas {
+    grid-template-columns: 1fr;
+  }
+  .atlas aside > div {
+    max-height: 115px;
+  }
+}
+@media (max-width: 810px) {
+  .catStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .catGrid {
+    grid-template-columns: 1fr;
+  }
+  .network {
+    height: 480px;
+  }
+  .network button {
+    font-size: 11px;
+  }
+  .atlas {
+    padding: 10px;
+  }
+  .catPanel {
+    font-size: 13px;
+  }
+}
+@media print {
+  .studio {
+    display: block;
+  }
+  .studio > nav,
+  .catTools button {
+    display: none;
+  }
+  .catPanel {
+    print-color-adjust: exact;
+  }
+  .catGrid article {
+    break-inside: avoid;
+  }
+}

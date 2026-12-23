@@ -1,4 +1,5 @@
 "use client";
+import Categories from "./studio/categories";
 import { Mix, Share } from "./visuals";
 import { useState, useEffect } from "react";
 import { previewData, validateOverview } from "./data";
@@ -424,6 +425,7 @@ function Reports({ data }) {
       <div hidden={view !== "sources"}>
         <Sources data={data} />
       </div>
+      {view === "demand" && <Categories key={data.snapshot_at} rows={data.category_months} />}
       <Details data={data} view={view} />
     </>
   );

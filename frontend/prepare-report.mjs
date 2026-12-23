@@ -152,4 +152,28 @@ if (names.some((n) => existsSync(file(n)))) {
   writeFileSync(output + ".tmp", JSON.stringify(safe));
   renameSync(output + ".tmp", output);
   console.log("Verified benchmark aggregates", safe.total, safe.at);
-} else if (!existsSync(output)) throw Error("Missing benchmark release");
+} else {
+  if (!existsSync(output)) throw Error("Missing benchmark release");
+  // Deployment builds have the reviewed aggregate release but no local captures.
+  const release = JSON.parse(readFileSync(output, "utf8"));
+  validate({ ...release, kind: "talentra-scale-v1" });
+  const { audit, timings } = release;
+  if (
+    !audit ||
+    !["profiles", "applicants", "missing", "broken", "unassigned"].every(
+      (key) => validCount(audit[key]),
+    ) ||
+    audit.applicants > Math.min(release.total, audit.profiles) ||
+    Boolean(audit.applicants) !== Boolean(release.total) ||
+    Math.max(audit.missing, audit.broken) > release.total ||
+    audit.unassigned > release.jobs
+  ) throw Error("Invalid benchmark audit totals");
+  if (
+    !validCount(timings?.runs) || timings.runs < 5 || timings.runs > 100 ||
+    !Array.isArray(timings.queries) || timings.queries.length !== 12 ||
+    timings.queries.some((q) => !q || typeof q.label !== "string" ||
+      !q.label.trim() || ![q.p50, q.p95, q.p99].every(Number.isFinite) ||
+      q.p50 < 0 || q.p50 > q.p95 || q.p95 > q.p99)
+  ) throw Error("Invalid benchmark timing summary");
+  console.log("Verified saved benchmark", release.total, release.at);
+}

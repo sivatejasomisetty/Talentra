@@ -1,0 +1,28 @@
+# Talentra analytics walkthrough
+
+Open **Analytics** at `/insights`. The 50 IDs follow the [presentation register](presentation/kpi_register.csv). The supplied 12-page docket references a Section 8 list that is absent from that copy. Confirm the final KPI list with the organizers before claiming complete coverage.
+
+## Show a decision
+
+1. Open Offer-to-join rate. Inspect one weekly point against the prior window. A missing point means there were no eligible observations. A zero means there were observations and no successes.
+2. Compare the five source bars and the denominators beside them. Recent submission cohorts have had less time to join. Check start dates before interpreting a decline as a sourcing problem.
+3. Search for retention and switch between 30 and 90 days. Day 30 requires 30 elapsed days. Only mature registrations contribute.
+4. Choose Financial, then Net collections. Reconcile gross payments less refunds and export the filtered CSV. The amount measures cash flow. Revenue recognition needs separate accounting rules.
+5. Open calculation notes to review the proposed source and outstanding evidence for any KPI. Use the benchmark link for the separate measured synthetic database capture.
+
+## Evidence and delivery
+
+The demonstration uses 365 deterministic UTC days anchored to the release date. Hiring stages and channel counts come from the overview scenario. Other inputs, including operational snapshots, monetary values and duration histograms, are illustrative. They do not model a reconciled transaction ledger. Role selection narrows the catalog only. This public route never reads private workspace records.
+
+| Docket item | What the demonstration shows | Required for live reporting |
+| --- | --- | --- |
+| B49 | Metric inputs, measures and aggregation rules | Validate fact grain and event uniqueness against each source |
+| B52 | Dates, acquisition source and impact groups | Resolve historical dimension keys and ownership |
+| B55 | Channel totals reconcile to cohort totals | Validate joins and visibility grants without multiplying applications |
+| B58 | Report cutoff and comparison windows | Implement refresh watermarks, replay, late corrections and reconciliation |
+
+A live implementation needs authenticated, tenant-scoped aggregates. Confirm permissions separately for each actor. Suppress unavailable measures until validated. Keep the simulation and database capture separate. No warehouse migration or scheduled refresh is included.
+
+## Checks
+
+From the repository root run `node --test frontend/insights.test.mjs frontend/release.test.mjs` and `node frontend/analytics-check.mjs`. Build and start the Next.js app, set `TEST_ORIGIN` to its local origin, then run `node backend/tests/insights.cjs`, `node backend/tests/studio.cjs` and `node backend/tests/next-dashboard.cjs`.

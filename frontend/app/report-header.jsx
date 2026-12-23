@@ -1,5 +1,6 @@
 const sections = [
   ["Overview", "/"],
+  ["Analytics", "/insights"],
   ["Job categories", "/studio"],
   ["Schema explorer", "/studio?view=schema"],
   ["Sign in", "/login"],

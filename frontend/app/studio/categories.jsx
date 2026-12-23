@@ -4,15 +4,6 @@ import "./studio.css";
 
 const fmt = (n) => n.toLocaleString("en-US");
 const pct = (n, d) => (d ? ((100 * n) / d).toFixed(2) + "%" : "—");
-const colors = [
-  "#5548ce",
-  "#e15a33",
-  "#168476",
-  "#a84a78",
-  "#336ba8",
-  "#987022",
-  "#756698",
-];
 function sum(rows) {
   return rows.reduce(
     (t, r) => ({ value: t.value + r.value, joined: t.joined + r.joined }),
@@ -28,9 +19,8 @@ export default function Categories({ rows, demo = false }) {
   const names = [...new Set(rows.map((r) => r.label))].sort();
   const filtered = rows.filter((r) => !period || r.month === period);
   const bars = names
-    .map((label, i) => ({
+    .map((label) => ({
       label,
-      color: colors[i % colors.length],
       ...sum(filtered.filter((r) => r.label === label)),
     }))
     .sort((a, b) => b[metric] - a[metric]);
@@ -75,10 +65,16 @@ export default function Categories({ rows, demo = false }) {
   if (!rows.length) return <p>No applications in this workspace.</p>;
   return (
     <section className="catPanel">
-      <div className="catTools">
-        <h2>
-          Applications by <em>job category</em>
-        </h2>
+      <div className="tools catTools">
+        {demo ? (
+          <h1>
+            Job <em>categories.</em>
+          </h1>
+        ) : (
+          <h2>
+            Applications by <em>job category</em>
+          </h2>
+        )}
         <select
           aria-label="Submission month"
           value={period}
@@ -90,6 +86,7 @@ export default function Categories({ rows, demo = false }) {
           ))}
         </select>
         <button
+          className="secondary"
           onClick={() => {
             pick("");
             setPeriod("");
@@ -98,8 +95,12 @@ export default function Categories({ rows, demo = false }) {
         >
           Reset
         </button>
-        <button onClick={download}>Export CSV ↓</button>
-        <button onClick={() => window.print()}>Print / PDF</button>
+        <button className="secondary" onClick={download}>
+          Export CSV ↓
+        </button>
+        <button className="secondary" onClick={() => window.print()}>
+          Print / PDF
+        </button>
       </div>
       {!demo && (
         <p>
@@ -107,7 +108,7 @@ export default function Categories({ rows, demo = false }) {
           below.
         </p>
       )}
-      <div className="catStats">
+      <div className="catStats benchstats" aria-live="polite">
         {[
           ["Applications", fmt(chosen.value)],
           ["Marked joined", fmt(chosen.joined)],
@@ -115,14 +116,14 @@ export default function Categories({ rows, demo = false }) {
           ["Share of volume", pct(chosen.value, all.value)],
         ].map(([l, n]) => (
           <div key={l}>
-            {l}
+            <div className="kicker">{l}</div>
             <strong>{n}</strong>
           </div>
         ))}
       </div>
       <div className="catGrid">
         <article>
-          <div className="catTools">
+          <div className="catTools tools">
             <h3>Category ranking</h3>
             <select
               aria-label="Rank categories"
@@ -136,7 +137,7 @@ export default function Categories({ rows, demo = false }) {
           <p>{period || "All months"} · Select a bar to inspect its trend</p>
           {bars.map((b) => (
             <button
-              className="catBar"
+              className="catBar comparison-row"
               key={b.label}
               aria-pressed={key === b.label}
               onClick={() => pick(key === b.label ? "" : b.label)}
@@ -145,7 +146,7 @@ export default function Categories({ rows, demo = false }) {
               <span>
                 <i
                   style={{
-                    background: b.color,
+                    background: key === b.label ? "#ed5929" : "#5146cf",
                     width: (100 * b[metric]) / (bars[0][metric] || 1) + "%",
                   }}
                 />
@@ -158,7 +159,7 @@ export default function Categories({ rows, demo = false }) {
           <h3>{key || "All categories"}</h3>
           <p>{title} by submission month · UTC</p>
           <strong className="trendRead">
-            {active.month}　{fmt(active[metric])}
+            <span className="kicker">{active.month}</span> {fmt(active[metric])}
           </strong>
           <svg
             viewBox="0 0 600 195"
@@ -205,6 +206,7 @@ export default function Categories({ rows, demo = false }) {
             {trend.map((t, i) => (
               <button
                 key={t.month}
+                aria-label={t.month + " · " + fmt(t[metric])}
                 title={t.month + " · " + fmt(t[metric])}
                 aria-pressed={period === t.month}
                 onFocus={() => look(i)}
@@ -213,7 +215,10 @@ export default function Categories({ rows, demo = false }) {
                 onMouseLeave={() => look(null)}
                 onClick={() => setPeriod(period === t.month ? "" : t.month)}
               >
-                {t.month.slice(5)}
+                {new Date(t.month + "-01T00:00:00Z").toLocaleDateString(
+                  "en-US",
+                  { month: "short", timeZone: "UTC" },
+                )}
               </button>
             ))}
           </div>

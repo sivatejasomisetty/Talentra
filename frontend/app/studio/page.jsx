@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import ReportHeader from "../report-header";
 import Categories from "./categories";
 import diagram from "./map.json";
 import { scenario } from "../benchmark/scenario.mjs";
@@ -11,6 +12,11 @@ const { tables, links } = diagram;
 const ids = Object.keys(tables).sort((a, b) => (name(a) < name(b) ? -1 : 1));
 function name(id) {
   return tables[id].slice(0, 2).join(".");
+}
+function TableName({ id }) {
+  return name(id).split(/(?<=[._])/).map((part, index) => (
+    <span key={index}>{part}<wbr /></span>
+  ));
 }
 const modules = [...new Set(ids.map((id) => tables[id][0]))];
 function Schema() {
@@ -36,15 +42,19 @@ function Schema() {
   }
   return (
     <section className="catalog">
-      <h2>
-        Schema <em>explorer</em>
-      </h2>
-      <p>
-        ChartDB export · {ids.length} tables · {links.length} relationships ·
-        Historical snapshot, coverage predates V026
-      </p>
+      <div className="dataset">
+        <span>
+          {modules.length} modules · {ids.length} tables · {links.length}{" "}
+          relationships
+        </span>
+        <a href="/benchmark">View database benchmark →</a>
+      </div>
+      <h1>
+        Schema <em>explorer.</em>
+      </h1>
       <div className="atlas">
         <aside>
+          <div className="kicker">Table index</div>
           <input
             aria-label="Find a table or column"
             placeholder="Find table or column"
@@ -61,16 +71,21 @@ function Schema() {
               <option key={s}>{s}</option>
             ))}
           </select>
-          <small>{hits.length} tables</small>
+          <small>
+            {hits.length
+              ? hits.length + " tables"
+              : "No matches. Try another name or module."}
+          </small>
           <div>
             {hits.map((k) => (
               <button key={k} aria-pressed={k === id} onClick={() => focus(k)}>
-                {name(k)}
+                <TableName id={k} />
               </button>
             ))}
           </div>
         </aside>
         <div>
+          <div className="kicker">Selected table</div>
           <h3>{name(id)}</h3>
           <p>
             {edges.length} relationships · Choose a connected table to recenter
@@ -90,7 +105,7 @@ function Schema() {
                     " " +
                     (12.5 + 25 * Math.floor(i / 2))
                   }
-                  stroke="#9387fe"
+                  stroke="#8680c7"
                   strokeWidth=".35"
                 />
               ))}
@@ -109,7 +124,7 @@ function Schema() {
                   .join(", ")}
                 onClick={() => focus(k)}
               >
-                {name(k)}
+                <TableName id={k} />
               </button>
             ))}
           </div>
@@ -130,12 +145,13 @@ function Schema() {
           </details>
         </div>
         <section>
-          <h3>Columns · {tables[id][2].length}</h3>
+          <h3 className="kicker">Columns · {tables[id][2].length}</h3>
           {tables[id][2].map(([field, type, nullable, pk]) => (
             <div key={field}>
               {field}
+              {pk && <b>PK</b>}
               <small>
-                {type} · {nullable ? "nullable" : "required"} {pk ? "· PK" : ""}
+                {type} · {nullable ? "nullable" : "required"}
               </small>
             </div>
           ))}
@@ -151,38 +167,23 @@ export default function Studio() {
     [],
   );
   return (
-    <main className="studio">
-      <nav>
-        <a href="/">
-          talentra<span>.</span>
-        </a>
-        <small>HIRING</small>
-        <a href="/">Overview</a>
-        <a aria-current={!schema ? "page" : undefined} href="/studio">
-          Job categories
-        </a>
-        <small>DATABASE</small>
-        <a
-          aria-current={schema ? "page" : undefined}
-          href="/studio?view=schema"
-        >
-          Schema explorer
-        </a>
-        <a href="/benchmark">Scale report</a>
-        <a href="/benchmark?tab=Integrity">Integrity</a>
-        <a href="/benchmark?tab=Performance">Performance</a>
-      </nav>
-      <div>
-        <header>
-          <b>Talentra Studio</b>
-          <span>
-            {schema
-              ? "Schema snapshot"
-              : "Hiring simulation · through " + snapshot.at.slice(0, 10)}
-          </span>
-        </header>
-        {schema ? <Schema /> : <Categories rows={rows} demo />}
-      </div>
+    <main className="shell bench studio">
+      <ReportHeader
+        view={schema ? "Schema explorer" : "Job categories"}
+        simulate={!schema}
+        at={snapshot.at}
+      />
+      {schema ? (
+        <Schema />
+      ) : (
+        <>
+          <div className="dataset">
+            <span>Illustrative hiring data · 12 months</span>
+            <a href="/benchmark">View database benchmark →</a>
+          </div>
+          <Categories rows={rows} demo />
+        </>
+      )}
     </main>
   );
 }

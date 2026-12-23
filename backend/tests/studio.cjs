@@ -8,11 +8,20 @@ const fs = require("node:fs/promises");
     p.setDefaultTimeout(6000);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    await p.goto(
-      new URL("/studio", process.env.TEST_ORIGIN || "http://127.0.0.1:3157")
-        .href,
-      { waitUntil: "networkidle" },
-    );
+    const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:3157";
+    await p.goto(new URL("/benchmark", origin).href, { waitUntil: "networkidle" });
+    const header = p.locator(".topbar");
+    const labels = await header.locator("#tabs > *").allTextContents();
+    const brand = await header.locator(".wordmark").innerHTML();
+    async function sharedHeader(active) {
+      assert.deepEqual(await header.locator("#tabs > *").allTextContents(), labels);
+      assert.equal(await header.locator(".wordmark").innerHTML(), brand);
+      assert.equal(await header.locator('[aria-current="page"]').textContent(), active);
+      assert.equal(await p.locator("h1 em").count(), 1);
+    }
+    await header.getByText("Job categories", { exact: true }).click();
+    await p.waitForLoadState("networkidle");
+    await sharedHeader("Job categories");
     if (process.env.STUDIO_PATH)
       await p.screenshot({ path: process.env.STUDIO_PATH });
     const totals = () =>
@@ -45,6 +54,8 @@ const fs = require("node:fs/promises");
       390,
     );
     await p.getByText("Schema explorer", { exact: true }).click();
+    await p.locator(".network").waitFor();
+    await sharedHeader("Schema explorer");
     await p.locator(".network button").first().click();
     await p.getByLabel("Find a table or column").fill("audit_event");
     await p

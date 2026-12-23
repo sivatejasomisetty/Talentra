@@ -220,8 +220,8 @@
     .topbar {min-height:80px;border-bottom:1px solid #bcbab1}
     .wordmark {gap:6px;font-size:30px;letter-spacing:-2px;font-weight:800;text-decoration:none;color:inherit}
     button {cursor:pointer}
-    #tabs button,.titleline a,#stage-list button {color:#575652;background:none;border:none;font:500 15px Arial;text-decoration:none;padding:10px 0}
-    #tabs [aria-pressed=true],.titleline a:hover {color:#161514;box-shadow:0 2px #fa5426}
+    #tabs :is(button,a),.titleline a,#stage-list button {color:#575652;background:none;border:none;font:500 15px Arial;text-decoration:none;padding:10px 0}
+    #tabs [aria-pressed=true],#tabs [aria-current=page],.titleline a:hover {color:#161514;box-shadow:0 2px #fa5426}
     .titleline {margin:32px 0 22px;align-items:baseline}
     h1,#import h2,.tools h2 {font:normal clamp(48px,5.6vw,94px)/1 Georgia,serif;letter-spacing:-.065em;margin:0;color:#191816}
     h1 em {font-weight:400}
@@ -366,3 +366,14 @@
 .journey small {color:#54514c}
 @media(max-width:960px){.journey{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:540px){.journey{grid-template-columns:repeat(2,1fr)}}
+
+#tabs :is(a,button):hover{color:#5146cf}
+@media(max-width:1100px){
+  .bench .topbar{flex-direction:row;flex-wrap:wrap;gap:12px;padding:16px 0}
+  .bench #tabs{order:3;width:100%;flex-wrap:wrap;gap:4px 22px}
+}
+@media(max-width:620px){
+  .bench #tabs{display:grid;grid-template-columns:repeat(3,max-content);justify-content:space-between;gap:6px 0}
+  .bench #tabs :is(a,button){font-size:13px;padding:7px 0;text-align:left;justify-self:start}
+  .bench .report-badge.demo{font-size:9px;padding:7px}
+}

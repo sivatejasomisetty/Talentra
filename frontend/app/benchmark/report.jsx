@@ -1,5 +1,6 @@
 "use client";
 import { scenario } from "./scenario.mjs";
+import ReportHeader from "../report-header";
 import snapshot from "./results.json";
 import { Mix, Share } from "../visuals";
 import { useState, useEffect } from "react";
@@ -129,8 +130,6 @@ function Report({ data }) {
     <>
       <div className="dataset">
         <span>{data.simulated ? "Illustrative hiring data · 12 months" : "Measured PostgreSQL load test · uniform seed"}</span>
-        <a href="/studio">Job categories ↗</a>
-        <a href="/studio?view=schema">Schema explorer ↗</a>
         <a href={data.simulated ? "/benchmark" : "/"}>{data.simulated ? "View database benchmark →" : "Explore hiring simulation →"}</a>
       </div>
       <div className="tools">
@@ -354,42 +353,7 @@ export default function Benchmark({ simulate = false }) {
   }, []);
   return (
     <main className="shell bench">
-      <header className="topbar">
-        <a className="wordmark" href="/">
-          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-            <path fill="#fa5426" d="M1 3h30v8H20v18h-8V11H1z" />
-            <path
-              d="M1 13h9v9a9 9 0 0 1-9-9m30 0h-9v9a9 9 0 0 0 9-9"
-              fill="currentColor"
-            />
-          </svg>
-          talentra
-        </a>
-        <nav id="tabs" aria-label="Benchmark sections">
-          {["Overview", "Integrity", "Performance"].map((name) => (
-            <button
-              key={name}
-              aria-pressed={view === name}
-              onClick={() => select(name)}
-            >
-              {name}
-            </button>
-          ))}
-        </nav>
-        <span className="report-badge demo">{simulate && view === "Overview" ? "Hiring simulation" : "Synthetic benchmark"}</span>
-      </header>
-      <div className="stamp">
-        {simulate && view === "Overview" ? "Simulated applications through" : "PostgreSQL snapshot ·"}{" "}
-        {new Date(snapshot.at).toLocaleString("en-GB", {
-          timeZone: "Asia/Kolkata",
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        })}{" "}
-        IST
-      </div>
+      <ReportHeader view={view} select={select} simulate={simulate && view==="Overview"} at={snapshot.at} />
       <div hidden={view !== "Overview"}>
         <Report data={simulate ? demo : snapshot} />
       </div>

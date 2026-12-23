@@ -129,6 +129,8 @@ function Report({ data }) {
     <>
       <div className="dataset">
         <span>{data.simulated ? "Illustrative hiring data · 12 months" : "Measured PostgreSQL load test · uniform seed"}</span>
+        <a href="/studio">Job categories ↗</a>
+        <a href="/studio?view=schema">Schema explorer ↗</a>
         <a href={data.simulated ? "/benchmark" : "/"}>{data.simulated ? "View database benchmark →" : "Explore hiring simulation →"}</a>
       </div>
       <div className="tools">

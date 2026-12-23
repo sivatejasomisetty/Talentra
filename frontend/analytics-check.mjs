@@ -44,3 +44,16 @@ for (const [day,source,counts] of demo.cohorts) {
 }
 assert.equal(funnel[0],demo.total);
 console.log(groups.size, "cohorts verified", funnel);
+
+import { allocate } from "./app/studio/model.mjs";
+const categories = allocate(demo.cells);
+for (const month of new Set(demo.cells.map(r => r[0].slice(0,7)))) {
+  const rows = categories.filter(r => r.month === month);
+  const original = demo.cells.filter(r => r[0].startsWith(month));
+  assert(rows.every(r => r.joined <= r.value));
+  assert.equal(rows.reduce((n,r)=>n+r.value,0),original.reduce((n,r)=>n+r[3],0));
+  assert.equal(rows.reduce((n,r)=>n+r.joined,0),original.reduce((n,r)=>n+(r[2]==='joined'?r[3]:0),0));
+}
+const invalid = structuredClone(previewData);
+invalid.category_months[0].joined++;
+assert.throws(()=>validateOverview(invalid), /Category totals/);

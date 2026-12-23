@@ -67,6 +67,10 @@ class FakeSession:
             )
         if "nullif(btrim(city_name)" in sql:
             return FakeResult(rows=[{"label": "Bengaluru", "value": 1}])
+        if "WITH classified AS MATERIALIZED" in sql:
+            assert "security.is_assigned_job_member(j.id, j.tenant_id)" in sql
+            assert "j.tenant_id = a.tenant_id" in sql
+            return FakeResult(rows=[{"month": "2026-01", "label": "Software", "value": 4, "joined": 1}])
         if "split_part(job_category_key" in sql:
             return FakeResult(rows=[{"label": "Campus Fresher", "value": 1}])
         if "application_source_key" in sql:
@@ -119,6 +123,7 @@ def test_analytics_overview_returns_workspace_aggregates_only():
     assert body["metrics"]["unique_applicants"] == 3
     assert body["metrics"]["applications_per_job"] == 2.0
     assert body["metrics"]["median_days_to_join"] == 12.5
+    assert body["category_months"] == [{"month": "2026-01", "label": "Software", "value": 4, "joined": 1}]
     assert body["metrics"]["joined"] == 1
     assert body["metrics"]["unique_joined_applicants"] == 1
     assert body["applications_by_status"] == [

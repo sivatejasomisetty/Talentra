@@ -1,0 +1,188 @@
+"use client";
+import { useState, useEffect } from "react";
+import Categories from "./categories";
+import diagram from "./map.json";
+import { scenario } from "../benchmark/scenario.mjs";
+import { allocate } from "./model.mjs";
+import snapshot from "../benchmark/results.json";
+
+const rows = allocate(scenario(snapshot.at).cells);
+const { tables, links } = diagram;
+const ids = Object.keys(tables).sort((a, b) => (name(a) < name(b) ? -1 : 1));
+function name(id) {
+  return tables[id].slice(0, 2).join(".");
+}
+const modules = [...new Set(ids.map((id) => tables[id][0]))];
+function Schema() {
+  const [id, set] = useState(
+    ids.find((k) => name(k) === "recruitment.application"),
+  );
+  const [query, search] = useState(""),
+    [module, limit] = useState(""),
+    [page, turn] = useState(0);
+  const hits = ids.filter(
+    (k) =>
+      (!module || tables[k][0] === module) &&
+      [name(k), ...tables[k][2].map((f) => f[0])].some((s) =>
+        s.includes(query.trim().toLowerCase()),
+      ),
+  );
+  const edges = links.filter(([a, b]) => a === id || b === id);
+  const neighbors = [...new Set(edges.map(([a, b]) => (a === id ? b : a)))];
+  const visible = neighbors.slice(page * 8, page * 8 + 8);
+  function focus(k) {
+    set(k);
+    turn(0);
+  }
+  return (
+    <section className="catalog">
+      <h2>
+        Schema <em>explorer</em>
+      </h2>
+      <p>
+        ChartDB export · {ids.length} tables · {links.length} relationships ·
+        Historical snapshot, coverage predates V026
+      </p>
+      <div className="atlas">
+        <aside>
+          <input
+            aria-label="Find a table or column"
+            placeholder="Find table or column"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <select
+            aria-label="Module"
+            value={module}
+            onChange={(e) => limit(e.target.value)}
+          >
+            <option value="">All modules</option>
+            {modules.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+          <small>{hits.length} tables</small>
+          <div>
+            {hits.map((k) => (
+              <button key={k} aria-pressed={k === id} onClick={() => focus(k)}>
+                {name(k)}
+              </button>
+            ))}
+          </div>
+        </aside>
+        <div>
+          <h3>{name(id)}</h3>
+          <p>
+            {edges.length} relationships · Choose a connected table to recenter
+          </p>
+          <div className="network">
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              {visible.map((k, i) => (
+                <path
+                  key={k}
+                  d={
+                    "M50 50 L" +
+                    (i % 2 ? 83 : 17) +
+                    " " +
+                    (12.5 + 25 * Math.floor(i / 2))
+                  }
+                  stroke="#9387fe"
+                  strokeWidth=".35"
+                />
+              ))}
+            </svg>
+            <strong>{tables[id][1]}</strong>
+            {visible.map((k, i) => (
+              <button
+                key={k}
+                style={{
+                  left: i % 2 ? "83%" : "17%",
+                  top: 12.5 + 25 * Math.floor(i / 2) + "%",
+                }}
+                title={edges
+                  .filter(([a, b]) => a === k || b === k)
+                  .map((r) => r[2])
+                  .join(", ")}
+                onClick={() => focus(k)}
+              >
+                {name(k)}
+              </button>
+            ))}
+          </div>
+          {neighbors.length > 8 && (
+            <button
+              onClick={() => turn((page + 1) % Math.ceil(neighbors.length / 8))}
+            >
+              Next connections · {page + 1}/{Math.ceil(neighbors.length / 8)}
+            </button>
+          )}
+          <details>
+            <summary>Foreign key constraints</summary>
+            {edges.map(([a, b, f]) => (
+              <p key={a + b + f}>
+                {f} · {name(b)} → {name(a)}
+              </p>
+            ))}
+          </details>
+        </div>
+        <section>
+          <h3>Columns · {tables[id][2].length}</h3>
+          {tables[id][2].map(([field, type, nullable, pk]) => (
+            <div key={field}>
+              {field}
+              <small>
+                {type} · {nullable ? "nullable" : "required"} {pk ? "· PK" : ""}
+              </small>
+            </div>
+          ))}
+        </section>
+      </div>
+    </section>
+  );
+}
+export default function Studio() {
+  const [schema, show] = useState(false);
+  useEffect(
+    () => show(new URLSearchParams(location.search).get("view") === "schema"),
+    [],
+  );
+  return (
+    <main className="studio">
+      <nav>
+        <a href="/">
+          talentra<span>.</span>
+        </a>
+        <small>HIRING</small>
+        <a href="/">Overview</a>
+        <a aria-current={!schema ? "page" : undefined} href="/studio">
+          Job categories
+        </a>
+        <small>DATABASE</small>
+        <a
+          aria-current={schema ? "page" : undefined}
+          href="/studio?view=schema"
+        >
+          Schema explorer
+        </a>
+        <a href="/benchmark">Scale report</a>
+        <a href="/benchmark?tab=Integrity">Integrity</a>
+        <a href="/benchmark?tab=Performance">Performance</a>
+      </nav>
+      <div>
+        <header>
+          <b>Talentra Studio</b>
+          <span>
+            {schema
+              ? "Schema snapshot"
+              : "Hiring simulation · through " + snapshot.at.slice(0, 10)}
+          </span>
+        </header>
+        {schema ? <Schema /> : <Categories rows={rows} demo />}
+      </div>
+    </main>
+  );
+}

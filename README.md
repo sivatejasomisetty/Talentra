@@ -4,6 +4,14 @@ This repository is a database-first implementation of the Talentra hackathon bri
 
 **Team handoff** · [Restore the 3.1M archive, resume ingestion and submit work](docs/team_runbook.md) · [Remaining tasks](docs/remaining_tasks.md)
 
+### Talentra Studio
+
+Open `/studio` for a simulated category ranking, monthly trend, filtered CSV and print view. The simulation assigns each submission one category and preserves monthly application and joined totals. The measured benchmark remains at `/benchmark`.
+
+Authenticated workspaces show the same chart under Demand. Deploy the API and frontend together. The API returns `category_months` grouped by UTC submission month and a first-match estimate from the current visible job title. A title change can reclassify previous applications. Unmatched titles remain unclassified. The separate published job breakdown uses the stored staffing category. Joined counts refer to current application status, not distinct people.
+
+Open `/studio?view=schema` for the public structural snapshot. Regenerate with `python scripts/studio_schema.py` after reviewing the ChartDB export. Review the public schema metadata before deployment. Run `node frontend/analytics-check.mjs` and point TEST_ORIGIN at the running Next.js server for `node backend/tests/studio.cjs`.
+
 ## 1. Start with the right database branch
 
 Because a teammate is inviting you to their Neon project:

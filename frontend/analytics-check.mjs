@@ -57,3 +57,18 @@ for (const month of new Set(demo.cells.map(r => r[0].slice(0,7)))) {
 const invalid = structuredClone(previewData);
 invalid.category_months[0].joined++;
 assert.throws(()=>validateOverview(invalid), /Category totals/);
+
+for (const mutate of [
+  d => d.jobs_by_status[0].value--,
+  d => d.jobs_by_city[0].value++,
+  d => d.top_skills_in_demand[0].value = d.metrics.published_jobs + 1,
+  d => d.applications_by_month[0].value--,
+  d => d.applications_by_source[0].recent_joined = 1000,
+  d => d.top_jobs_by_applications[0].joined = 68,
+  d => d.metrics.unique_applicants = 0,
+  d => d.jobs_by_status.push({...d.jobs_by_status[0]}),
+]) {
+  const sample=structuredClone(previewData);
+  mutate(sample);
+  assert.throws(()=>validateOverview(sample));
+}

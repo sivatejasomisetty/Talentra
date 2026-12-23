@@ -1,4 +1,6 @@
 "use client";
+import Login from "./login/signin";
+import { hiring } from "./login/roles";
 import Categories from "./studio/categories";
 import { Mix, Share } from "./visuals";
 import { useState, useEffect } from "react";
@@ -29,9 +31,9 @@ function Skyline({ data }) {
             ? fmt((100 * row.value) / (m.applications || 1)) +
               "% of applications are currently in this status."
             : fmt(m.unique_applicants) +
-              " people applied across " +
+              " distinct applicants. " +
               fmt(m.total_jobs) +
-              " jobs. " +
+              " visible jobs. " +
               fmt(m.applications_last_30_days) +
               " applications came in over the past 30 days."}
         </p>
@@ -220,20 +222,20 @@ function Details({ data, view }) {
     ["Published jobs", m.published_jobs],
     ["Applications", m.applications],
     ["Unique applicants", m.unique_applicants],
-    ["Applications per job", m.applications_per_job],
+    ["Applications per job", m.total_jobs ? m.applications_per_job : null],
     ["Applicants who joined", m.unique_joined_applicants],
     ["Applications marked joined", m.joined],
-    ["Last 30 days", m.applications_last_30_days],
-    ["Median days to join", m.median_days_to_join],
+    ["Applications · last 30 days", m.applications_last_30_days],
+    ["Median days to first join", m.median_days_to_join],
   ];
   const series = [
     ["Applications", data.applications_by_month],
-    ["Registrations", data.registrations_by_month],
+    ["New active affiliations", data.registrations_by_month],
     ["Employment", data.jobs_by_employment_type],
     ["Job categories", data.jobs_by_category],
-    ["Locations", data.jobs_by_city],
+    ["Top 10 locations", data.jobs_by_city],
     ["Job status", data.jobs_by_status],
-    ["Skills in demand", data.top_skills_in_demand],
+    ["Top 10 required skills", data.top_skills_in_demand],
   ];
   return (
     <>
@@ -249,10 +251,12 @@ function Details({ data, view }) {
             </div>
           ))}
         </div>
-        <p>
-          Applications missing status history ·{" "}
-          {fmt(data.data_quality.applications_missing_status_history)}
-        </p>
+        {data.data_quality.applications_missing_status_history > 0 && (
+          <p role="status">
+            {fmt(data.data_quality.applications_missing_status_history)}{" "}
+            applications lack history. Time-to-join figures may be incomplete.
+          </p>
+        )}
       </section>
       <section hidden={view !== "activity" && view !== "demand"}>
         <div id="activity" className="tools">
@@ -425,12 +429,14 @@ function Reports({ data }) {
       <div hidden={view !== "sources"}>
         <Sources data={data} />
       </div>
-      {view === "demand" && <Categories key={data.snapshot_at} rows={data.category_months} />}
+      {view === "demand" && (
+        <Categories key={data.snapshot_at} rows={data.category_months} />
+      )}
       <Details data={data} view={view} />
     </>
   );
 }
-function Personal({ user }) {
+function Personal({ user, intent }) {
   const [counts, setCounts] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -460,29 +466,40 @@ function Personal({ user }) {
     );
   return (
     <section>
-      <h2>My activity</h2>
+      <div className="titleline">
+        <h1>
+          {intent === "gig_worker"
+            ? "Gig"
+            : intent === "student"
+              ? "Student"
+              : "Candidate"}{" "}
+          <em>activity.</em>
+        </h1>
+      </div>
       <div className="tools">
-        {Number.isSafeInteger(counts.applications) && (
-          <span>My applications · {fmt(counts.applications)}</span>
-        )}
-        {Number.isSafeInteger(counts.gig_assignments) && (
-          <span>My gig assignments · {fmt(counts.gig_assignments)}</span>
-        )}
-        {counts.applications === null && counts.gig_assignments === null && (
-          <span>No candidate or gig profile linked.</span>
+        {intent !== "gig_worker" &&
+          Number.isSafeInteger(counts.applications) && (
+            <span>My applications · {fmt(counts.applications)}</span>
+          )}
+        {intent === "gig_worker" &&
+          Number.isSafeInteger(counts.gig_assignments) && (
+            <span>My gig assignments · {fmt(counts.gig_assignments)}</span>
+          )}
+        {(intent === "gig_worker"
+          ? counts.gig_assignments
+          : counts.applications) == null && (
+          <span>No matching profile linked to this account.</span>
         )}
       </div>
       <details>
         <summary>About workspace access</summary>
-        <p>
-          Hiring teams can enter a workspace ID below. Personal profiles do not
-          require a workspace.
-        </p>
+        <p>For a different role, end this session and sign in again.</p>
       </details>
     </section>
   );
 }
 export default function Dashboard({ authenticatedOnly = false }) {
+  const [intent, setIntent] = useState("");
   const [workspace, chooseWorkspace] = useState("");
   const [data, show] = useState(authenticatedOnly ? null : previewData),
     [message, say] = useState(""),
@@ -523,9 +540,12 @@ export default function Dashboard({ authenticatedOnly = false }) {
         history.replaceState(null, "", "/");
         const session = await auth.signinRedirectCallback(url);
         auth.events.addAccessTokenExpired(() => location.replace("/"));
+        if (disposed) return;
+        setIntent(session.state?.intent || "");
         signIn(session);
         const { workspace: tenant, report } = session.state || {};
         if (
+          hiring.includes(session.state?.intent) &&
           Object.hasOwn(pages, report) &&
           /^[a-f0-9-]{36}$/i.test(tenant || "")
         ) {
@@ -577,6 +597,26 @@ export default function Dashboard({ authenticatedOnly = false }) {
       loading(false);
     }
   }
+  if (authenticatedOnly && !user)
+    return (
+      <Login
+        ready={!!manager}
+        message={message}
+        start={(intent) =>
+          manager.signinRedirect({
+            prompt: "login",
+            state: {
+              intent,
+              report: location.hash.slice(1).split("?")[0],
+              workspace: new URLSearchParams(location.hash.split("?")[1]).get(
+                "workspace",
+              ),
+            },
+          })
+        }
+      />
+    );
+  const personal = ["candidate", "student", "gig_worker"].includes(intent);
   return (
     <main className="shell">
       <header className="topbar">
@@ -597,44 +637,26 @@ export default function Dashboard({ authenticatedOnly = false }) {
               : new Date(data.snapshot_at).toLocaleString()}
           </span>
         )}
-        {manager && !user && (
-          <button
-            className="secondary"
-            onClick={() =>
-              manager
-                .signinRedirect({
-                  prompt: "login",
-                  state: {
-                    report: location.hash.slice(1).split("?")[0],
-                    workspace: new URLSearchParams(
-                      location.hash.split("?")[1],
-                    ).get("workspace"),
-                  },
-                })
-                .catch(() => say("Sign-in unavailable."))
-            }
-          >
-            Sign in
-          </button>
-        )}
         {user && (
           <button className="secondary" onClick={() => location.replace("/")}>
             End local session
           </button>
         )}
       </header>
-      {authenticatedOnly && !user && (
+      {user && personal && !data && <Personal user={user} intent={intent} />}
+      {user && !personal && !hiring.includes(intent) && !data && (
+        <p role="status">
+          Signed in. This role does not have a dedicated live dashboard yet.
+        </p>
+      )}
+      {user && hiring.includes(intent) && !data && (
         <div className="titleline">
           <h1>
             Hiring <em>workspace.</em>
           </h1>
-          <a className="secondary" href="/benchmark">
-            Benchmark report
-          </a>
         </div>
       )}
-      {user && <Personal user={user} />}
-      {user && (
+      {user && (hiring.includes(intent) || data || workspace) && (
         <form className="tools" onSubmit={load}>
           <input
             name="workspace"

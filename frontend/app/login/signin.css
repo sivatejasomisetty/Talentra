@@ -1,0 +1,144 @@
+.entrance a:not(.wordmark),
+.checks a {
+  color: #5146cf;
+  font-size: 14px;
+}
+.entryGrid,
+.deskBody {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 8vw;
+  margin: clamp(44px, 7vw, 110px) 0;
+  align-items: start;
+}
+.entrance h1 {
+  margin: 20px 0 42px;
+}
+.roleList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 22px;
+}
+.roleList button,
+.deskBody > div:last-child > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 17px Arial;
+  text-align: left;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid #c6c3b8;
+  color: inherit;
+  padding: 19px 6px;
+}
+.roleList button span {
+  color: #827e75;
+  font-size: 14px;
+}
+.roleList button[aria-pressed="true"] {
+  color: #4136b3;
+  background: #eceaf9;
+  box-shadow: inset 3px 0 #5146cf;
+  padding-left: 14px;
+}
+.roleList button[aria-pressed="true"] span {
+  color: #5146cf;
+}
+.roleList button:hover {
+  background: #ebe8de;
+}
+.entrance h2 {
+  font: normal clamp(32px, 3.6vw, 56px)/1 Georgia;
+  letter-spacing: -0.055em;
+  margin: 22px 0 12px;
+}
+.entryForm {
+  padding: 26px 0;
+  border-block: 1px solid #252321;
+}
+.entryForm p,
+.deskBody p {
+  font-size: 15px;
+  color: #55524c;
+  line-height: 1.55;
+}
+.entryForm label {
+  display: block;
+  font: 600 12px monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 22px 0;
+}
+.entryForm input {
+  margin-top: 9px;
+  display: block;
+  width: 100%;
+  border: 1px solid #b7b4a8;
+  background: transparent;
+  font: 17px Arial;
+  letter-spacing: 0;
+  padding: 14px;
+  color: inherit;
+  border-radius: 4px;
+}
+.entryForm input:read-only {
+  background: #efece4;
+}
+.enter {
+  margin: 10px 0 0;
+  background: #5146cf;
+  border: 0;
+  padding: 16px;
+  color: white;
+  font: 600 16px Arial;
+  width: 100%;
+  border-radius: 4px;
+}
+.enter:hover {
+  background: #4135ba;
+}
+.entryForm [role="status"] {
+  color: #9e3218;
+}
+.desk {
+  margin-top: 64px;
+}
+.deskBody {
+  margin: 36px 0;
+  border-top: 1px solid #252321;
+  padding-top: 26px;
+}
+.deskBody strong {
+  color: #5146cf;
+  text-align: right;
+}
+@media (max-width: 760px) {
+  .entryGrid,
+  .deskBody {
+    grid-template-columns: 1fr;
+    gap: 30px;
+    margin: 32px 0;
+  }
+  .roleList {
+    gap: 0 10px;
+  }
+  .roleList button {
+    font-size: 14px;
+    padding: 12px 4px;
+    min-height: 46px;
+  }
+  .entrance h1 {
+    margin: 12px 0 26px;
+  }
+  .entrance .topbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 0;
+  }
+  .entrance .wordmark {
+    font-size: 25px;
+  }
+}

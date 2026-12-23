@@ -1,62 +1,200 @@
 "use client";
-import {useEffect,useState} from "react";
-import {roles,emailFor} from "./roles";
-import {Wordmark} from "../report-header";
+import { useEffect, useState } from "react";
+import { roles, emailFor } from "./roles";
+import { Wordmark } from "../report-header";
 import "./signin.css";
 
-export default function Login({demo=false, start, ready, message}) {
- const [role,choose]=useState("recruiter"), [active,open]=useState(false);
- const [locked,lock]=useState(null), [error,say]=useState(""), [busy,wait]=useState(false);
- const [,name,description,title,...items]=roles.find(([k])=>k===role);
- useEffect(()=>{
-   if(!demo)return;
-   fetch("/login/test-session",{cache:"no-store"}).then(r=>r.json()).then(c=>lock(c.enabled===true)).catch(()=>say("Could not load test access. Reload to retry."));
- },[demo]);
- function switchTo(key){choose(key);say("");open(false)}
- async function submit(e){
-   e.preventDefault();
-   if(busy)return;
-   say("");wait(true);
-   try{
-     if(!demo){await start(role);return}
-     if(locked===null)return;
-     if(locked){
-       const form=e.currentTarget;
-       const body=JSON.stringify(Object.fromEntries(new FormData(form)));
-       form.reset();
-       const r=await fetch("/login/test-session",{method:"POST",headers:{"Content-Type":"application/json"},body});
-       if(!r.ok || (await r.json()).view!==role)throw Error();
-     }
-     open(true);
-   }catch{say(demo?"Test sign-in failed. Check the local demo password.":"Sign-in unavailable. Try again.")}
-   finally{wait(false)}
- }
- return <main className="shell entrance">
-   <header className="topbar"><Wordmark/><span className={"report-badge"+(demo?" demo":"")}>{demo?"Synthetic demo":"Workspace sign-in"}</span>
-   {active?<button className="secondary" onClick={()=>switchTo(role)}>Sign out</button>:<a href="/studio">Explore job categories ↗</a>}</header>
-   {active?<section className="desk">
-     <div className="kicker">{emailFor(role)} · Sample activity</div>
-     <h1>{name} <em>workspace.</em></h1>
-     <div className="deskBody"><div><h2>{title}</h2><p>{description}</p></div>
-     <div>{items.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}
-     {role==="platform_admin"&&<a href="/benchmark">Open benchmark checks →</a>}
-     {role==="recruiter"&&<a href="/studio">Explore simulated applications →</a>}
-     </div></div>
-     <button className="secondary" onClick={()=>switchTo(role)}>Switch role</button>
-   </section>:<div className="entryGrid">
-     <section><div className="kicker">01 / Choose your role</div>
-       <h1>Welcome <em>back.</em></h1>
-       <div className="roleList" role="group" aria-label="Choose your role">{roles.map(([key,label])=><button type="button" key={key} disabled={busy} aria-pressed={role===key} onClick={()=>switchTo(key)}>{label}<span aria-hidden="true">{role===key?"●":"↗"}</span></button>)}</div>
-     </section>
-     <form key={role} onSubmit={submit} className="entryForm" aria-busy={busy}>
-       <div className="kicker">02 / {demo?"Test access":"Sign in"}</div>
-       <h2>{name}</h2><p>{description}</p>
-       {demo && <label>Test email<input type="email" name="email" autoComplete="off" readOnly value={emailFor(role)}/></label>}
-       {demo && locked && <label>Local test password<input name="password" type="password" autoComplete="off" maxLength={128} required/></label>}
-       <button className="enter" disabled={busy||(demo?locked===null:!ready)}>{busy?"Please wait…":demo?locked?"Test sign in →":"Open sample workspace →":"Continue with identity provider →"}</button>
-       <p role="status">{error||message}</p>
-       <p className="caption">{demo?"Sample data only. No account is created. Never enter a real password.":"Your organisation verifies your identity and access. Choosing a role only changes the starting view."}</p>
-     </form>
-   </div>}
- </main>
+export default function Login({ demo = false, start, ready, message }) {
+  const [role, choose] = useState("recruiter"),
+    [active, open] = useState(false);
+  const [touch, feedback] = useState(false);
+  const [locked, lock] = useState(null),
+    [error, say] = useState(""),
+    [busy, wait] = useState(false);
+  const [, name, description, title, ...items] = roles.find(
+    ([k]) => k === role,
+  );
+  useEffect(() => {
+    if (!demo) return;
+    fetch("/login/test-session", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((c) => lock(c.enabled === true))
+      .catch(() => say("Could not load test access. Reload to retry."));
+  }, [demo]);
+  useEffect(() => {
+    feedback(
+      typeof navigator.vibrate === "function" &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    );
+  }, []);
+  function switchTo(key) {
+    if (touch && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      navigator.vibrate?.(8);
+    choose(key);
+    say("");
+    open(false);
+  }
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    say("");
+    wait(true);
+    try {
+      if (!demo) {
+        await start(role);
+        return;
+      }
+      if (locked === null) return;
+      if (locked) {
+        const form = e.currentTarget;
+        const body = JSON.stringify(Object.fromEntries(new FormData(form)));
+        form.reset();
+        const r = await fetch("/login/test-session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+        if (!r.ok || (await r.json()).view !== role) throw Error();
+      }
+      open(true);
+    } catch {
+      say(
+        demo
+          ? "Test sign-in failed. Check the local demo password."
+          : "Sign-in unavailable. Try again.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <main className="shell entrance">
+      <header className="topbar">
+        <Wordmark />
+        <span className={"report-badge" + (demo ? " demo" : "")}>
+          {demo ? "Synthetic demo" : "Workspace sign-in"}
+        </span>
+        {active ? (
+          <button className="secondary" onClick={() => switchTo(role)}>
+            Sign out
+          </button>
+        ) : (
+          <a href="/studio">Explore job categories ↗</a>
+        )}
+      </header>
+      {active ? (
+        <section className="desk">
+          <div className="kicker">{emailFor(role)} · Sample activity</div>
+          <h1>
+            {name} <em>workspace.</em>
+          </h1>
+          <div className="deskBody">
+            <div>
+              <h2>{title}</h2>
+              <p>{description}</p>
+            </div>
+            <div>
+              {items.map(([label, value]) => (
+                <div key={label}>
+                  <span>{label}</span>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+              {role === "platform_admin" && (
+                <a href="/benchmark">Open benchmark checks →</a>
+              )}
+              {role === "recruiter" && (
+                <a href="/studio">Explore simulated applications →</a>
+              )}
+            </div>
+          </div>
+          <button className="secondary" onClick={() => switchTo(role)}>
+            Switch role
+          </button>
+        </section>
+      ) : (
+        <div className="entryGrid">
+          <section>
+            <div className="kicker">01 / Choose your role</div>
+            <h1>
+              Welcome <em>back.</em>
+            </h1>
+            <div
+              className="roleList"
+              role="group"
+              aria-label="Choose your role"
+            >
+              {roles.map(([key, label]) => (
+                <button
+                  type="button"
+                  key={key}
+                  disabled={busy}
+                  aria-pressed={role === key}
+                  onClick={() => switchTo(key)}
+                >
+                  {label}
+                  <span aria-hidden="true">{role === key ? "●" : "↗"}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+          <form
+            method="post"
+            key={role}
+            onSubmit={submit}
+            className="entryForm"
+            aria-busy={busy}
+          >
+            <div className="kicker">
+              02 / {demo ? "Test access" : "Sign in"}
+            </div>
+            <h2 aria-live="polite">{name}</h2>
+            <p>{description}</p>
+            {demo && (
+              <label>
+                Test email
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="off"
+                  readOnly
+                  value={emailFor(role)}
+                />
+              </label>
+            )}
+            {demo && locked && (
+              <label>
+                Local test password
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="off"
+                  maxLength={128}
+                  required
+                />
+              </label>
+            )}
+            <button
+              className="enter"
+              disabled={busy || (demo ? locked === null : !ready)}
+            >
+              {busy
+                ? "Please wait…"
+                : demo
+                  ? locked
+                    ? "Test sign in →"
+                    : "Open sample workspace →"
+                  : "Continue with identity provider →"}
+            </button>
+            <p role="status">{error || message}</p>
+            <p className="caption">
+              {demo
+                ? "Sample data only. No account is created. Never enter a real password."
+                : "Your organisation verifies your identity and access. Choosing a role only changes the starting view."}
+            </p>
+          </form>
+        </div>
+      )}
+    </main>
+  );
 }

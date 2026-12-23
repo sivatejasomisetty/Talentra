@@ -212,16 +212,16 @@ def get_analytics_overview(
     applications_by_month = session.execute(
         text(
             """
-            SELECT to_char(date_trunc('month', a.submitted_at), 'Mon YYYY') AS label,
+            SELECT to_char(date_trunc('month', a.submitted_at AT TIME ZONE 'UTC'), 'Mon YYYY') AS label,
                    count(*) AS value,
-                   date_trunc('month', a.submitted_at) AS month_sort
+                   date_trunc('month', a.submitted_at AT TIME ZONE 'UTC') AS month_sort
             FROM recruitment.application a
             JOIN recruitment.job_requirement j
               ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
             WHERE a.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
               AND j.deleted_at IS NULL
-              AND a.submitted_at >= date_trunc('month', CURRENT_DATE) - interval '11 months'
-            GROUP BY date_trunc('month', a.submitted_at)
+              AND a.submitted_at >= (date_trunc('month', now() AT TIME ZONE 'UTC') - interval '11 months') AT TIME ZONE 'UTC'
+            GROUP BY date_trunc('month', a.submitted_at AT TIME ZONE 'UTC')
             ORDER BY month_sort
             """
         ),
@@ -230,17 +230,17 @@ def get_analytics_overview(
     registrations_by_month = session.execute(
         text(
             """
-            SELECT to_char(date_trunc('month', created_at), 'Mon YYYY') AS label,
+            SELECT to_char(date_trunc('month', created_at AT TIME ZONE 'UTC'), 'Mon YYYY') AS label,
                    count(DISTINCT candidate_profile_id) AS value,
-                   date_trunc('month', created_at) AS month_sort
+                   date_trunc('month', created_at AT TIME ZONE 'UTC') AS month_sort
             FROM profile.candidate_tenant_affiliation
             WHERE tenant_id = :tenant_id
               AND affiliation_status_key = 'affiliation_status.active'
               AND (start_date IS NULL OR start_date <= CURRENT_DATE)
               AND (end_date IS NULL OR end_date >= CURRENT_DATE)
               AND NOT security.is_blocked_from_candidate(candidate_profile_id)
-              AND created_at >= date_trunc('month', CURRENT_DATE) - interval '11 months'
-            GROUP BY date_trunc('month', created_at)
+              AND created_at >= (date_trunc('month', now() AT TIME ZONE 'UTC') - interval '11 months') AT TIME ZONE 'UTC'
+            GROUP BY date_trunc('month', created_at AT TIME ZONE 'UTC')
             ORDER BY month_sort
             """
         ),
@@ -383,7 +383,7 @@ def get_analytics_overview(
     skill_rows = session.execute(
         text(
             """
-            SELECT s.canonical_name AS label, count(*) AS value
+            SELECT s.canonical_name AS label, count(DISTINCT j.id) AS value
             FROM recruitment.job_requirement j
             JOIN recruitment.job_skill js ON js.job_requirement_id = j.id
             JOIN master.skill s ON s.id = js.skill_id

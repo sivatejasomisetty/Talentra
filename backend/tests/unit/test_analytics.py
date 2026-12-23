@@ -49,7 +49,7 @@ class FakeSession:
             )
         if "percentile_cont(0.5)" in sql:
             return FakeResult(self.median_days)
-        if "date_trunc('month', created_at)" in sql:
+        if "date_trunc('month', created_at AT TIME ZONE 'UTC')" in sql:
             return FakeResult(rows=[{"label": "Jan 2026", "value": 2}])
         if "SELECT count(DISTINCT candidate_profile_id)" in sql:
             return FakeResult(8)
@@ -57,7 +57,7 @@ class FakeSession:
             return FakeResult(
                 rows=[{"label": "applied", "value": 3}, {"label": "joined", "value": 1}]
             )
-        if "date_trunc('month', a.submitted_at)" in sql:
+        if "date_trunc('month', a.submitted_at AT TIME ZONE 'UTC')" in sql:
             return FakeResult(rows=[{"label": "Jan 2026", "value": 4}])
         if "split_part(employment_type_key" in sql:
             return FakeResult(rows=[{"label": "Full Time", "value": 1}])

@@ -41,26 +41,42 @@ export const validateOverview = (data) => {
     ) ||
     data.data_quality.applications_missing_status_history < 0 ||
     data.metrics.published_jobs > data.metrics.total_jobs ||
+    (data.metrics.applications > 0 && !data.metrics.total_jobs) ||
+    Boolean(data.metrics.unique_applicants) !==
+      Boolean(data.metrics.applications) ||
     data.metrics.unique_applicants > data.metrics.applications ||
     data.metrics.unique_joined_applicants > data.metrics.unique_applicants ||
     data.metrics.unique_joined_applicants > data.metrics.joined ||
-    Boolean(data.metrics.joined) !== Boolean(data.metrics.unique_joined_applicants) ||
+    Boolean(data.metrics.joined) !==
+      Boolean(data.metrics.unique_joined_applicants) ||
     data.metrics.unique_applicants - data.metrics.unique_joined_applicants >
       data.metrics.applications - data.metrics.joined ||
-    data.data_quality.applications_missing_status_history > data.metrics.applications ||
+    data.data_quality.applications_missing_status_history >
+      data.metrics.applications ||
     data.metrics.joined > data.metrics.applications ||
     data.metrics.applications_last_30_days > data.metrics.applications
   ) {
     throw new Error("The analytics API returned inconsistent totals.");
   }
   const categories = data.category_months;
-  if (!Array.isArray(categories) || categories.some(r =>
-    !r || typeof r.label !== "string" || !r.label || !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.month) ||
-    !Number.isSafeInteger(r.value) || !Number.isSafeInteger(r.joined) ||
-    r.joined < 0 || r.joined > r.value) ||
-    new Set(categories.map(r => r.month + r.label)).size !== categories.length ||
-    categories.reduce((n,r)=>n+r.value,0) !== data.metrics.applications ||
-    categories.reduce((n,r)=>n+r.joined,0) !== data.metrics.joined)
+  if (
+    !Array.isArray(categories) ||
+    categories.some(
+      (r) =>
+        !r ||
+        typeof r.label !== "string" ||
+        !r.label ||
+        !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.month) ||
+        !Number.isSafeInteger(r.value) ||
+        !Number.isSafeInteger(r.joined) ||
+        r.joined < 0 ||
+        r.joined > r.value,
+    ) ||
+    new Set(categories.map((r) => r.month + r.label)).size !==
+      categories.length ||
+    categories.reduce((n, r) => n + r.value, 0) !== data.metrics.applications ||
+    categories.reduce((n, r) => n + r.joined, 0) !== data.metrics.joined
+  )
     throw Error("Category totals do not reconcile");
   const chartFields = [
     "applications_by_status",
@@ -88,6 +104,55 @@ export const validateOverview = (data) => {
       throw new Error(`Analytics series "${field}" is missing or invalid.`);
     }
   }
+  const m = data.metrics;
+  const totalOf = (rows, key = "value") => rows.reduce((n, r) => n + r[key], 0);
+  for (const field of [
+    "applications_by_status",
+    "applications_by_source",
+    "jobs_by_status",
+    "applications_by_month",
+    "registrations_by_month",
+  ]) {
+    if (new Set(data[field].map((r) => r.label)).size !== data[field].length)
+      throw Error("Duplicate analytics labels");
+  }
+  if (
+    (data.jobs_by_status.find((r) => r.label === "published")?.value ?? 0) !==
+      m.published_jobs ||
+    totalOf(data.jobs_by_city) > m.published_jobs ||
+    data.top_skills_in_demand.some((r) => r.value > m.published_jobs) ||
+    data.registrations_by_month.some(
+      (r) => r.value > m.registered_candidates,
+    ) ||
+    totalOf(data.applications_by_month) > m.applications
+  )
+    throw Error("Inconsistent job or activity counts");
+  const stamp = new Date(data.snapshot_at);
+  const monthly = new Map();
+  for (let i = 0; i < 12; i++) {
+    const date = new Date(
+      Date.UTC(stamp.getUTCFullYear(), stamp.getUTCMonth() - i, 1),
+    );
+    const label = date.toLocaleDateString("en-US", {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    monthly.set(
+      label,
+      totalOf(
+        categories.filter((r) => r.month === date.toISOString().slice(0, 7)),
+      ),
+    );
+  }
+  for (const r of data.applications_by_month) {
+    const label = r.label.replace("Sept ", "Sep ");
+    if (monthly.get(label) !== r.value)
+      throw Error("Monthly application mismatch");
+    monthly.delete(label);
+  }
+  if ([...monthly.values()].some(Boolean))
+    throw Error("Missing application month");
   const sources = data.applications_by_source;
   const sum = (key) => sources.reduce((total, r) => total + r[key], 0);
   for (const r of sources) {
@@ -176,6 +241,7 @@ export const validateOverview = (data) => {
   }
   if (
     !Array.isArray(data.top_jobs_by_applications) ||
+    data.top_jobs_by_applications.length > Math.min(10, m.total_jobs) ||
     data.top_jobs_by_applications.some(
       (row) =>
         !row ||
@@ -191,14 +257,28 @@ export const validateOverview = (data) => {
   ) {
     throw new Error("The top-jobs table is missing or invalid.");
   }
+  const topApplications = totalOf(
+    data.top_jobs_by_applications,
+    "applications",
+  );
+  const topJoined = totalOf(data.top_jobs_by_applications, "joined");
+  if (
+    topJoined > m.joined ||
+    topApplications - topJoined > m.applications - m.joined
+  )
+    throw Error("Top jobs exceed workspace totals");
 };
 
-const previewMonths = Array.from({ length: 12 }, (_, index) => {
-  const date = new Date("2026-12-15T12:00:00Z");
-  date.setDate(1);
-  date.setMonth(date.getMonth() - 11 + index);
-  return date.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
-});
+const previewVolumes = [
+  120, 145, 176, 190, 205, 208, 225, 230, 245, 268, 320, 374,
+];
+const previewMonths = previewVolumes.map((_, index) =>
+  new Date(Date.UTC(2026, index, 1)).toLocaleDateString("en-US", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }),
+);
 export const previewData = {
   scope: "tenant",
   tenant_id: "00000000-0000-4000-8000-000000000102",
@@ -215,7 +295,12 @@ export const previewData = {
     applications_per_job: 14.55,
     median_days_to_join: 18.5,
   },
-  category_months: [{ month: "2026-12", label: "Unclassified", value: 2706, joined: 68 }],
+  category_months: previewVolumes.map((value, index) => ({
+    month: "2026-" + String(index + 1).padStart(2, "0"),
+    label: "Unclassified",
+    value,
+    joined: [5, 6, 6, 6, 7, 7, 7, 6, 7, 6, 4, 1][index],
+  })),
   applications_by_status: [
     { label: "applied", value: 850 },
     { label: "screening", value: 520 },
@@ -225,9 +310,10 @@ export const previewData = {
     { label: "joined", value: 68 },
     { label: "rejected", value: 290 },
   ],
-  applications_by_month: [
-    120, 145, 176, 190, 205, 208, 225, 230, 245, 268, 320, 374,
-  ].map((value, index) => ({ label: previewMonths[index], value })),
+  applications_by_month: previewVolumes.map((value, index) => ({
+    label: previewMonths[index],
+    value,
+  })),
   registrations_by_month: [
     65, 72, 83, 91, 94, 100, 106, 108, 115, 126, 150, 174,
   ].map((value, index) => ({ label: previewMonths[index], value })),

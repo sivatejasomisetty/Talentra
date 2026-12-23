@@ -2,8 +2,7 @@ const sections = [
   ["Overview", "/"],
   ["Job categories", "/studio"],
   ["Schema explorer", "/studio?view=schema"],
-  ["Integrity", "/benchmark?tab=Integrity"],
-  ["Performance", "/benchmark?tab=Performance"],
+  ["Sign in", "/login"],
 ];
 
 export default function ReportHeader({ view, select, simulate, at }) {
@@ -11,19 +10,10 @@ export default function ReportHeader({ view, select, simulate, at }) {
   return (
     <>
       <header className="topbar">
-        <a className="wordmark" href="/">
-          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-            <path fill="#fa5426" d="M1 3h30v8H20v18h-8V11H1z" />
-            <path
-              d="M1 13h9v9a9 9 0 0 1-9-9m30 0h-9v9a9 9 0 0 0 9-9"
-              fill="currentColor"
-            />
-          </svg>
-          talentra
-        </a>
+        <Wordmark />
         <nav id="tabs" aria-label="Talentra reports">
           {sections.map(([name, href]) =>
-            select && !href.startsWith("/studio") ? (
+            select && name === "Overview" ? (
               <button
                 key={name}
                 aria-pressed={view === name}
@@ -71,5 +61,20 @@ export default function ReportHeader({ view, select, simulate, at }) {
         </div>
       )}
     </>
+  );
+}
+
+export function Wordmark() {
+  return (
+    <a className="wordmark" href="/">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="#fa5426" d="M1 3h30v8H20v18h-8V11H1z" />
+        <path
+          d="M1 13h9v9a9 9 0 0 1-9-9m30 0h-9v9a9 9 0 0 0 9-9"
+          fill="currentColor"
+        />
+      </svg>
+      talentra
+    </a>
   );
 }

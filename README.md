@@ -6,6 +6,8 @@ This repository is a database-first implementation of the Talentra hackathon bri
 
 ### Talentra Studio
 
+See [role-based sign-in, local test accounts and metric definitions](docs/login_and_metrics.md). Integrity and query timings are available on the benchmark page.
+
 Open `/studio` for a simulated category ranking, monthly trend, filtered CSV and print view. The simulation assigns each submission one category and preserves monthly application and joined totals. The measured benchmark remains at `/benchmark`.
 
 Authenticated workspaces show the same chart under Demand. Deploy the API and frontend together. The API returns `category_months` grouped by UTC submission month and a first-match estimate from the current visible job title. A title change can reclassify previous applications. Unmatched titles remain unclassified. The separate published job breakdown uses the stored staffing category. Joined counts refer to current application status, not distinct people.

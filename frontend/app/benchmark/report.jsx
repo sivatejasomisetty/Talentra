@@ -96,9 +96,11 @@ function Report({ data }) {
     ? selected.filter((r) => r[0].startsWith(month))
     : selected;
   const n = total(filtered);
-  const joined = total(filtered.filter((r) => r[2] === "joined"));
   const inMonth = (rs) =>
     month ? rs.filter((r) => r[0].startsWith(month)) : rs;
+  const cohort = inMonth(bySource);
+  const submissions = total(cohort);
+  const joined = total(cohort.filter((r) => r[2] === "joined"));
   const reached = [0,0,0,0,0,0];
   if (data.simulated) {
     for (const [date, key, counts] of data.cohorts) {
@@ -166,13 +168,13 @@ function Report({ data }) {
           </div>
           <strong id="headline">{number(n)}</strong>
           <p>
-            {month ? label(month) : "Selected period"} · {number(joined)} marked
-            joined
+            {month ? label(month) : "Selected period"} · {number(joined)} of{" "}
+            {number(submissions)} applications marked joined
           </p>
-          <p className="caption">
-            {n
-              ? ((100 * joined) / n).toFixed(2) +
-                "% of this selection is at joined status."
+          <p className="caption" data-testid="joined-rate">
+            {submissions
+              ? ((100 * joined) / submissions).toFixed(2) +
+                "% joined across all statuses for this source and period."
               : "No matching submissions."}
           </p>
         </div>
@@ -280,11 +282,13 @@ function Evidence({ data, view }) {
               Snapshot <em>integrity.</em>
             </h2>
           </div>
-          <p>Full capture · independent of the chart filters above</p>
+          <p>Full benchmark snapshot · checks cover the saved data only.</p>
           <div className="grid metrics">
             {[
               ["Profiles", audit.profiles],
+              ["Applications", data.total],
               ["Distinct applicants", audit.applicants],
+              ["Jobs", data.jobs],
               ["Jobs without a team", audit.unassigned],
               ["Invalid links", audit.broken],
               ["Missing history", audit.missing],
@@ -346,14 +350,26 @@ function Evidence({ data, view }) {
 }
 
 export default function Benchmark({ simulate = false }) {
-  const [view, select] = useState("Overview");
+  const [view, setView] = useState("Overview");
+  function select(next){
+    setView(next);
+    const url=new URL(location.href);
+    if(next==="Overview") url.searchParams.delete("tab");
+    else url.searchParams.set("tab",next);
+    history.replaceState(null,"",url);
+  }
   useEffect(() => {
     const tab = new URLSearchParams(location.search).get("tab");
-    if (["Performance", "Integrity"].includes(tab)) select(tab);
-  }, []);
+    if (!simulate && ["Performance", "Integrity"].includes(tab)) setView(tab);
+  }, [simulate]);
   return (
     <main className="shell bench">
       <ReportHeader view={view} select={select} simulate={simulate && view==="Overview"} at={snapshot.at} />
+      {!simulate && <nav className="tools checks" aria-label="Benchmark evidence">
+        <span className="kicker">Technical checks</span>
+        {["Integrity","Performance"].map(tab=><button key={tab} className="secondary" aria-pressed={view===tab} onClick={()=>select(view===tab?"Overview":tab)}>{tab}</button>)}
+        <a href="/">Back to hiring →</a>
+      </nav>}
       <div hidden={view !== "Overview"}>
         <Report data={simulate ? demo : snapshot} />
       </div>

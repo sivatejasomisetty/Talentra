@@ -11,6 +11,7 @@ from uuid import UUID
 import psycopg
 from benchmark_runner import load_queries, percentile
 from index_trials import measure
+from qa_contention import CASES, run_pair
 from local_report import query
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -142,6 +143,13 @@ SELECT json_build_object('jobs',(SELECT json_object_agg(family,n) FROM
 """
 
 
+def scale_gate(report):
+    expected = {"profiles": 1000000, "jobs": 100000, "applications": 5000000,
+                "applicants": 1000000, "broken": 0, "missing": 0, "unassigned": 0}
+    if any(report["audit"][k] != n for k, n in expected.items()) or report["grants"] != 1000:
+        raise ValueError("Scale target or integrity check incomplete")
+
+
 def market(c, report):
     with c.transaction():
         c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
@@ -152,6 +160,24 @@ def market(c, report):
             raise ValueError("Counts disagree")
         report.update(market=data, audit=audit["audit"], bytes=audit["bytes"],
                       captured=audit["checked"])
+        report["grants"] = c.execute("""
+          SELECT count(DISTINCT application_id)
+          FROM generate_series(1,1000) g
+          JOIN recruitment.application_visibility_grant v
+            ON v.application_id=md5('talentra-scale-application-' || g)::uuid
+          WHERE tenant_id='10000000-0000-4000-8000-000000000102'
+            AND purpose_key='grant_purpose.placement_support'
+            AND granted_by='10000000-0000-4000-8000-000000000005'
+            AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now())
+        """).fetchone()[0]
+        report["storage"] = c.execute("""
+          SELECT json_object_agg(relname,json_build_object(
+              'table_bytes', pg_table_size(relname::regclass),
+              'index_bytes', pg_indexes_size(relname::regclass)))
+          FROM unnest(ARRAY['profile.candidate_profile','recruitment.job_requirement',
+            'recruitment.application','recruitment.application_status_event',
+            'communication.notification_delivery']) AS t(relname)
+        """).fetchone()[0]
         print("Applications", audit["audit"]["applications"], flush=True)
 
 
@@ -238,12 +264,17 @@ def main():
                         raise ValueError("Fixture capacity breached")
                 check(report, "Module counts", modules)
                 check(report, "Index comparisons", lambda: measure(demo, report))
-                for test in ("application_mart","assignment_revocation","campus_integrity_smoke","audit_event_isolation",
+                for test in ("application_mart","assignment_revocation","licence_boundaries","campus_integrity_smoke","audit_event_isolation",
                              "gig_overlap_test","concurrency_and_integrity","business_workflow_smoke"):
                     check(report, test, lambda: verify_qa(demo, test))
+                with connect(QA, password) as other:
+                    for case in CASES:
+                        check(report, case, lambda: run_pair(demo, other, case))
 
         check(report, "QA schema", qa)
         check(report, "Benchmark reconciliation", lambda: market(c, report))
+        if report["checks"]["Benchmark reconciliation"] == "pass":
+            check(report, "Scale target and grants", lambda: scale_gate(report))
         check(report, "Query plans", lambda: plans(c, report))
         if any(s != "pass" for s in report["checks"].values()):
             sys.exit("Some checks failed. See benchmark-results/field.json.")

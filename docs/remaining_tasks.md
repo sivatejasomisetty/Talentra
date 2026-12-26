@@ -2,6 +2,10 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Verification update · 26 December
+
+Use the [local operator command](gate_review.md) to collect evidence. The two-session rollback checks, licence limits, mart reconciliation, query plan comparison, storage sizes and scale checks are implemented. Live execution remains pending until a dated local report is available. The historical load is partial. Leave the benchmark read-only until the owner approves resumption.
+
 ## Before the hackathon demo
 
 ### Scale and recovery

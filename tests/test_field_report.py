@@ -22,7 +22,7 @@ def test_guarded_targets_and_rollback(monkeypatch):
         f.verify_qa(c, "assignment_revocation")
     c.execute.assert_not_called()
     c.info.dbname = f.QA
-    for test in ("application_mart", "assignment_revocation", "campus_integrity_smoke",
+    for test in ("application_mart", "assignment_revocation", "licence_boundaries", "campus_integrity_smoke",
                  "audit_event_isolation", "gig_overlap_test", "concurrency_and_integrity",
                  "business_workflow_smoke"):
         f.verify_qa(c, test)

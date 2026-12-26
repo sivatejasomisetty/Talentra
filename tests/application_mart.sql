@@ -17,6 +17,24 @@ BEGIN
     actual := analytics.refresh_application_mart(employer);
     IF actual<>expected OR actual<>(SELECT sum(applications) FROM analytics.agg_job_source_day WHERE tenant_id=employer)
       THEN RAISE EXCEPTION 'Fact totals differ'; END IF;
+    IF NOT EXISTS (SELECT FROM analytics.mart_refresh
+        WHERE tenant_id=employer AND snapshot_at=transaction_timestamp()
+          AND application_count=expected)
+      THEN RAISE EXCEPTION 'Refresh watermark or count mismatch'; END IF;
+    -- Equal totals can hide the wrong job, UTC date, attribution or status.
+    IF EXISTS (
+        SELECT FROM recruitment.application a
+        JOIN recruitment.job_requirement j ON (j.tenant_id,j.id)=(a.tenant_id,a.job_requirement_id)
+        LEFT JOIN analytics.fact_application f ON (f.tenant_id,f.application_id)=(a.tenant_id,a.id)
+        LEFT JOIN analytics.dim_job_version d ON (d.tenant_id,d.job_key)=(f.tenant_id,f.job_key)
+        WHERE a.tenant_id=employer AND j.deleted_at IS NULL AND (
+            f.application_id IS NULL OR d.observed_until IS NOT NULL OR
+            (d.job_id,d.category_key,d.employment_key,d.city,f.submitted_day,f.source_key,f.status_key)
+            IS DISTINCT FROM
+            (j.id,j.job_category_key,j.employment_type_key,j.city_name,
+             (a.submitted_at AT TIME ZONE 'UTC')::date,a.application_source_key,a.application_status_key)
+        )
+    ) THEN RAISE EXCEPTION 'Application fact does not match source'; END IF;
     IF other_before<>(SELECT count(*) FROM analytics.fact_application WHERE tenant_id=other_tenant)
       THEN RAISE EXCEPTION 'Other tenant changed'; END IF;
     BEGIN

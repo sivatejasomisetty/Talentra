@@ -26,6 +26,12 @@ The site reads a local aggregate file on request. It never accepts the operator 
 - The API handler uses known QA principals inside transaction-local role context. Candidate analytics must be denied. This does not exercise browser authentication, OIDC token verification or a network connection as the runtime login.
 - Inspect actual recruiter and placement revocation in [the rollback test](../tests/assignment_revocation.sql). The [module queries](../benchmarks/module_evidence.sql) report zeros for missing seed coverage. The reserved-word scan counts matches on tables and columns by column row. Review other physical identifiers separately.
 
+## Reading the local verification results
+
+The **Scale target and grants** check requires 1M profiles, 1M distinct applicants, 100k jobs, 5M applications, all 1,000 expected active placement grants and zero broken links, missing histories or unassigned jobs. A partial capture can reconcile and still fail this check. The command continues collecting plans and exits unsuccessfully when a check fails. The local report also records table and index bytes separately under `storage`.
+
+On the disposable QA fixture, [two-session checks](../benchmarks/qa_contention.py) take the same wallet debit, gig application, overlapping licence period or device registration through two connections. The first must appear in the second session's PostgreSQL blocker list. The second must then succeed after the first rolls back. Both transactions roll back. This covers contention and recovery. Persisted winner and retry behavior after a commit still require a separately authorized fixture. [Licence boundaries](../tests/licence_boundaries.sql) also exercise adjacent periods, overlap rejection and a third device on a two-device licence. The mart check compares each application with its current job version, attribution, status and submission date and verifies the refresh watermark.
+
 ## Docket coverage
 
 | Phase and backlog | Implementation | Evidence still needed |

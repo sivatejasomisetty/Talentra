@@ -69,3 +69,13 @@ For an operation that changes Talentra state and must notify a provider, write t
 ## Important implementation gap
 
 The SQL starter establishes several table and function boundaries, but it does not include a complete backend service, JWT verifier, request validation, signed webhook receiver, worker loop, object-storage integration or provider-specific SDK integration. Those must be implemented and tested in application code before any real user or payment data is used.
+
+## Signed-in marketplace
+
+In an API-backed build, a workspace administrator can include an active consultant when publishing a job. The posting, recruiter assignment, sourcing request, invitation and audit entries share a transaction. The brief uses the job title, position count and application deadline. The consultant opens the employer workspace, reviews their own invitations and responds once. Acceptance rechecks publication and deadline. It grants no general candidate search or profile access.
+
+Workspace and employer administrators open **Manage gigs and assignments** to post for a verified employer, review eligible workers and confirm a reservation. They see the total pending count even when some applicants are ineligible. Gig workers open the employer workspace directly using their active personal worker profile. This scope is limited to open requests, personal applications and assignments. Overlap checks include the worker's commitments elsewhere without returning those details. The database acceptance function serializes capacity and enforces the worker exclusion constraint. Adjacent shifts are allowed.
+
+The worker sees amounts supplied by the external fulfilment provider. Missing totals remain absent, and an actual zero is shown. A filled request can be hidden by RLS, so the application reference and assigned times remain visible even if its title is unavailable. The UI does not send provider callbacks, cancel assignments or write payments.
+
+Run `node backend/tests/hiring.cjs` with the API-mode Next dev server listening on loopback port 3184 for simulated browser flows. The local field report's hiring check also calls the handlers under the runtime role on the disposable demo fixture and rolls back. A browser fixture pass alone does not verify PostgreSQL.

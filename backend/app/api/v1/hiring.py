@@ -260,7 +260,24 @@ TEAM = """
 """
 
 
+CONSULTANTS = """
+    FROM tenant.tenant_membership c
+    WHERE c.tenant_id=security.current_tenant_id()
+      AND security.has_tenant_role(c.tenant_id,'tenant_admin')
+      AND c.user_account_id<>security.current_user_id()
+      AND security.is_tenant_member(c.tenant_id,c.user_account_id)
+      AND security.has_tenant_role(c.tenant_id,'consultant',c.user_account_id)
+"""
+
+
+@router.get("/employer/consultants")
+def consultants(session: Session = Depends(get_db_session)):
+    return rows(session, "SELECT c.id,right(c.user_account_id::text,12) AS reference "
+                + CONSULTANTS + " ORDER BY c.id", {})
+
+
 class Vacancy(Input):
+    consultant_membership_id: UUID | None = None
     posting_id: UUID
     membership_id: UUID
     title: str = Field(min_length=2, max_length=200)
@@ -284,15 +301,16 @@ def team(session: Session = Depends(get_db_session)):
 def publish(body: Vacancy, session: Session = Depends(get_db_session)):
     params = body.model_dump()
     params["reference"] = "JOB-" + body.posting_id.hex
+    params["consulting"] = body.consultant_membership_id is not None
     job = required(session.execute(text("""
         INSERT INTO recruitment.job_requirement(
             id,tenant_id,organisation_id,public_id,title,description,job_category_key,
             employment_type_key,work_arrangement_key,job_status_key,city_name,
-            positions_available,published_at,application_deadline,created_by)
+            positions_available,published_at,application_deadline,created_by,open_to_consultants)
         SELECT :posting_id,o.tenant_id,o.id,:reference,:title,:description,
             'job_category.' || :category,'employment_type.' || :employment,
             'work_arrangement.' || :arrangement,'job_status.published',:city,
-            :positions,now(),now()+make_interval(days => :days),security.current_user_id()
+            :positions,now(),now()+make_interval(days => :days),security.current_user_id(),:consulting
         """ + TEAM + """
         AND m.id=:membership_id ON CONFLICT DO NOTHING RETURNING id,public_id,application_deadline
     """), params), "Posting already exists or the team is no longer eligible.", 409)
@@ -305,6 +323,22 @@ def publish(body: Vacancy, session: Session = Depends(get_db_session)):
             WHERE id=:posting_id AND tenant_id=security.current_tenant_id())
         RETURNING id
     """),params), "Recruiter assignment changed. No job published.", 409)
+    if body.consultant_membership_id:
+        request = required(session.execute(text("""
+            INSERT INTO sourcing.sourcing_request(tenant_id,job_requirement_id,requester_user_id,
+                brief,target_count,due_at)
+            SELECT tenant_id,id,security.current_user_id(),title,positions_available,application_deadline
+            FROM recruitment.job_requirement
+            WHERE id=:posting_id AND tenant_id=security.current_tenant_id() AND open_to_consultants
+            RETURNING id
+        """), params), "Sourcing request unavailable", 409)
+        engagement = required(session.execute(text("""
+            INSERT INTO sourcing.consultant_engagement(tenant_id,sourcing_request_id,consultant_user_id)
+            SELECT c.tenant_id,:request_id,c.user_account_id
+        """ + CONSULTANTS + " AND c.id=:consultant_membership_id RETURNING id"),
+            {**params, "request_id": request["id"]}), "Consultant unavailable. No job published.", 409)
+        audit(session, "consultant.invited", "consultant_engagement", engagement["id"])
+        job["invited"] = True
     audit(session, "job.published", "job_requirement", job["id"])
     audit(session, "job.recruiter_assigned", "job_requirement", job["id"])
     return job

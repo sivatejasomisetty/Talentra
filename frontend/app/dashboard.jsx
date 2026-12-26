@@ -1,4 +1,5 @@
 "use client";
+import Marketplace from "./marketplace";
 import Hiring from "./hiring";
 import Publishing from "./publishing";
 import Login from "./login/signin";
@@ -438,68 +439,6 @@ function Reports({ data }) {
     </>
   );
 }
-function Personal({ user, intent }) {
-  const [counts, setCounts] = useState(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/v1/me", {
-      headers: { Authorization: "Bearer " + user.access_token },
-      cache: "no-store",
-      redirect: "error",
-      signal: controller.signal,
-    })
-      .then((r) => {
-        if (!r.ok) throw Error();
-        return r.json();
-      })
-      .then(setCounts)
-      .catch(() => {
-        if (!controller.signal.aborted) setCounts(false);
-      });
-    return () => controller.abort();
-  }, [user]);
-  if (!counts)
-    return (
-      <p role="status">
-        {counts === false
-          ? "Personal activity unavailable."
-          : "Loading your activity…"}
-      </p>
-    );
-  return (
-    <section>
-      <div className="titleline">
-        <h1>
-          {intent === "gig_worker"
-            ? "Gig"
-            : intent === "student"
-              ? "Student"
-              : "Candidate"}{" "}
-          <em>activity.</em>
-        </h1>
-      </div>
-      <div className="tools">
-        {intent !== "gig_worker" &&
-          Number.isSafeInteger(counts.applications) && (
-            <span>My applications · {fmt(counts.applications)}</span>
-          )}
-        {intent === "gig_worker" &&
-          Number.isSafeInteger(counts.gig_assignments) && (
-            <span>My gig assignments · {fmt(counts.gig_assignments)}</span>
-          )}
-        {(intent === "gig_worker"
-          ? counts.gig_assignments
-          : counts.applications) == null && (
-          <span>No matching profile linked to this account.</span>
-        )}
-      </div>
-      <details>
-        <summary>About workspace access</summary>
-        <p>For a different role, end this session and sign in again.</p>
-      </details>
-    </section>
-  );
-}
 export default function Dashboard({ authenticatedOnly = false }) {
   const [candidateScope, openScope] = useState("");
   const [intent, setIntent] = useState("");
@@ -620,6 +559,13 @@ export default function Dashboard({ authenticatedOnly = false }) {
       />
     );
   const applicant = ["candidate", "student"].includes(intent);
+  const specialist = ["gig_worker", "consultant"].includes(intent);
+  const workspaceLabel = {
+    candidate: "Candidate",
+    student: "Student",
+    gig_worker: "Gig worker",
+    consultant: "Consultant",
+  }[intent];
   return (
     <main className="shell">
       <header className="topbar">
@@ -646,20 +592,19 @@ export default function Dashboard({ authenticatedOnly = false }) {
           </button>
         )}
       </header>
-      {user && intent === "gig_worker" && !data && (
-        <Personal user={user} intent={intent} />
-      )}
-      {user && applicant && (
+      {user && (applicant || specialist) && (
         <>
           <div className="titleline">
             <h1>
-              {intent === "student" ? "Student" : "Candidate"}{" "}
-              <em>workspace.</em>
+              {workspaceLabel} <em>workspace.</em>
             </h1>
           </div>
           <p className="caption">
-            Use the workspace ID from the employer’s invitation. Jobs and
-            applications are scoped to that organisation.
+            {intent === "consultant"
+              ? "Use the workspace ID from your invitation to review sourcing briefs."
+              : intent === "gig_worker"
+                ? "Enter the employer’s workspace ID to see open gigs, applications and assignments."
+                : "Use the workspace ID from the employer’s invitation. Jobs and applications are scoped to that organisation."}
           </p>
           <form
             className="tools"
@@ -679,9 +624,23 @@ export default function Dashboard({ authenticatedOnly = false }) {
                 chooseWorkspace(e.target.value.trim());
               }}
             />
-            <button className="secondary">Open jobs</button>
+            <button className="secondary">
+              {intent === "gig_worker"
+                ? "Open gigs"
+                : intent === "consultant"
+                  ? "Open briefs"
+                  : "Open jobs"}
+            </button>
           </form>
-          {candidateScope && (
+          {candidateScope && specialist && (
+            <Marketplace
+              key={candidateScope}
+              tenant={candidateScope}
+              role={intent}
+              user={user}
+            />
+          )}
+          {candidateScope && applicant && (
             <Hiring
               key={candidateScope}
               user={user}
@@ -693,7 +652,7 @@ export default function Dashboard({ authenticatedOnly = false }) {
       )}
       {user &&
         !applicant &&
-        intent !== "gig_worker" &&
+        !specialist &&
         !hiring.includes(intent) &&
         !data && (
           <p role="status">
@@ -744,6 +703,12 @@ export default function Dashboard({ authenticatedOnly = false }) {
           user={user}
           tenant={data.tenant_id}
         />
+      )}
+      {user && data && ["tenant_admin", "employer_admin"].includes(intent) && (
+        <details className="gigDesk" key={"gigs-" + data.tenant_id}>
+          <summary>Manage gigs and assignments</summary>
+          <Marketplace user={user} tenant={data.tenant_id} role="employer" />
+        </details>
       )}
       {data && <Reports key={data.tenant_id} data={data} />}
       {data === previewData && (

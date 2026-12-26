@@ -1,4 +1,5 @@
 """Exercise real hiring handlers under the restricted role on the V026 demo database."""
+from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 from sqlalchemy import create_engine, text
@@ -7,7 +8,7 @@ from sqlalchemy.pool import NullPool
 
 
 def verify_hiring(driver):
-    from app.api.v1 import hiring
+    from app.api.v1 import hiring, marketplace
     from app.core.exceptions import AppError
     from app.db.context import set_request_context
 
@@ -83,10 +84,51 @@ def verify_hiring(driver):
                 SELECT count(*) FROM recruitment.application_status_event WHERE application_id=:id
             """), {"id": app["id"]}).scalar_one()
             expect(events == 6)
+
+            consultant = next(m for m in hiring.consultants(session) if m["reference"] == "000000000006")
+            invitation = body.model_copy(update={"posting_id": uuid4(), "title": "QA sourcing",
+                                                  "consultant_membership_id": consultant["id"]})
+            expect(hiring.publish(invitation, session)["invited"])
+            set_request_context(session, demo(6), demo(102))
+            brief = next(b for b in marketplace.briefs(0, session) if b["brief"] == "QA sourcing")
+            expect(brief["job"] is None and brief["status"] == "invited")
+            accept = marketplace.Response(accept=True)
+            marketplace.respond(brief["id"], accept, session)
+            conflict(lambda: marketplace.respond(brief["id"], accept, session))
+            expect(any(b["id"] == brief["id"] and b["job"] == "QA sourcing"
+                       for b in marketplace.briefs(0, session)))
+
+            set_request_context(session, demo(4), demo(102))
+            start = datetime.now(timezone.utc) + timedelta(days=30)
+            shift = marketplace.Gig(posting_id=uuid4(), organisation_id=demo(202), title="QA shift",
+                description="Temporary shift for a rollback test", category="design", capacity=1,
+                amount="125.40", basis="hourly", currency="INR",
+                start_at=start, end_at=start+timedelta(hours=2))
+            gig = marketplace.publish(shift, session)["id"]
+            conflict(lambda: marketplace.publish(shift, session))
+            other = marketplace.publish(shift.model_copy(update={"posting_id":uuid4()}), session)["id"]
+            set_request_context(session, demo(8), demo(102))
+            expect(any(r["id"] == gig and not r["overlaps"] for r in marketplace.openings(0, session)))
+            application = marketplace.apply(gig, hiring.Submission(), session)["id"]
+            conflict(lambda: marketplace.apply(gig, hiring.Submission(), session))
+            expect(not marketplace.applicants(gig, 0, session))
+            set_request_context(session, demo(4), demo(102))
+            expect(marketplace.applicants(gig, 0, session)[0]["id"] == application)
+            marketplace.accept(gig, application, session)
+            conflict(lambda: marketplace.accept(gig, application, session))
+            expect(any(r["id"] == gig and r["status"] == "filled" and r["accepted_count"] == 1
+                       for r in marketplace.requests(0, session)["requests"]))
+            set_request_context(session, demo(8), demo(102))
+            expect(any(r["id"] == other and r["overlaps"] for r in marketplace.openings(0, session)))
+            conflict(lambda: marketplace.apply(other, hiring.Submission(), session))
+            expect(any(r["id"] == application and r["assignment"] == "assigned"
+                       for r in marketplace.mine(0, session)))
             session.rollback()
             session.execute(text("SET LOCAL ROLE talentra_app"))
             set_request_context(session, demo(4), demo(102))
             expect(not session.execute(text("SELECT EXISTS(SELECT FROM recruitment.job_requirement WHERE id=:id)"),
                                        {"id": key}).scalar_one())
+            expect(not session.execute(text("SELECT EXISTS(SELECT FROM gig.gig_request WHERE id=:id)"),
+                                       {"id": gig}).scalar_one())
     finally:
         engine.dispose()

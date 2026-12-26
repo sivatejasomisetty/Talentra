@@ -56,7 +56,16 @@ def get_candidate_session(
     yield from _scoped_session(request, principal, tenant_id, candidate=True)
 
 
-def _scoped_session(request, principal, tenant_id, *, candidate):
+def get_worker_session(
+    request: Request,
+    principal: Principal = Depends(get_current_principal),
+    tenant_id: UUID | None = Depends(get_requested_tenant_id),
+) -> Generator[Session, None, None]:
+    """Only for public gig discovery and the worker's own records."""
+    yield from _scoped_session(request, principal, tenant_id, candidate=False, worker=True)
+
+
+def _scoped_session(request, principal, tenant_id, *, candidate, worker=False):
     session_factory = getattr(request.app.state, "session_factory", None)
     with transaction_scope(session_factory) as session:
         # All overview queries must observe the same committed loader batches.
@@ -66,7 +75,12 @@ def _scoped_session(request, principal, tenant_id, *, candidate):
             session, principal.issuer, principal.subject
         )
         workspace = tenant_id or principal.tenant_id
-        if candidate:
+        if worker:
+            if not workspace or not session.execute(
+                text("SELECT security.is_gig_worker_account(:actor)"), {"actor": user_id}
+            ).scalar_one():
+                raise AuthorizationError("Active worker profile and workspace required")
+        elif candidate:
             # V018 permits an external candidate in a job owner's workspace.
             # Never reuse this branch for staff, reporting or membership requests.
             if not workspace or not session.execute(

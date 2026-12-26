@@ -46,6 +46,38 @@ const origin = "http://127.0.0.1:3184",
       positions_available: 1,
       stage: "published",
     };
+    const shift = {
+      id: randomUUID(),
+      title: "Design workshop",
+      category: "design",
+      description: "Deliver the workshop",
+      start_at: "2034-04-01T08:00:00Z",
+      end_at: "2034-04-01T12:00:00Z",
+      capacity: 1,
+      accepted_count: 0,
+      price: "125.40",
+      currency_code: "INR",
+      basis: "hourly",
+      pending: 0,
+      available: true,
+      status: "open",
+    };
+    const application = {
+      id: randomUUID(),
+      public_name: "Worker A",
+      applied_at: previewData.snapshot_at,
+      status: "applied",
+    };
+    const invitation = {
+      id: randomUUID(),
+      brief: "Find two designers",
+      target_count: 2,
+      active: true,
+      status: "invited",
+    };
+    let accepted = false,
+      conflict = true,
+      posted = false;
     const record = {
       id: randomUUID(),
       stage: "applied",
@@ -115,6 +147,76 @@ const origin = "http://127.0.0.1:3184",
       }
       if (req.headers()["x-tenant-id"] !== tenant) return send({}, 403);
       const path = u.pathname.slice("/api/v1".length);
+      if (path === "/employer/gigs") {
+        if (req.method() === "POST") {
+          const payload = req.postDataJSON();
+          assert.equal(payload.capacity, 1);
+          assert.equal(payload.organisation_id, member);
+          assert.equal(payload.amount, "125.40");
+          assert.ok(payload.end_at.endsWith("Z"));
+          posted = true;
+          return send({ id: shift.id }, 201);
+        }
+        return send({
+          organisations: [{ id: member, display_name: "Example" }],
+          requests: posted ? [shift] : [],
+        });
+      }
+      const queue = "/employer/gigs/" + shift.id + "/applications";
+      if (path === queue) return send([application]);
+      if (path === queue + "/" + application.id + "/accept") {
+        if (conflict) return send({}, 409);
+        accepted = true;
+        Object.assign(shift, {
+          accepted_count: 1,
+          pending: 0,
+          available: false,
+          status: "filled",
+        });
+        return send({ assignment_id: randomUUID() });
+      }
+      if (path === "/gigs")
+        return send([
+          { ...shift, id: member, overlaps: true },
+          ...(shift.pending ? [] : [shift]),
+        ]);
+      if (path === "/gigs/" + shift.id + "/applications") {
+        assert.equal(req.postDataJSON().cover_note, "Available");
+        shift.pending = 1;
+        return send({ id: application.id }, 201);
+      }
+      if (path === "/gigs/mine")
+        return send([
+          {
+            ...application,
+            ...(accepted
+              ? {
+                  assignment: "assigned",
+                  total_earnings: "0.00",
+                  currency_code: "INR",
+                }
+              : {}),
+          },
+        ]);
+      if (path === "/consulting")
+        return send([
+          invitation,
+          {
+            id: member,
+            active: false,
+            status: "invited",
+            brief: "Past vacancy",
+            target_count: 1,
+          },
+        ]);
+      if (path === "/consulting/" + invitation.id + "/respond") {
+        assert.equal(req.postDataJSON().accept, true);
+        invitation.status = "accepted";
+        invitation.job = "Design lead";
+        return send({ id: invitation.id });
+      }
+      if (path === "/employer/consultants")
+        return send([{ id: invitation.id, reference: "Consultant A" }]);
       if (path === "/employer/team")
         return send([
           {
@@ -127,6 +229,7 @@ const origin = "http://127.0.0.1:3184",
       if (path === "/employer/jobs") {
         const data = req.postDataJSON();
         assert.equal(data.membership_id, member);
+        assert.equal(data.consultant_membership_id, invitation.id);
         assert.equal(data.positions, 1);
         job.id = data.posting_id;
         published = true;
@@ -179,11 +282,76 @@ const origin = "http://127.0.0.1:3184",
     await p.getByText("Publish a job and assign a recruiter").click();
     await p.getByLabel("Job title", { exact: true }).fill(job.title);
     await p.getByLabel("Job description").fill(job.description);
+    await p.getByLabel(/Invite a consultant/).selectOption(invitation.id);
     await p.getByLabel("Company and recruiter").selectOption(member);
     await p.locator('input[name="city"]').fill("Bengaluru");
     await p.getByText("Publish and assign", { exact: true }).click();
     await p.getByText(/Published · JOB-TEST/).waitFor();
     assert.ok(published);
+    await p.getByText("Manage gigs and assignments").click();
+    await p.getByText("Post a gig", { exact: true }).click();
+    await p.getByLabel("Gig title").fill(shift.title);
+    await p.getByLabel("Work description").fill(shift.description);
+    await p.getByLabel("Starts", { exact: true }).fill("2034-04-01T08:00");
+    await p.getByLabel("Ends", { exact: true }).fill("2034-04-01T12:00");
+    await p.getByLabel("Rate per worker").fill(shift.price);
+    await p.getByText("Publish gig", { exact: true }).click();
+    await p.getByText("Gig published.").waitFor();
+    assert.ok(posted);
+    async function openPersonal(role, action) {
+      await login(role);
+      await p.getByLabel("Employer workspace ID").fill(tenant);
+      await p.getByText(action, { exact: true }).click();
+    }
+    await openPersonal("Gig worker", "Open gigs");
+    await p.getByText("Schedule conflict").waitFor();
+    await p.getByText("Apply for this shift").click();
+    await p.getByLabel("Note to employer").fill("Available");
+    await p.getByText("Submit gig application").click();
+    await p.getByText(/Application submitted. Check/).waitFor();
+    await p.getByText("My applications", { exact: true }).click();
+    await p
+      .locator(".marketplace b")
+      .filter({ hasText: /applied/i })
+      .first()
+      .waitFor();
+    await login("Workspace admin");
+    await p.getByLabel("Workspace ID", { exact: true }).fill(tenant);
+    await p.getByText("Load workspace", { exact: true }).click();
+    await p.getByText("Manage gigs and assignments").click();
+    await p.getByText("Review workers").click();
+    const reserve = async () => {
+      await p.getByText("Review assignment").click();
+      await p.getByText("Confirm assignment").click();
+    };
+    await reserve();
+    await p.getByText(/This action is unavailable/).waitFor();
+    assert.ok(!accepted);
+    conflict = false;
+    await reserve();
+    await p.getByText(/0 of 1 places remaining/).waitFor();
+    assert.ok(accepted);
+    await openPersonal("Gig worker", "Open gigs");
+    await p.getByText("My applications", { exact: true }).click();
+    await p.getByText("Total · INR 0.00").waitFor();
+    await openPersonal("Consultant", "Open briefs");
+    const buttons = p.getByText("Accept brief", { exact: true });
+    await buttons.last().waitFor();
+    assert.ok(await buttons.last().isDisabled());
+    await buttons.first().click();
+    await p
+      .locator(".marketplace h3")
+      .filter({ hasText: "Design lead" })
+      .waitFor();
+    assert.equal(invitation.status, "accepted");
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    console.log(
+      "Gig posting, schedule, application, conflict, assignment and brief response passed",
+    );
     await login("Candidate");
     await p.getByLabel("Employer workspace ID").fill(tenant);
     await p.getByText("Open jobs", { exact: true }).click();

@@ -138,3 +138,15 @@ def test_publication_is_atomic_and_scoped(client):
     assert "ON CONFLICT DO NOTHING" in str(create.args[0])
     assert publish_log.args[1]["action"] == "job.published"
     assert assign_log.args[1]["action"] == "job.recruiter_assigned"
+
+    db.reset_mock()
+    invite = {**payload, "consultant_membership_id": str(uuid4())}
+    result.one_or_none.side_effect = [job, {"id": uuid4()}, {"id": uuid4()}, None]
+    assert http.post(path, json=invite).status_code == 409
+    assert db.execute.call_count == 4
+    sql = str(db.execute.call_args.args[0])
+    for guard in ["sourcing.consultant_engagement", "c.id=:consultant_membership_id",
+                  "is_tenant_member", "'consultant'", "current_tenant_id()"]:
+        assert guard in sql
+    result.one_or_none.side_effect = [job, {"id": uuid4()}, {"id": uuid4()}, {"id": uuid4()}]
+    assert http.post(path, json=invite).json()["invited"] is True

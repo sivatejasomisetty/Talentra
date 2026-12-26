@@ -19,6 +19,7 @@ function Choice({ name, label, options }) {
 
 export default function Publishing({ tenant, user }) {
   const [team, assign] = useState([]),
+    [consultants, rosterConsultants] = useState([]),
     [activity, list] = useState([]),
     [status, say] = useState(""),
     [busy, wait] = useState(false);
@@ -34,7 +35,7 @@ export default function Publishing({ tenant, user }) {
     const control = new AbortController();
     list([]);
     Promise.all(
-      ["team", "activity"].map(async (path) => {
+      ["team", "activity", "consultants"].map(async (path) => {
         const r = await fetch(prefix + path, {
           headers,
           redirect: "error",
@@ -45,9 +46,10 @@ export default function Publishing({ tenant, user }) {
         return r.json();
       }),
     )
-      .then(([roster, log]) => {
+      .then(([roster, log, consulting]) => {
         if (!control.signal.aborted) {
           assign(roster);
+          rosterConsultants(consulting);
           list(log);
         }
       })
@@ -68,6 +70,7 @@ export default function Publishing({ tenant, user }) {
     body.posting_id = requestId.current;
     body.positions = Number(body.positions);
     body.days = Number(body.days);
+    if (!body.consultant_membership_id) delete body.consultant_membership_id;
     wait(true);
     say("");
     try {
@@ -114,6 +117,7 @@ export default function Publishing({ tenant, user }) {
           <div>
             <h3>Published · {posted.public_id}</h3>
             <p>Recruiter assigned. Refresh the report for updated totals.</p>
+            {posted.invited && <p>Consultant invitation created.</p>}
             <p>Employer workspace ID · {tenant}</p>
           </div>
           <button className="secondary" onClick={() => confirmJob(null)}>
@@ -204,6 +208,25 @@ export default function Publishing({ tenant, user }) {
                 />
               </label>
             </div>
+            {consultants.length > 0 && (
+              <div className="postingOptions">
+                <label>
+                  Invite a consultant
+                  <select name="consultant_membership_id">
+                    <option value="">No invitation</option>
+                    {consultants.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        Consultant · {c.reference}
+                      </option>
+                    ))}
+                  </select>
+                  <p>
+                    An invitation shares the job title, number of positions and
+                    deadline. Candidate details stay private.
+                  </p>
+                </label>
+              </div>
+            )}
             <button type="submit" className="secondary" disabled={busy}>
               {busy ? "Publishing…" : "Publish and assign"}
             </button>

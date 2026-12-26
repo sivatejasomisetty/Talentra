@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import ReportHeader from "../report-header";
 import Categories from "./categories";
+import Coverage from "./coverage";
 import diagram from "./map.json";
 import { scenario } from "../benchmark/scenario.mjs";
 import { allocate } from "./model.mjs";
@@ -52,6 +53,12 @@ function Schema() {
       <h1>
         Schema <em>explorer.</em>
       </h1>
+      <Coverage inspect={table=>{
+        const target=ids.find(k=>name(k)===table);
+        if(!target)return;
+        search("");limit("");focus(target);
+        document.querySelector(".atlas").scrollIntoView({block:"start"});
+      }}/>
       <div className="atlas">
         <aside>
           <div className="kicker">Table index</div>

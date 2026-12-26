@@ -1,0 +1,62 @@
+.workbench {
+  margin: 28px 0;
+  border-block: 1px solid #aaa69c;
+  padding: 12px 0 26px;
+  color: #242321;
+  overflow-wrap: anywhere;
+}
+.workbench .secondary[aria-pressed="true"] {
+  background: #5146cf;
+  color: white;
+  border-color: #5146cf;
+}
+.workbench article {
+  border-top: 1px solid #d2ccc2;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 0;
+}
+.workbench h3 {
+  font: normal 26px Georgia;
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+.workbench p {
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-line;
+  max-width: 70ch;
+}
+.workbench b {
+  text-transform: capitalize;
+  color: #5146cf;
+}
+.workbench label {
+  display: block;
+  font-size: 14px;
+  margin: 16px 0;
+}
+.workbench label :is(input, textarea) {
+  display: block;
+  background: transparent;
+  color: inherit;
+  width: min(100%, 650px);
+  font: 16px/1.5 Arial;
+  padding: 10px 12px;
+  border: 1px solid #bab5ac;
+  border-radius: 4px;
+  margin-top: 6px;
+}
+.workbench textarea {
+  min-height: 120px;
+}
+.workbench button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.workbench .tools {
+  max-width: 100%;
+}

@@ -1,4 +1,5 @@
 "use client";
+import Hiring from "./hiring";
 import Login from "./login/signin";
 import { hiring } from "./login/roles";
 import Categories from "./studio/categories";
@@ -499,6 +500,7 @@ function Personal({ user, intent }) {
   );
 }
 export default function Dashboard({ authenticatedOnly = false }) {
+  const [candidateScope, openScope] = useState("");
   const [intent, setIntent] = useState("");
   const [workspace, chooseWorkspace] = useState("");
   const [data, show] = useState(authenticatedOnly ? null : previewData),
@@ -616,7 +618,7 @@ export default function Dashboard({ authenticatedOnly = false }) {
         }
       />
     );
-  const personal = ["candidate", "student", "gig_worker"].includes(intent);
+  const applicant = ["candidate", "student"].includes(intent);
   return (
     <main className="shell">
       <header className="topbar">
@@ -643,12 +645,60 @@ export default function Dashboard({ authenticatedOnly = false }) {
           </button>
         )}
       </header>
-      {user && personal && !data && <Personal user={user} intent={intent} />}
-      {user && !personal && !hiring.includes(intent) && !data && (
-        <p role="status">
-          Signed in. This role does not have a dedicated live dashboard yet.
-        </p>
+      {user && intent === "gig_worker" && !data && (
+        <Personal user={user} intent={intent} />
       )}
+      {user && applicant && (
+        <>
+          <div className="titleline">
+            <h1>
+              {intent === "student" ? "Student" : "Candidate"}{" "}
+              <em>workspace.</em>
+            </h1>
+          </div>
+          <p className="caption">
+            Use the workspace ID from the employer’s invitation. Jobs and
+            applications are scoped to that organisation.
+          </p>
+          <form
+            className="tools"
+            onSubmit={(e) => {
+              e.preventDefault();
+              openScope(workspace.toLowerCase());
+            }}
+          >
+            <input
+              aria-label="Employer workspace ID"
+              placeholder="Employer workspace ID"
+              required
+              pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+              value={workspace}
+              onChange={(e) => {
+                openScope("");
+                chooseWorkspace(e.target.value.trim());
+              }}
+            />
+            <button className="secondary">Open jobs</button>
+          </form>
+          {candidateScope && (
+            <Hiring
+              key={candidateScope}
+              user={user}
+              tenant={candidateScope}
+              onChanged={() => {}}
+            />
+          )}
+        </>
+      )}
+      {user &&
+        !applicant &&
+        intent !== "gig_worker" &&
+        !hiring.includes(intent) &&
+        !data && (
+          <p role="status">
+            Signed in. This role does not have a dedicated live dashboard yet.
+          </p>
+        )}
       {user && hiring.includes(intent) && !data && (
         <div className="titleline">
           <h1>
@@ -656,7 +706,7 @@ export default function Dashboard({ authenticatedOnly = false }) {
           </h1>
         </div>
       )}
-      {user && (hiring.includes(intent) || data || workspace) && (
+      {user && hiring.includes(intent) && (
         <form className="tools" onSubmit={load}>
           <input
             name="workspace"
@@ -676,6 +726,17 @@ export default function Dashboard({ authenticatedOnly = false }) {
         </form>
       )}
       <div role="status">{message}</div>
+      {user && data && intent === "recruiter" && (
+        <Hiring
+          key={data.tenant_id}
+          recruiter
+          user={user}
+          tenant={data.tenant_id}
+          onChanged={() =>
+            say("Application changed. Refresh data for current analytics.")
+          }
+        />
+      )}
       {data && <Reports key={data.tenant_id} data={data} />}
       {data === previewData && (
         <footer className="tools">

@@ -1,0 +1,375 @@
+"use client";
+import { useEffect, useState } from "react";
+import "./hiring.css";
+
+const actions = {
+  applied: ["screening", "shortlisted", "rejected"],
+  screening: ["shortlisted", "interview", "rejected"],
+  shortlisted: ["interview", "rejected"],
+  interview: ["offered", "rejected"],
+  offered: ["joined", "rejected"],
+};
+const day = (value) =>
+  new Date(value).toLocaleDateString("en-GB", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
+const issue = (status) =>
+  ({
+    401: "Your session expired. Sign in again.",
+    403: "This account cannot access that workspace.",
+    404: "This item is no longer available.",
+    409: "The record changed or the action is unavailable. Refresh before continuing.",
+    422: "Check the form and workspace ID.",
+  })[status] ||
+  "Service unavailable. Refresh to check the latest status before retrying.";
+
+export default function Hiring({ user, recruiter, tenant, onChanged }) {
+  const [page, setPage] = useState(recruiter ? "assigned" : "jobs"),
+    [offset, skip] = useState(0);
+  const [job, pick] = useState(null),
+    [query, search] = useState(""),
+    [revision, reload] = useState(0);
+  const [result, display] = useState(null),
+    [error, warn] = useState(""),
+    [message, notify] = useState(""),
+    [saving, save] = useState(false);
+  const paths = {
+    assigned: "/recruiter/jobs",
+    jobs: "/jobs",
+    profile: "/candidates/me",
+    mine: "/applications/me",
+    detail: "/jobs/" + job?.id,
+    queue: "/recruiter/jobs/" + job?.id + "/applications",
+  };
+  const path =
+    paths[page] +
+    (page === "detail" || page === "profile"
+      ? ""
+      : "?offset=" +
+        offset +
+        (page === "jobs" ? "&q=" + encodeURIComponent(query) : ""));
+  async function request(url, method, body, signal) {
+    if (user.expired) throw Error("401");
+    const headers = {
+      Authorization: "Bearer " + user.access_token,
+      "X-Tenant-Id": tenant,
+    };
+    if (body) headers["Content-Type"] = "application/json";
+    const response = await fetch("/api/v1" + url, {
+      headers,
+      method,
+      cache: "no-store",
+      redirect: "error",
+      signal,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!response.ok) throw Error(String(response.status));
+    return response.json();
+  }
+  useEffect(() => {
+    const controller = new AbortController();
+    display(null);
+    warn("");
+    request(path, "GET", null, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) display(data);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) warn(issue(e.message));
+      });
+    return () => controller.abort();
+  }, [path, revision, tenant, user]);
+  function go(name, item = null, start = 0) {
+    display(null);
+    warn("");
+    notify("");
+    setPage(name);
+    pick(item);
+    skip(start);
+    reload((x) => x + 1);
+  }
+  async function write(url, method, body, success, next = page) {
+    if (saving) return;
+    save(true);
+    warn("");
+    notify("");
+    try {
+      await request(url, method, body);
+      go(next, next === page ? job : null, next === page ? offset : 0);
+      notify(success);
+      onChanged();
+    } catch (e) {
+      display(null);
+      warn(issue(e.message));
+    } finally {
+      save(false);
+    }
+  }
+  const list = Array.isArray(result);
+  return (
+    <section className="workbench" aria-label="Hiring actions">
+      <div className="tools">
+        {Object.entries(
+          recruiter
+            ? { assigned: "Assigned jobs" }
+            : {
+                jobs: "Find jobs",
+                mine: "My applications",
+                profile: "My profile",
+              },
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            className="secondary"
+            aria-pressed={page === key}
+            disabled={saving}
+            onClick={() => go(key)}
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          className="secondary"
+          disabled={saving}
+          onClick={() => go(page, job, offset)}
+        >
+          Refresh
+        </button>
+      </div>
+      <div aria-live="polite">
+        {error || message || (!result ? "Loading…" : "")}
+      </div>
+      {page === "jobs" && (
+        <form
+          className="tools"
+          onSubmit={(e) => {
+            e.preventDefault();
+            search(e.currentTarget.elements.term.value.trim());
+            go("jobs");
+          }}
+        >
+          <input
+            name="term"
+            aria-label="Job title or city"
+            maxLength="100"
+            placeholder="Job title or city"
+            defaultValue={query}
+          />
+          <button className="secondary">Search</button>
+        </form>
+      )}
+      {page === "queue" && <h2>{job.title}</h2>}
+      {list && result.length === 0 && <p>No matching records on this page.</p>}
+      {list &&
+        result.map((row) => (
+          <article key={row.id}>
+            <div>
+              <h3>
+                {row.title ||
+                  row.headline ||
+                  (page === "mine"
+                    ? "Previous vacancy"
+                    : "Application " + row.id.slice(0, 8))}
+              </h3>
+              <p>
+                {row.city_name}{" "}
+                {row.positions_available &&
+                  row.positions_available + " positions"}{" "}
+                {row.stage && <b>{row.stage}</b>}{" "}
+                {row.submitted_at && " · " + day(row.submitted_at)}
+              </p>
+            </div>
+            {page === "jobs" && (
+              <button
+                className="secondary"
+                disabled={saving}
+                onClick={() => go("detail", row)}
+              >
+                {row.applied ? "Applied · View" : "View job →"}
+              </button>
+            )}
+            {page === "assigned" && (
+              <button
+                className="secondary"
+                disabled={saving}
+                onClick={() => go("queue", row)}
+              >
+                Review applications →
+              </button>
+            )}
+            {page === "mine" && actions[row.stage] && (
+              <button
+                className="secondary"
+                disabled={saving}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Withdraw this application? This cannot be undone.",
+                    )
+                  )
+                    write(
+                      "/applications/" + row.id + "/withdraw",
+                      "POST",
+                      { row_version: row.row_version },
+                      "Application withdrawn.",
+                    );
+                }}
+              >
+                Withdraw
+              </button>
+            )}
+            {page === "queue" &&
+              actions[row.stage] &&
+              job.stage === "published" && (
+                <form
+                  className="tools"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const stage = e.currentTarget.elements.stage.value;
+                    if (
+                      window.confirm(
+                        "Record " +
+                          stage +
+                          " for application " +
+                          row.id.slice(0, 8) +
+                          "?",
+                      )
+                    )
+                      write(
+                        paths.queue + "/" + row.id,
+                        "PATCH",
+                        { stage, row_version: row.row_version },
+                        "Stage updated. Refresh analytics for new totals.",
+                      );
+                  }}
+                >
+                  <select
+                    name="stage"
+                    aria-label="Next stage"
+                    required
+                    defaultValue=""
+                  >
+                    <option value="" disabled>
+                      Select stage
+                    </option>
+                    {actions[row.stage].map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                  <button className="secondary" disabled={saving}>
+                    Update
+                  </button>
+                </form>
+              )}
+          </article>
+        ))}
+      {list && (offset > 0 || result.length === 25) && (
+        <div className="tools">
+          <button
+            className="secondary"
+            disabled={saving || !offset}
+            onClick={() => go(page, job, offset - 25)}
+          >
+            Previous
+          </button>
+          <span>Page {offset / 25 + 1}</span>
+          <button
+            className="secondary"
+            disabled={saving || result.length < 25}
+            onClick={() => go(page, job, offset + 25)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+      {result && page === "detail" && (
+        <div>
+          <h2>{result.title}</h2>
+          <p>
+            {result.city_name} ·{" "}
+            {result.application_deadline
+              ? "Apply by " + day(result.application_deadline) + " UTC"
+              : "Open deadline"}
+          </p>
+          <p>{result.description}</p>
+          {result.applied ? (
+            <p>You already applied. See My applications.</p>
+          ) : result.questionnaire ? (
+            <p>
+              This job requires a questionnaire. Direct submission is
+              unavailable.
+            </p>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                write(
+                  paths.detail + "/applications",
+                  "POST",
+                  { cover_note: e.currentTarget.elements.note.value },
+                  "Application submitted.",
+                  "mine",
+                );
+              }}
+            >
+              <label>
+                Cover note (optional)
+                <textarea name="note" maxLength="3000" />
+              </label>
+              <p>
+                Your application shares your profile with the hiring
+                organisation for this vacancy.
+              </p>
+              <button className="secondary" disabled={saving}>
+                Submit application
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+      {result && page === "profile" && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            write(
+              paths.profile,
+              "PATCH",
+              Object.fromEntries(new FormData(e.currentTarget)),
+              "Profile saved.",
+            );
+          }}
+        >
+          <label>
+            Full name
+            <input
+              name="full_name"
+              required
+              maxLength="150"
+              defaultValue={result.full_name}
+            />
+          </label>
+          <label>
+            Headline
+            <input
+              name="headline"
+              maxLength="200"
+              defaultValue={result.headline || ""}
+            />
+          </label>
+          <label>
+            Summary
+            <textarea
+              name="summary"
+              maxLength="5000"
+              defaultValue={result.summary || ""}
+            />
+          </label>
+          <button className="secondary" disabled={saving}>
+            Save profile
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}

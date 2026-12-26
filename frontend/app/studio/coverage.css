@@ -1,0 +1,54 @@
+.coverage {
+  border-block: 1px solid #bcbab1;
+  margin: 24px 0;
+  padding: 18px 0;
+  color: #242321;
+}
+.coverage summary {
+  font: normal clamp(22px, 2vw, 34px) Georgia;
+  letter-spacing: -0.035em;
+  cursor: pointer;
+}
+.coverage summary span {
+  float: right;
+  letter-spacing: 0;
+  font: 13px Arial;
+  color: #55534f;
+  margin: 6px 0;
+}
+.coverage article {
+  display: grid;
+  grid-template-columns: 24% 1fr minmax(170px, 24%);
+  align-items: center;
+  gap: 22px;
+  padding: 16px 0;
+  border-top: 1px solid #dbd8ce;
+  font: 15px/1.5 Arial;
+}
+.coverage article h3 {
+  font: normal 22px Georgia;
+  margin: 4px 0;
+}
+.coverage article small,
+.coverage article b,
+.coverage a {
+  color: #4840b0;
+}
+.coverage button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.coverage button[aria-pressed="true"] {
+  background: #5146cf;
+  color: white;
+}
+@media (max-width: 760px) {
+  .coverage summary span {
+    float: none;
+    display: block;
+  }
+  .coverage article {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}

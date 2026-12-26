@@ -9,14 +9,22 @@ const fs = require("node:fs/promises");
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
     const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:3157";
-    await p.goto(new URL("/benchmark", origin).href, { waitUntil: "networkidle" });
+    await p.goto(new URL("/benchmark", origin).href, {
+      waitUntil: "networkidle",
+    });
     const header = p.locator(".topbar");
     const labels = await header.locator("#tabs > *").allTextContents();
     const brand = await header.locator(".wordmark").innerHTML();
     async function sharedHeader(active) {
-      assert.deepEqual(await header.locator("#tabs > *").allTextContents(), labels);
+      assert.deepEqual(
+        await header.locator("#tabs > *").allTextContents(),
+        labels,
+      );
       assert.equal(await header.locator(".wordmark").innerHTML(), brand);
-      assert.equal(await header.locator('[aria-current="page"]').textContent(), active);
+      assert.equal(
+        await header.locator('[aria-current="page"]').textContent(),
+        active,
+      );
       assert.equal(await p.locator("h1 em").count(), 1);
     }
     await header.getByText("Job categories", { exact: true }).click();
@@ -56,6 +64,25 @@ const fs = require("node:fs/promises");
     await p.getByText("Schema explorer", { exact: true }).click();
     await p.locator(".network").waitFor();
     await sharedHeader("Schema explorer");
+    await p.locator(".coverage summary").click();
+    for (const site of ["Naukri", "Monster", "LinkedIn"]) {
+      await p.getByLabel("Platform", { exact: true }).selectOption(site);
+      for (const actor of ["Candidate", "Employer"]) {
+        await p.getByLabel("Profile type").selectOption(actor);
+        assert.ok(await p.locator(".coverage article a").count());
+      }
+    }
+    await p.locator(".coverage").getByText("Gaps only").click();
+    await p.locator(".coverage article button").first().click();
+    assert.equal(
+      await p.locator(".network strong").textContent(),
+      "organisation",
+    );
+    assert.equal(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+      390,
+    );
+    await p.locator(".coverage summary").click();
     await p.locator(".network button").first().click();
     await p.getByLabel("Find a table or column").fill("audit_event");
     await p

@@ -11,6 +11,20 @@ uvicorn app.main:app --reload
 ```
 
 ## Notes
-- `V001`–`V025` SQL migrations remain the sole authoritative schema source. The checked-in ERD metadata snapshot currently ends at V019.
+- `V001`–`V026` SQL migrations remain the sole authoritative schema source. The checked-in ERD metadata snapshot currently ends at V019.
 - Never call `Base.metadata.create_all()` or run Alembic against Talentra tables.
 - Never connect the runtime API using `neondb_owner`.
+
+## Connected hiring
+
+The public sign-in samples are read-only. The connected Next.js build must use the private API origin, the restricted runtime role and the existing OIDC flow. Choose Workspace admin to publish. The employer must be verified and its recruiter must have active organisation and tenant memberships and the recruiter role. The employer admin view can inspect hiring activity. Publication requires tenant admin rights because RLS restricts team mapping visibility.
+
+The current API scopes tenant operations to one supplied workspace ID. GET /api/v1/tenants confirms the selected membership only. It cannot discover other memberships. External candidates use the existing V018 candidate exception on job discovery and their own application routes. They cannot access staff reports through that exception. Global profile edits submit name, headline and summary together, without a tenant header. Accounts must already have a candidate profile. A required questionnaire blocks direct application. A second submission is refused until a reapplication rule is agreed.
+
+The recruiter queue requires an active company mapping, job assignment, current application grant and candidate access. Changes require the last seen row version. Joining acquires a transaction advisory lock per job before checking capacity. All writers must use the same lock for this to prevent overfill. Submission, withdrawal, publication, assignment and stage changes add audit events in the same transaction. The offered-to-joined step mirrors V010 and does not establish a separate offer acceptance.
+
+## Checks
+
+Run `python -m pytest -q` from backend. Run `node backend/tests/hiring.cjs` from the repository root against a local Next.js development process on port 3184 started in API mode. The test intercepts network calls and uses a temporary fixture issuer. It exercises UI behavior without contacting a real identity provider.
+
+The local [verification runner](../docs/gate_review.md) includes a Hiring lifecycle check for the approved V026 demo fixture. It uses the API handlers under the runtime role, verifies the six status events and eight audit records, rolls back and checks that the job disappeared. This is separate from browser or identity-provider verification.

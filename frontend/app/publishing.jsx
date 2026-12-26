@@ -1,0 +1,230 @@
+"use client";
+import { useState, useEffect, useRef } from "react";
+import "./hiring.css";
+
+function Choice({ name, label, options }) {
+  return (
+    <label>
+      {label}
+      <select name={name} required>
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o.replaceAll("_", " ")}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export default function Publishing({ tenant, user }) {
+  const [team, assign] = useState([]),
+    [activity, list] = useState([]),
+    [status, say] = useState(""),
+    [busy, wait] = useState(false);
+  const [revision, refresh] = useState(0),
+    [posted, confirmJob] = useState(null);
+  const requestId = useRef(null);
+  const prefix = "/api/v1/employer/";
+  const headers = {
+    Authorization: "Bearer " + user.access_token,
+    "X-Tenant-Id": tenant,
+  };
+  useEffect(() => {
+    const control = new AbortController();
+    list([]);
+    Promise.all(
+      ["team", "activity"].map(async (path) => {
+        const r = await fetch(prefix + path, {
+          headers,
+          redirect: "error",
+          cache: "no-store",
+          signal: control.signal,
+        });
+        if (!r.ok) throw Error();
+        return r.json();
+      }),
+    )
+      .then(([roster, log]) => {
+        if (!control.signal.aborted) {
+          assign(roster);
+          list(log);
+        }
+      })
+      .catch(() => {
+        if (!control.signal.aborted)
+          say(
+            "Could not load the team or recent activity. Refresh your workspace.",
+          );
+      });
+    return () => control.abort();
+  }, [tenant, user, revision]);
+  async function publish(e) {
+    e.preventDefault();
+    if (busy || user.expired) return;
+    const form = e.currentTarget;
+    const body = Object.fromEntries(new FormData(form));
+    requestId.current ??= crypto.randomUUID();
+    body.posting_id = requestId.current;
+    body.positions = Number(body.positions);
+    body.days = Number(body.days);
+    wait(true);
+    say("");
+    try {
+      const r = await fetch(prefix + "jobs", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        redirect: "error",
+        cache: "no-store",
+      });
+      if (!r.ok) throw Error(String(r.status));
+      const job = await r.json();
+      confirmJob(job);
+      requestId.current = null;
+      refresh((n) => n + 1);
+    } catch (e) {
+      say(
+        e.message === "422"
+          ? "Check all posting fields."
+          : "Publication unconfirmed. Check recent activity before retrying the same posting.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <section className="workbench">
+      <div className="tools">
+        <h2>Hiring desk</h2>
+        <button
+          disabled={busy}
+          className="secondary"
+          onClick={() => {
+            say("");
+            refresh((n) => n + 1);
+          }}
+        >
+          Refresh activity
+        </button>
+      </div>
+      <div role="status">{status}</div>
+      {posted ? (
+        <article>
+          <div>
+            <h3>Published · {posted.public_id}</h3>
+            <p>Recruiter assigned. Refresh the report for updated totals.</p>
+            <p>Employer workspace ID · {tenant}</p>
+          </div>
+          <button className="secondary" onClick={() => confirmJob(null)}>
+            New posting
+          </button>
+        </article>
+      ) : team.length ? (
+        <details>
+          <summary>Publish a job and assign a recruiter</summary>
+          <form onSubmit={publish}>
+            <label>
+              Job title
+              <input name="title" minLength="2" maxLength="200" required />
+            </label>
+            <label>
+              Job description
+              <textarea
+                name="description"
+                minLength="10"
+                maxLength="5000"
+                required
+              />
+            </label>
+            <div className="postingOptions">
+              <label>
+                Company and recruiter
+                <select name="membership_id" required>
+                  <option value="">Choose an assignment</option>
+                  {team.map((m) => (
+                    <option key={m.membership_id} value={m.membership_id}>
+                      {m.display_name} · {m.recruiter_reference}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                City
+                <input name="city" maxLength="120" required />
+              </label>
+              <Choice
+                name="category"
+                label="Hiring category"
+                options={[
+                  "permanent",
+                  "general_staffing",
+                  "professional_staffing",
+                  "apprentice",
+                  "campus_fresher",
+                  "managed_remote",
+                ]}
+              />
+              <Choice
+                name="employment"
+                label="Employment"
+                options={[
+                  "permanent",
+                  "contract",
+                  "internship",
+                  "apprenticeship",
+                  "temporary",
+                ]}
+              />
+              <Choice
+                name="arrangement"
+                label="Work arrangement"
+                options={["onsite", "remote", "hybrid"]}
+              />
+              <label>
+                Open positions
+                <input
+                  type="number"
+                  min="1"
+                  max="10000"
+                  defaultValue="1"
+                  name="positions"
+                  required
+                />
+              </label>
+              <label>
+                Days accepting applications
+                <input
+                  type="number"
+                  min="1"
+                  max="365"
+                  defaultValue="30"
+                  name="days"
+                  required
+                />
+              </label>
+            </div>
+            <button type="submit" className="secondary" disabled={busy}>
+              {busy ? "Publishing…" : "Publish and assign"}
+            </button>
+          </form>
+        </details>
+      ) : (
+        <p>
+          Publishing requires workspace administrator access and a mapped
+          recruiter at a verified employer.
+        </p>
+      )}
+      <details>
+        <summary>Recent hiring activity · {activity.length}</summary>
+        {activity.map((event, i) => (
+          <article key={i}>
+            <b>{event.action_code.replaceAll(".", " ").replaceAll("_", " ")}</b>
+            <span>{event.resource_id}</span>
+            <time>{new Date(event.occurred_at).toLocaleString()}</time>
+          </article>
+        ))}
+      </details>
+    </section>
+  );
+}

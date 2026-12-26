@@ -53,7 +53,7 @@ export default function Hiring({ user, recruiter, tenant, onChanged }) {
     if (user.expired) throw Error("401");
     const headers = {
       Authorization: "Bearer " + user.access_token,
-      "X-Tenant-Id": tenant,
+      ...(url === "/candidates/me" ? {} : { "X-Tenant-Id": tenant }),
     };
     if (body) headers["Content-Type"] = "application/json";
     const response = await fetch("/api/v1" + url, {

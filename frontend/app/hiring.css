@@ -60,3 +60,23 @@
 .workbench .tools {
   max-width: 100%;
 }
+.workbench summary {
+  cursor: pointer;
+  font: normal 22px Georgia;
+  padding: 14px 0;
+}
+.postingOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+}
+.postingOptions select {
+  width: 100%;
+  display: block;
+  padding: 12px 8px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid #bab5ac;
+  border-radius: 4px;
+  margin-top: 6px;
+}

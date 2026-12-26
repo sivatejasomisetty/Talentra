@@ -64,7 +64,8 @@ def test_submission_is_bound_to_person_and_workspace(client):
     result = db.execute.return_value.mappings.return_value
     result.one_or_none.return_value = {"id": str(uuid4()), "row_version": 1}
     assert http.post(path, json={"cover_note": "Hello"}).status_code == 201
-    sql, params = db.execute.call_args.args
+    sql, params = db.execute.call_args_list[-2].args
+    assert "INSERT INTO security.audit_event" in str(db.execute.call_args.args[0])
     assert params == {"job": job, "note": "Hello"}
     for guard in ("current_tenant_id()", "current_user_id()", "application_deadline",
                   "blocked_party", "is_required", "ON CONFLICT DO NOTHING"):
@@ -109,3 +110,31 @@ def test_queue_excludes_contact_fields(client):
     assert "is_assigned_job_member" in sql and "is_blocked_from_candidate" in sql
     assert "email" not in sql and "phone" not in sql
     assert http.get("/api/v1/jobs?offset=-1").status_code == 422
+
+
+def test_publication_is_atomic_and_scoped(client):
+    http, db = client
+    payload = dict(posting_id=str(uuid4()), membership_id=str(uuid4()), title="Engineer",
+                   description="Build resilient systems.", city="Bengaluru", days=30, positions=1,
+                   category="permanent", employment="permanent", arrangement="hybrid")
+    path = "/api/v1/employer/jobs"
+    assert http.post(path, json={**payload,"positions":0}).status_code == 422
+    assert http.post(path, json={**payload,"tenant_id":str(uuid4())}).status_code == 422
+    db.execute.assert_not_called()
+    job = {"id":payload["posting_id"], "public_id":"JOB-test"}
+    result = db.execute.return_value.mappings.return_value
+    result.one_or_none.side_effect = [job,None]
+    assert http.post(path,json=payload).status_code == 409
+    assert db.execute.call_count == 2
+    db.reset_mock()
+    result.one_or_none.side_effect = [job,{"id":str(uuid4())}]
+    assert http.post(path,json=payload).status_code == 201
+    create, assign, publish_log, assign_log = db.execute.call_args_list
+    for call in (create, assign):
+        sql = str(call.args[0])
+        for check in ("tenant_admin","verification_status.verified","organisation_role.recruiter",
+                      "is_tenant_member","membership_status.active","current_tenant_id"):
+            assert check in sql
+    assert "ON CONFLICT DO NOTHING" in str(create.args[0])
+    assert publish_log.args[1]["action"] == "job.published"
+    assert assign_log.args[1]["action"] == "job.recruiter_assigned"

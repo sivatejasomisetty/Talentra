@@ -9,8 +9,6 @@ from app.api.v1.hiring import router as hiring_router
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(analytics_router)
-
-
 router.include_router(hiring_router)
 
 

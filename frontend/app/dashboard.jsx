@@ -1,5 +1,6 @@
 "use client";
 import Hiring from "./hiring";
+import Publishing from "./publishing";
 import Login from "./login/signin";
 import { hiring } from "./login/roles";
 import Categories from "./studio/categories";
@@ -728,13 +729,20 @@ export default function Dashboard({ authenticatedOnly = false }) {
       <div role="status">{message}</div>
       {user && data && intent === "recruiter" && (
         <Hiring
-          key={data.tenant_id}
+          key={"queue-" + data.tenant_id}
           recruiter
           user={user}
           tenant={data.tenant_id}
           onChanged={() =>
             say("Application changed. Refresh data for current analytics.")
           }
+        />
+      )}
+      {user && data && ["tenant_admin", "employer_admin"].includes(intent) && (
+        <Publishing
+          key={"publish-" + data.tenant_id}
+          user={user}
+          tenant={data.tenant_id}
         />
       )}
       {data && <Reports key={data.tenant_id} data={data} />}

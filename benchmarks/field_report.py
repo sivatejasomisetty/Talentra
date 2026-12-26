@@ -256,6 +256,10 @@ def main():
                 versions = demo.execute("SELECT count(*) FROM public.tal_schema_migration").fetchone()[0]
                 if versions != 26:
                     raise ValueError("Expected 26 migrations")
+                def hiring_workflow():
+                    from qa_hiring import verify_hiring
+                    verify_hiring(lambda: connect(QA, password))
+                check(report, "Hiring lifecycle", hiring_workflow)
                 def modules():
                     sql = (ROOT / "benchmarks/module_evidence.sql").read_text(encoding="utf8")
                     stats = demo.execute(sql).fetchone()[0]

@@ -42,6 +42,13 @@ def required(result, message="Record unavailable", code=404):
     return dict(row)
 
 
+def audit(session, action, resource, record):
+    session.execute(text("""
+        INSERT INTO security.audit_event(actor_user_id,tenant_id,action_code,resource_type,resource_id)
+        VALUES (security.current_user_id(),security.current_tenant_id(),:action,:resource,:record)
+    """), {"action": action, "resource": resource, "record": record})
+
+
 def rows(session, sql, params):
     return [dict(r) for r in session.execute(text(sql), params).mappings().all()]
 
@@ -113,7 +120,7 @@ def detail(job_id: UUID, session: Session = Depends(get_candidate_session)):
 def apply(job_id: UUID, body: Submission, session: Session = Depends(get_candidate_session)):
     # A concurrent submission is resolved by the unique application constraints.
     # Do not silently bypass required screening or invent a reapplication cooldown.
-    return required(session.execute(text("""
+    result = required(session.execute(text("""
         INSERT INTO recruitment.application
           (tenant_id,job_requirement_id,candidate_profile_id,cover_note,created_by,updated_by)
         SELECT j.tenant_id,j.id,p.id,nullif(:note,''),security.current_user_id(),security.current_user_id()
@@ -121,6 +128,9 @@ def apply(job_id: UUID, body: Submission, session: Session = Depends(get_candida
         ON CONFLICT DO NOTHING RETURNING id,submitted_at,row_version
     """), {"job": job_id, "note": body.cover_note}),
         "Job unavailable, questionnaire required or already applied. Refresh your applications.", 409)
+    audit(session, "application.submitted", "application", result["id"])
+    return result
+
 
 
 @router.get("/applications/me")
@@ -140,7 +150,7 @@ def my_applications(offset: int = Query(0, ge=0), session: Session = Depends(get
 
 @router.post("/applications/{application_id}/withdraw")
 def withdraw(application_id: UUID, body: Version, session: Session = Depends(get_candidate_session)):
-    return required(session.execute(text("""
+    result = required(session.execute(text("""
         UPDATE recruitment.application a SET application_status_key='application_status.withdrawn',
             row_version=a.row_version+1,updated_at=now(),updated_by=security.current_user_id()
         WHERE a.id=:id AND a.tenant_id=security.current_tenant_id() AND a.row_version=:version
@@ -149,12 +159,20 @@ def withdraw(application_id: UUID, body: Version, session: Session = Depends(get
             'application_status.shortlisted','application_status.interview','application_status.offered')
         RETURNING id,row_version
     """), {"id": application_id, "version": body.row_version}), "Application changed or unavailable.", 409)
+    audit(session, "application.withdrawn", "application", result["id"])
+    return result
+
 
 
 ASSIGNED = """
     j.tenant_id=security.current_tenant_id() AND j.deleted_at IS NULL
     AND security.has_tenant_role(j.tenant_id,'recruiter')
     AND security.is_assigned_job_member(j.id,j.tenant_id)
+    AND EXISTS (SELECT FROM organisation.organisation_membership om
+        WHERE om.tenant_id=j.tenant_id AND om.organisation_id=j.organisation_id
+        AND om.user_account_id=security.current_user_id()
+        AND om.membership_status_key='membership_status.active'
+        AND om.organisation_role_key='organisation_role.recruiter')
 """
 VISIBLE = """
     security.has_candidate_grant(a.candidate_profile_id,a.tenant_id,'grant_purpose.job_application')
@@ -205,7 +223,7 @@ def decide(job_id: UUID, application_id: UUID, body: Decision, session: Session 
         required(session.execute(text("""
             SELECT pg_advisory_xact_lock(26002,hashtext(j.id::text)) AS locked
             FROM recruitment.job_requirement j WHERE j.id=:job AND """ + ASSIGNED), params))
-    return required(session.execute(text("""
+    result = required(session.execute(text("""
         UPDATE recruitment.application a
         SET application_status_key=:stage,row_version=a.row_version+1,
             updated_by=security.current_user_id(),updated_at=now()
@@ -222,3 +240,83 @@ def decide(job_id: UUID, application_id: UUID, body: Decision, session: Session 
                 AND x.tenant_id=j.tenant_id AND x.application_status_key='application_status.joined'))
         RETURNING a.id,a.row_version,split_part(a.application_status_key,'.',2) AS stage
     """), params), "Refresh the queue. Check access, stage, version and remaining positions.", 409)
+    audit(session, "application.stage." + body.stage, "application", result["id"])
+    return result
+
+# RLS exposes other people's organisation mappings only to tenant administrators.
+# Refuse unmapped and unverified assignments rather than granting wider reads.
+TEAM = """
+    FROM organisation.organisation o
+    JOIN organisation.organisation_membership m ON
+        (m.tenant_id,m.organisation_id)=(o.tenant_id,o.id)
+    WHERE o.tenant_id=security.current_tenant_id() AND o.deleted_at IS NULL
+      AND o.verification_status_key='verification_status.verified'
+      AND o.organisation_type_key='organisation_type.employer'
+      AND m.organisation_role_key='organisation_role.recruiter'
+      AND m.membership_status_key='membership_status.active'
+      AND security.is_tenant_member(o.tenant_id,m.user_account_id)
+      AND security.has_tenant_role(o.tenant_id,'recruiter',m.user_account_id)
+      AND security.has_tenant_role(o.tenant_id,'tenant_admin')
+"""
+
+
+class Vacancy(Input):
+    posting_id: UUID
+    membership_id: UUID
+    title: str = Field(min_length=2, max_length=200)
+    description: str = Field(min_length=10, max_length=5000)
+    city: str = Field(min_length=1, max_length=120)
+    positions: int = Field(gt=0, le=10000, strict=True)
+    days: int = Field(gt=0, le=365, strict=True)
+    category: Literal["permanent","general_staffing","professional_staffing","apprentice","campus_fresher","managed_remote"]
+    employment: Literal["permanent","contract","internship","apprenticeship","temporary"]
+    arrangement: Literal["onsite","remote","hybrid"]
+
+
+@router.get("/employer/team")
+def team(session: Session = Depends(get_db_session)):
+    return rows(session, """SELECT m.id AS membership_id,o.display_name,
+        right(m.user_account_id::text,12) AS recruiter_reference""" + TEAM +
+        " ORDER BY o.display_name,m.id", {})
+
+
+@router.post("/employer/jobs", status_code=201)
+def publish(body: Vacancy, session: Session = Depends(get_db_session)):
+    params = body.model_dump()
+    params["reference"] = "JOB-" + body.posting_id.hex
+    job = required(session.execute(text("""
+        INSERT INTO recruitment.job_requirement(
+            id,tenant_id,organisation_id,public_id,title,description,job_category_key,
+            employment_type_key,work_arrangement_key,job_status_key,city_name,
+            positions_available,published_at,application_deadline,created_by)
+        SELECT :posting_id,o.tenant_id,o.id,:reference,:title,:description,
+            'job_category.' || :category,'employment_type.' || :employment,
+            'work_arrangement.' || :arrangement,'job_status.published',:city,
+            :positions,now(),now()+make_interval(days => :days),security.current_user_id()
+        """ + TEAM + """
+        AND m.id=:membership_id ON CONFLICT DO NOTHING RETURNING id,public_id,application_deadline
+    """), params), "Posting already exists or the team is no longer eligible.", 409)
+    required(session.execute(text("""
+        INSERT INTO recruitment.job_team_member
+            (tenant_id,job_requirement_id,user_account_id,member_role_key,assigned_by)
+        SELECT o.tenant_id,:posting_id,m.user_account_id,'job_member_role.recruiter',security.current_user_id()
+    """ + TEAM + """
+        AND m.id=:membership_id AND o.id=(SELECT organisation_id FROM recruitment.job_requirement
+            WHERE id=:posting_id AND tenant_id=security.current_tenant_id())
+        RETURNING id
+    """),params), "Recruiter assignment changed. No job published.", 409)
+    audit(session, "job.published", "job_requirement", job["id"])
+    audit(session, "job.recruiter_assigned", "job_requirement", job["id"])
+    return job
+
+
+@router.get("/employer/activity")
+def activity(session: Session = Depends(get_db_session)):
+    return rows(session, """
+        SELECT occurred_at,action_code,resource_type,resource_id
+        FROM security.audit_event WHERE tenant_id=security.current_tenant_id()
+          AND (security.has_tenant_role(tenant_id,'tenant_admin')
+               OR security.has_tenant_role(tenant_id,'employer_admin'))
+          AND resource_type IN ('job_requirement','application')
+        ORDER BY occurred_at DESC,id DESC LIMIT 25
+    """, {})

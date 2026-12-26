@@ -18,8 +18,8 @@ Choose a disposable password at the hidden prompt. It is shared by these local f
 
 | View | Sample address | Connected experience |
 |---|---|---|
-| Recruiter | recruiter@talentra.test | Assigned jobs and their applications |
-| Candidate | candidate@talentra.test | Personal application count |
+| Recruiter | recruiter@talentra.test | Assigned jobs, application review and versioned stage changes |
+| Candidate | candidate@talentra.test | Employer job search, applications, withdrawal and global profile editing |
 | Student | student@talentra.test | Candidate activity, no additional permission |
 | Gig worker | gig-worker@talentra.test | Personal gig assignment count |
 | Employer admin | employer-admin@talentra.test | Authorized workspace reports |

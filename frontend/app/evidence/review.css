@@ -1,0 +1,137 @@
+.proof .tools h1 {
+  font-size: clamp(44px, 5vw, 80px);
+  margin: 20px auto 6px 0;
+}
+.proof .benchstats small,
+.scaleCaption,
+.proofLoad b {
+  font: 600 12px/1.5 monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.proof .benchstats strong {
+  display: block;
+  margin: 5px 0;
+}
+.proof section {
+  border-top: 1px solid #302c25;
+  padding: 25px 0;
+  margin-top: 26px;
+}
+.proof h2,
+.proof .tools h2 {
+  font: normal clamp(30px, 3vw, 48px)/1.1 Georgia;
+  letter-spacing: -0.055em;
+  margin: 0 auto 10px 0;
+}
+.proofLoad,
+.scaleCaption,
+.proofLine {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.proofLoad {
+  margin-top: 32px;
+}
+.proofLoad strong {
+  font: normal clamp(40px, 5vw, 72px) Arial;
+  letter-spacing: -0.065em;
+  color: #5146cf;
+}
+.proofLoad b {
+  font-size: 18px;
+}
+.proofMeter {
+  height: 12px;
+  background: #f5d7c6;
+  margin-top: 10px;
+}
+.proofMeter i {
+  display: block;
+  background: #5146cf;
+  height: 100%;
+}
+.matrixScroll {
+  overflow: auto;
+}
+.proof table {
+  width: 100%;
+  font-size: 14px;
+  text-align: right;
+  border-spacing: 4px;
+}
+.proof th {
+  font: 500 12px monospace;
+  text-transform: capitalize;
+  white-space: nowrap;
+  text-align: center;
+}
+.proof th:first-child {
+  text-align: left;
+  width: 95px;
+}
+.proof td {
+  min-width: 54px;
+  padding: 0;
+  text-align: center;
+}
+.proof td button {
+  display: block;
+  width: 100%;
+  height: 46px;
+  border: 0;
+}
+.proof td button:is(:focus-visible, [aria-pressed="true"]) {
+  outline: 3px solid #f45526;
+  outline-offset: -2px;
+}
+.scaleCaption {
+  margin: 14px 0;
+  color: #5045bd;
+}
+.scaleCaption i {
+  display: inline-block;
+  width: 88px;
+  height: 10px;
+  background: linear-gradient(90deg, #e9e5da, #493dc9);
+}
+.proofSplit,
+.proofModules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 5%;
+}
+.proofLine {
+  border-bottom: 1px solid #d7d4ca;
+  padding: 12px 0;
+  font-size: 14px;
+}
+.proof section a {
+  color: #4a40b2;
+}
+@media (max-width: 760px) {
+  .proofSplit,
+  .proofModules {
+    grid-template-columns: 1fr;
+  }
+  .proofSplit {
+    row-gap: 25px;
+  }
+  .proof .benchstats strong {
+    font-size: 25px;
+  }
+  .proof .benchstats small {
+    font-size: 10px;
+  }
+}
+@media (min-width: 1101px) and (max-width: 1260px) {
+  .bench #tabs {
+    gap: 14px;
+  }
+  .bench #tabs :is(a, button) {
+    font-size: 13px;
+  }
+}

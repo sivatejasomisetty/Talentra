@@ -4,6 +4,8 @@ This repository is a database-first implementation of the Talentra hackathon bri
 
 **Team handoff** · [Restore the 3.1M archive, resume ingestion and submit work](docs/team_runbook.md) · [Remaining tasks](docs/remaining_tasks.md)
 
+**PostgreSQL evidence** · Open `/evidence` for the benchmark heatmap and see the [five-phase review and local verification command](docs/gate_review.md). The public site uses the saved synthetic release. Local evidence is opt-in and stays outside Git.
+
 ### Talentra Studio
 
 See [role-based sign-in, local test accounts and metric definitions](docs/login_and_metrics.md). Integrity and query timings are available on the benchmark page.
@@ -186,7 +188,7 @@ Some tests use the demo IDs and are not designed to run after a large benchmark 
 
 Follow the [Vercel deployment guide](docs/vercel_deployment.md) to publish the Next.js dashboard separately from ChartDB.
 
-Next.js serves the measured synthetic PostgreSQL report directly at /benchmark and at / when no workspace API is configured. The 22 December snapshot contains 3,100,000 applications, 100,000 jobs and 1,000,000 profiles. See frontend/README.md for the release workflow.
+Next.js serves the measured synthetic PostgreSQL report directly at /benchmark. The homepage uses a simulation when no workspace API is configured. The 22 December snapshot contains 3,100,000 applications, 100,000 jobs and 1,000,000 profiles. See frontend/README.md for the release workflow.
 
 
 See the [analytics research and metric definitions](docs/analytics_product_research.md), [local import monitoring guide](docs/team_access.md) and [reusable website design prompt](docs/website_design_prompt.md). The source comparison uses the current joined status in each submission cohort. The scale generator correlates status with source, so its source rankings are unsuitable as business evidence.

@@ -1,5 +1,7 @@
 # Docket Rule Compliance and Milestone Evidence
 
+See the [26 December review](gate_review.md) for the latest evidence and open gates. This earlier register is historical.
+
 Status reviewed against the checked-in source on 2026-12-21. This is a static repository review only: no live Neon branch, verified local migration ledger, runtime grants, database tests, large seed, or backup/restore run was inspected or executed. A script or test existing in Git is not a passing result.
 
 ## Section 5 rule groups

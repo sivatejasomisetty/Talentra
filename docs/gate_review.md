@@ -1,0 +1,65 @@
+# Talentra delivery review · 26 December 2026
+
+Gate 2 remains open. This review supersedes earlier milestone status estimates. Use the [acceptance matrix](acceptance_matrix.csv) for individual exceptions.
+
+## Local operator run
+
+From Windows PowerShell on the original machine, with backend dependencies installed, run once and enter the PostgreSQL password at the hidden prompt.
+
+```powershell
+python D:/Downloads/Talentra/benchmarks/field_report.py
+```
+
+The script targets local port 5432 as postgres. It requires the existing synthetic talentra_bench and the disposable, already seeded talentra_restore_qa with V001–V026 and restricted talentra_app grants. It creates no database, applies no migration and never resumes the loader. The benchmark session is read-only. QA workflow fixtures run with rollback. As with other PostgreSQL rollback tests, sequence values may advance.
+
+Open **PostgreSQL** in the local Next.js site and choose **Refresh report**. For later sessions, run the following from the frontend folder after installing dependencies and building. Keep this mode bound to loopback.
+
+```powershell
+$env:TALENTRA_LOCAL_EVIDENCE='1'
+npm.cmd start -- -H 127.0.0.1 -p 3181
+```
+
+The site reads a local aggregate file on request. It never accepts the operator password. The Vercel route ignores the local flag. The saved release stays visible until a benchmark capture reconciles. The local run identifier is in UTC. The query list can take several minutes, particularly Q05. Each new run replaces the current report. Keep the prior report privately if you need to compare runs.
+
+- Inspect `benchmark-results/field.json` for pass or failure, counts, sample times and trial indexes. A missing check means no result. Do not present a partial file as completion.
+- Inspect `benchmark-results/<run>/Q01.json` through `Q12.json` privately for PostgreSQL plans and buffers. They may include constants. Neither raw plans nor local reports belong in Git.
+- The API handler uses known QA principals inside transaction-local role context. Candidate analytics must be denied. This does not exercise browser authentication, OIDC token verification or a network connection as the runtime login.
+- Inspect actual recruiter and placement revocation in [the rollback test](../tests/assignment_revocation.sql). The [module queries](../benchmarks/module_evidence.sql) report zeros for missing seed coverage. The reserved-word scan counts matches on tables and columns by column row. Review other physical identifiers separately.
+
+## Docket coverage
+
+| Phase and backlog | Implementation | Evidence still needed |
+| --- | --- | --- |
+| 1 · B1–B23 | PostgreSQL, canonical candidate, jobs and applications in V001–V003. [Architecture](architecture.md), [dictionary](data_dictionary.md) and [decisions](decision_log.md) | Team review of entity coverage, identifiers, nullability and PII. Reconcile historical ChartDB export with V026. |
+| 2 · B24–B35 | Tenant and organisation membership, assignment policy, gig exclusions and acceptance workflows. [Overlap test](../tests/gig_overlap_test.sql) | Independent simultaneous capacity and conflict attempts. Review revocation evidence. |
+| 3 · B36–B47 | Sourcing V003, licensing and billing V005, subsequent security and workflow fixes. [Integrity checks](../tests/concurrency_and_integrity.sql) | Concurrent seat, device, wallet and period tests. Consultant denial and consent evidence. |
+| 4 · B48–B59 | V006 notifications, V025 identity, V026 private application mart with observed job versions. [Analytics walkthrough](analytics_showcase.md) | Confirm omitted Section 8 list. Verify live event facts and scheduled refresh, document omissions and obtain Gate 1 review. |
+| 5 · B60–B64 | Separate demo and scale seeds, [resumable handoff](team_runbook.md) | Last release has 3.1M of 5M applications. Verify prefix and capacity before authorized resumption. Verify final visibility grants and fill empty module fixtures. |
+| B65–B70 | 12 read-only plans and distributions, module counts, audit and role checks | Collect new full-load results, OS, CPU model, RAM and storage details. Review plans with zero result rows. |
+| B71–B73 | [11 module trials](../benchmarks/index_trials.py) compare planner paths under one snapshot per case | Verify chosen index and representative data. Repeat on approved representative fixtures before claiming any index benefit. |
+| B74–B79 | Scaling and privacy notes below, [security design](security_model.md), per-actor checks | Verify threat controls including actual user sessions and audit completeness. |
+| B80–B82 | [Backup and restore runbook](database_handoff.md) | Owner-approved fresh restore target, timed restore, count checks, RTO comparison, security review and team sign-off. |
+
+## Interpreting the plans
+
+B70 uses one warm-up plan per query and five measured server execution times, with linear interpolation for p50, p95 and p99. Query snapshots are independent. Keep ingestion idle when comparing. The owner run measures physical cost only. In the QA trials, scan mode discourages index, index-only and bitmap scans transaction-locally. Normal mode enables them. No index is dropped. Ordering and cache effects remain. A result with no rows, no index use or only a subplan index is inconclusive. This comparison cannot establish the isolated benefit of a specific DDL change.
+
+Look for key order supporting equality then recency in audit, wallet and application history. Compare partial indexes for open gig windows, unreleased seats, queued deliveries and current job versions. Check lookup selectivity for skills, geography, tenant organisations and sourcing jobs. Compare heap reads and write overhead before retaining a new index.
+
+## Scale and recovery
+
+At 10M profiles and 100M applications the profile count grows 10× and application rows about 32.26× versus the saved partial capture. Average applications per profile grow from 3.1 to 10. The 3.78 GB mixed database size includes fixed, profile and history costs. Multiplying the whole footprint by either factor would misstate capacity. Measure table, TOAST and index bytes separately and add WAL, temporary spill, backups and working space before provisioning.
+
+Q05 is the first investigation. Its prior p95 was 73.05 seconds. A high-fanout recruiter can require counting millions of application rows before ranking 50 jobs. The runner compares all rows with [per-job preaggregation](../benchmarks/recruiter_counts.sql) using EXCEPT ALL in both directions before timing the alternative in the same snapshot. Inspect recruiter_trial and Q05-candidate.json locally. Keep the original for sparse assignments until tested. The active membership unique index prevents duplicate counts and a left join retains empty jobs. Never expose owner counts to runtime roles. A linear work estimate for scanning 100M rows is 32.26 times the earlier row visits, not a latency forecast.
+
+Keep applications unpartitioned until plans show time pruning would help. Existing application identities and cross-table references must survive partitioning. Consider monthly partitions first for historical notification deliveries when retention and date scans justify them. Keep pending-queue polling indexed across retention boundaries. Benchmark late deliveries, retry deduplication and partition maintenance before migration.
+
+## Sensitive data and sign-off
+
+| Scope | Required handling before release |
+| --- | --- |
+| Profile, organisation, gigs, administration | Restrict identity/contact reads by purpose and block rules. Mask support displays. Encrypt sensitive identifiers with managed keys and retain provider tokens where possible. Keep gig fulfilment references separate. |
+| Sourcing, licences, payments | Limit exports to consented fields. Store provider references only, redact receipts, revoke sessions on entitlement changes and keep operator credentials out of clients. Verify callback authenticity before ledger credit. |
+| Notifications, community and analytics | Restrict delivery addresses, redact errors and moderate public fields. Exclude raw recipients and message bodies from reporting. Review small groups for reidentification risk. |
+
+These are release requirements. Validate encryption and key custody, provider controls, MFA, retention and the audit trail independently. A successful demo is insufficient for production sign-off.

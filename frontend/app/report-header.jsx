@@ -3,6 +3,7 @@ const sections = [
   ["Analytics", "/insights"],
   ["Job categories", "/studio"],
   ["Schema explorer", "/studio?view=schema"],
+  ["PostgreSQL", "/evidence"],
   ["Sign in", "/login"],
 ];
 

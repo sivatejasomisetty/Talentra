@@ -1,0 +1,257 @@
+"""Local operator checks. No web service receives the operator password."""
+from datetime import datetime, timezone
+from getpass import getpass, GetPassWarning
+import json
+import os
+from pathlib import Path
+import sys
+import warnings
+from uuid import UUID
+
+import psycopg
+from benchmark_runner import load_queries, percentile
+from index_trials import measure
+from local_report import query
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "benchmark-results"
+QA = "talentra_restore_qa"
+BENCH = "talentra_bench"
+TENANT = "10000000-0000-4000-8000-000000000101"
+sys.path.insert(0, str(ROOT / "backend"))
+
+
+def connect(db, password):
+    if db not in (QA, BENCH):
+        raise ValueError("Unknown target")
+    return psycopg.connect(host="127.0.0.1", port=5432, user="postgres", dbname=db,
+                           password=password, connect_timeout=6, autocommit=True,
+                           options="-c default_transaction_read_only=on -c statement_timeout=300000 "
+                                   "-c lock_timeout=3000 -c timezone=UTC -c max_parallel_workers_per_gather=1")
+
+
+def save(report):
+    OUT.mkdir(exist_ok=True)
+    target = OUT / "field.json"
+    tmp = target.with_suffix(".tmp")
+    tmp.write_text(json.dumps(report, allow_nan=False), encoding="utf8")
+    tmp.replace(target)
+
+
+def account(i):
+    return UUID(f"00000000-0000-4000-8000-{i:012d}")
+
+
+def check_workspace(password, actor, tenant):
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import Session
+    from app.api.v1.analytics import get_analytics_overview, AnalyticsOverview
+    from app.auth.principal import Principal
+    from app.core.exceptions import AuthorizationError
+
+    def driver():
+        c = connect(QA, password)
+        c.autocommit = False
+        return c
+
+    engine = create_engine("postgresql+psycopg://", creator=driver, hide_parameters=True)
+    try:
+        with Session(engine) as db:
+            db.execute(text("SET LOCAL ROLE talentra_app"))
+            safe = db.execute(text("""SELECT NOT rolsuper AND NOT rolbypassrls
+                AND row_security_active('recruitment.application')
+                FROM pg_roles WHERE rolname=current_user""")).scalar_one()
+            if not safe:
+                raise ValueError("Runtime privileges")
+            db.execute(text("SELECT security.set_request_context(:u,:t)"),
+                       {"u": account(actor), "t": account(tenant)})
+            principal = Principal("local-fixture", "demo", internal_user_id=account(actor),
+                                  tenant_id=account(tenant))
+            try:
+                data = get_analytics_overview(db, principal, account(tenant))
+            except AuthorizationError:
+                if actor == 7:
+                    return
+                raise
+            if actor == 7:
+                raise ValueError("Candidate received workspace analytics")
+            result = AnalyticsOverview.model_validate(data)
+            m = result.metrics
+            if not (m.applications == sum(x.value for x in result.applications_by_status)
+                    == sum(x.value for x in result.applications_by_source)
+                    == sum(x.value for x in result.applications_by_month)
+                    and m.unique_joined_applicants <= m.unique_applicants <= m.applications
+                    and m.joined <= m.applications and (actor == 3 or m.applications > 0)):
+                raise ValueError("Aggregate mismatch")
+    finally:
+        engine.dispose()
+
+
+def check(report, name, action):
+    try:
+        action()
+        status = "pass"
+    except Exception as exc:
+        status = "failed " + (getattr(exc, "sqlstate", None) or
+                              getattr(getattr(exc, "orig", None), "sqlstate", None) or type(exc).__name__)
+    print(name, status, flush=True)
+    report["checks"][name] = status
+    save(report)
+
+
+def verify_qa(c, name):
+    sql = (ROOT / "tests" / (name + ".sql")).read_text(encoding="utf8")
+    if name == "business_workflow_smoke":
+        sql = "BEGIN READ ONLY;\n" + sql.split(r"\echo")[0] + "\nROLLBACK;"
+    if not sql.strip().endswith("ROLLBACK;") or "COMMIT;" in sql.upper():
+        raise ValueError("Expected rollback fixture")
+    if c.info.dbname != QA:
+        raise ValueError("Unexpected target")
+    c.execute("SET default_transaction_read_only=off")
+    try:
+        c.execute(sql, prepare=False)
+    finally:
+        c.execute("ROLLBACK")
+        c.execute("SET default_transaction_read_only=on")
+
+
+MARKET = """
+WITH jobs AS MATERIALIZED (
+ SELECT id,tenant_id, CASE title
+ WHEN 'Graduate Software Engineer' THEN 'Software'
+ WHEN 'Frontend Engineer' THEN 'Frontend'
+ WHEN 'Data Analyst' THEN 'Data'
+ WHEN 'Cloud Support Associate' THEN 'Cloud'
+ WHEN 'Operations Specialist' THEN 'Operations'
+ ELSE 'Other' END AS family
+ FROM recruitment.job_requirement WHERE tenant_id=%s AND public_id LIKE 'SCALE-JOB-%%'
+), grouped AS (
+ SELECT j.family, to_char(a.submitted_at,'YYYY-MM') AS month,
+ split_part(a.application_source_key,'.',2) AS source,
+ count(*) AS applications,
+ count(*) FILTER (WHERE a.application_status_key='application_status.joined') AS joined,
+ count(*) FILTER (WHERE a.application_status_key='application_status.applied') AS applied,
+ count(*) FILTER (WHERE a.application_status_key='application_status.rejected') AS rejected
+ FROM jobs j JOIN recruitment.application a ON (j.id,j.tenant_id)=(a.job_requirement_id,a.tenant_id)
+ GROUP BY 1,2,3
+)
+SELECT json_build_object('jobs',(SELECT json_object_agg(family,n) FROM
+ (SELECT family,count(*) n FROM jobs GROUP BY family) j),
+ 'rows',json_agg(json_build_array(family,month,source,applications,joined,applied,rejected)
+ ORDER BY family,month,source)) FROM grouped
+"""
+
+
+def market(c, report):
+    with c.transaction():
+        c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        audit = c.execute(query("audit")).fetchone()[0]
+        data = c.execute(MARKET, (TENANT,)).fetchone()[0]
+        if (sum(data["jobs"].values()) != audit["audit"]["jobs"] or
+                sum(r[3] for r in data["rows"]) != audit["audit"]["applications"]):
+            raise ValueError("Counts disagree")
+        report.update(market=data, audit=audit["audit"], bytes=audit["bytes"],
+                      captured=audit["checked"])
+        print("Applications", audit["audit"]["applications"], flush=True)
+
+
+def compare_recruiter(c, original, out, report):
+    candidate = (ROOT / "benchmarks/recruiter_counts.sql").read_text(encoding="utf8")
+    # Compare all job counts. LIMIT alone is unstable when many jobs tie.
+    suffix = "ORDER BY applications DESC LIMIT 50;"
+    if not original.endswith(suffix) or not candidate.strip().endswith(suffix):
+        raise ValueError("Q05 shape changed")
+    old = original.split("EXPLAIN (ANALYZE,BUFFERS)", 1)[1].split(suffix)[0]
+    new = candidate.split(suffix)[0]
+    mismatch = c.execute(f"""
+        WITH baseline AS ({old}), revised AS ({new})
+        SELECT EXISTS (
+          (SELECT * FROM baseline EXCEPT ALL SELECT * FROM revised)
+          UNION ALL
+          (SELECT * FROM revised EXCEPT ALL SELECT * FROM baseline)
+        )
+    """).fetchone()[0]
+    if mismatch is not False:
+        raise ValueError("Q05 results disagree")
+    statement = "EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) " + candidate
+    plan = c.execute(statement).fetchone()[0][0]
+    (out / "Q05-candidate.json").write_text(json.dumps(plan), encoding="utf8")
+    times = [c.execute(statement).fetchone()[0][0]["Execution Time"] for _ in range(5)]
+    report["recruiter_trial"] = {
+        "same_counts": True, "samples": times,
+        "baseline_p50": report["plans"]["Q05"]["p50"],
+        "candidate_p50": percentile(times, 50),
+        "candidate_p95": percentile(times, 95),
+    }
+
+
+def plans(c, report):
+    out = OUT / report["run"]
+    out.mkdir(exist_ok=True)
+    for label, sql in load_queries(ROOT / "benchmarks/benchmark_queries.sql"):
+        key = label[:3]
+        print("Measuring", key, flush=True)
+        with c.transaction():
+            c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            stmt = sql.replace("EXPLAIN (ANALYZE,BUFFERS)", "EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON)")
+            if not stmt.startswith("EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON)"):
+                raise ValueError("Unexpected query")
+            baseline = c.execute(stmt).fetchone()[0][0]
+            (out / (key + ".json")).write_text(json.dumps(baseline), encoding="utf8")
+            timings = [c.execute(stmt).fetchone()[0][0]["Execution Time"] for _ in range(5)]
+            report["plans"][key] = dict(rows=baseline["Plan"]["Actual Rows"], samples=timings,
+                                        **{f"p{p}": percentile(timings,p) for p in (50,95,99)})
+            if key == "Q05":
+                print("Comparing all recruiter job counts", flush=True)
+                # A failed experiment must not suppress the other baseline plans.
+                def trial():
+                    with c.transaction():
+                        compare_recruiter(c, sql, out, report)
+                check(report, "Recruiter comparison", trial)
+        save(report)
+
+
+def main():
+    for key in list(os.environ):
+        if key.startswith("PG"):
+            del os.environ[key]
+    warnings.simplefilter("error", GetPassWarning)
+    password = getpass("Local PostgreSQL password (hidden): ")
+    with connect(BENCH, password) as c:
+        report = dict(run=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
+                      version=c.info.server_version, checks={}, plans={}, cpus=os.cpu_count())
+        print("Connected to talentra_bench read-only", flush=True)
+        for actor, tenant, name in [(4,102,"Employer"),(5,102,"Recruiter"),(3,101,"Placement"),
+                                     (7,102,"Candidate denial")]:
+            check(report, name, lambda: check_workspace(password, actor, tenant))
+
+        def qa():
+            with connect(QA, password) as demo:
+                versions = demo.execute("SELECT count(*) FROM public.tal_schema_migration").fetchone()[0]
+                if versions != 26:
+                    raise ValueError("Expected 26 migrations")
+                def modules():
+                    sql = (ROOT / "benchmarks/module_evidence.sql").read_text(encoding="utf8")
+                    stats = demo.execute(sql).fetchone()[0]
+                    report["modules"] = stats
+                    if stats["Capacity breaches"] or stats["Overallocated licences"]:
+                        raise ValueError("Fixture capacity breached")
+                check(report, "Module counts", modules)
+                check(report, "Index comparisons", lambda: measure(demo, report))
+                for test in ("application_mart","assignment_revocation","campus_integrity_smoke","audit_event_isolation",
+                             "gig_overlap_test","concurrency_and_integrity","business_workflow_smoke"):
+                    check(report, test, lambda: verify_qa(demo, test))
+
+        check(report, "QA schema", qa)
+        check(report, "Benchmark reconciliation", lambda: market(c, report))
+        check(report, "Query plans", lambda: plans(c, report))
+        if any(s != "pass" for s in report["checks"].values()):
+            sys.exit("Some checks failed. See benchmark-results/field.json.")
+        print("Checks complete.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        sys.exit("Local check stopped: " + (getattr(error, "sqlstate", None) or type(error).__name__))

@@ -23,7 +23,7 @@ def get_me(session: Session = Depends(get_db_session)) -> dict[str, int | None]:
            LEFT JOIN recruitment.application a ON a.candidate_profile_id = p.id
            WHERE p.user_account_id = security.current_user_id() AND p.deleted_at IS NULL
            GROUP BY p.id) AS applications,
-          (SELECT CASE WHEN security.current_tenant_id() IS NOT NULL THEN count(g.id) END FROM gig.gig_worker_profile w
+          (SELECT count(g.id) FROM gig.gig_worker_profile w
            LEFT JOIN gig.gig_assignment g ON g.gig_worker_profile_id = w.id
            WHERE w.user_account_id = security.current_user_id()
            GROUP BY w.id) AS gig_assignments,

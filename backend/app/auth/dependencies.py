@@ -44,6 +44,19 @@ def get_db_session(
     principal: Principal = Depends(get_current_principal),
     tenant_id: UUID | None = Depends(get_requested_tenant_id),
 ) -> Generator[Session, None, None]:
+    yield from _scoped_session(request, principal, tenant_id, candidate=False)
+
+
+def get_candidate_session(
+    request: Request,
+    principal: Principal = Depends(get_current_principal),
+    tenant_id: UUID | None = Depends(get_requested_tenant_id),
+) -> Generator[Session, None, None]:
+    """Only for the candidate's published-job and own-application routes."""
+    yield from _scoped_session(request, principal, tenant_id, candidate=True)
+
+
+def _scoped_session(request, principal, tenant_id, *, candidate):
     session_factory = getattr(request.app.state, "session_factory", None)
     with transaction_scope(session_factory) as session:
         # All overview queries must observe the same committed loader batches.
@@ -53,7 +66,14 @@ def get_db_session(
             session, principal.issuer, principal.subject
         )
         workspace = tenant_id or principal.tenant_id
-        if workspace and not session.execute(
+        if candidate:
+            # V018 permits an external candidate in a job owner's workspace.
+            # Never reuse this branch for staff, reporting or membership requests.
+            if not workspace or not session.execute(
+                text("SELECT security.is_candidate_account(:actor)"), {"actor": user_id}
+            ).scalar_one():
+                raise AuthorizationError("Candidate profile and job workspace required")
+        elif workspace and not session.execute(
             text("SELECT security.is_tenant_member(:workspace, :actor)"),
             {"workspace": workspace, "actor": user_id},
         ).scalar_one():

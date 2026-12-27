@@ -28,3 +28,9 @@ The recruiter queue requires an active company mapping, job assignment, current 
 Run `python -m pytest -q` from backend. Run `node backend/tests/hiring.cjs` from the repository root against a local Next.js development process on port 3184 started in API mode. The test intercepts network calls and uses a temporary fixture issuer. It exercises UI behavior without contacting a real identity provider.
 
 The local [verification runner](../docs/gate_review.md) includes a Hiring lifecycle check for the approved V026 demo fixture. It uses the API handlers under the runtime role, verifies the six status events and eight audit records, rolls back and checks that the job disappeared. This is separate from browser or identity-provider verification.
+
+## Readiness and request safety
+
+`/health/live` reports process liveness. `/health/ready` checks the actual API database login and transaction guard. The same guard runs on the request connection before identity resolution. A 503 requires investigation of connectivity, runtime grants, role ownership, row security or a contaminated pool. Keep the API on the restricted login. See the [security model](../docs/security_model.md#request-context-sequence).
+
+New installs require FastAPI 0.121 or later. Run `python -m pytest -q tests/integration/test_request_lifecycle.py` inside `backend` for signed token and transaction tests. They create an ephemeral local public-key endpoint and use a database test double. No external provider, account or persistent key is involved. For a deployed check, configure the approved runtime through the server's secret store and run `tests/integration/test_db_health.py` with `RUN_LIVE_DB_TESTS=1`. This verifies database readiness only. A real login, membership revocation and a permitted action still need separate verification.

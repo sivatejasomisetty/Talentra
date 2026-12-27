@@ -4,6 +4,8 @@ Talentra is a database-first modular monolith for **PostgreSQL 18**. The public 
 
 **Team handoff** · [Restore the 3.1M archive, resume ingestion and submit work](docs/team_runbook.md) · [Remaining tasks](docs/remaining_tasks.md)
 
+**Release checks** · Run `python scripts/verify_release.py` after [installing the test dependencies](docs/gate_review.md#offline-release-check). It tests both website modes on loopback and skips the live database check.
+
 **PostgreSQL evidence** · Open `/evidence` for the benchmark heatmap and see the [five-phase review and local verification command](docs/gate_review.md). The public site uses the saved synthetic release. Local evidence is opt-in and stays outside Git.
 
 ### Talentra Studio

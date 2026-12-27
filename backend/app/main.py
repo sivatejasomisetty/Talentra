@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 
 from app.api.v1.endpoints.health import router as health_router
 from app.api.v1.router import router as v1_router
+from app.auth.oidc import OIDCTokenVerifier
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, correlation_id_var
@@ -21,6 +22,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     configure_logging(settings.log_level)
     engine = create_db_engine(settings)
     app.state.engine = engine
+    # Share provider key-set caching across requests. Each access token is still verified.
+    app.state.token_verifier = OIDCTokenVerifier(settings)
     app.state.session_factory = create_session_factory(engine)
     try:
         yield
@@ -36,7 +39,12 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def correlation_middleware(request: Request, call_next) -> Response:
-        cid = request.headers.get("X-Correlation-Id") or str(uuid.uuid4())
+        # An arbitrary caller-supplied string must never enter trace logs.
+        try:
+            cid = str(uuid.UUID(request.headers.get("X-Correlation-Id", "")))
+        except ValueError:
+            cid = str(uuid.uuid4())
+        request.state.correlation_id = cid
         token = correlation_id_var.set(cid)
         try:
             response = await call_next(request)

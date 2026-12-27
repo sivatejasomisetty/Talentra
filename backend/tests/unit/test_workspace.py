@@ -28,8 +28,8 @@ def test_workspace_membership_before_context(member):
             with pytest.raises(AuthorizationError):
                 next(sessions)
             context.assert_not_called()
-        first, membership = session.execute.call_args_list
-        assert "REPEATABLE READ, READ ONLY" in str(first.args[0])
+        scope.assert_called_once_with(request.app.state.session_factory, read_only=True)
+        membership, = session.execute.call_args_list
         assert "is_tenant_member" in str(membership.args[0])
         assert membership.args[1] == {"workspace": workspace, "actor": actor}
 

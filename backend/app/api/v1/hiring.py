@@ -3,12 +3,12 @@ import json
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import get_candidate_session, get_db_session
+from app.auth.dependencies import CANDIDATE_SESSION, STAFF_SESSION
 from app.core.exceptions import AppError
 
 router = APIRouter(tags=["hiring"])
@@ -65,7 +65,7 @@ def rows(session, sql, params):
 
 
 @router.get("/tenants")
-def selected_workspace(session: Session = Depends(get_db_session)):
+def selected_workspace(session: Session = STAFF_SESSION):
     # RLS only permits the verified current membership.
     return rows(session, """
         SELECT id,tenant_name FROM tenant.tenant
@@ -75,7 +75,7 @@ def selected_workspace(session: Session = Depends(get_db_session)):
 
 
 @router.get("/candidates/me")
-def profile(session: Session = Depends(get_db_session)):
+def profile(session: Session = STAFF_SESSION):
     return required(session.execute(text("""
         SELECT full_name,headline,summary,updated_at FROM profile.candidate_profile
         WHERE user_account_id=security.current_user_id() AND deleted_at IS NULL
@@ -83,7 +83,7 @@ def profile(session: Session = Depends(get_db_session)):
 
 
 @router.patch("/candidates/me")
-def edit_profile(body: Profile, session: Session = Depends(get_db_session)):
+def edit_profile(body: Profile, session: Session = STAFF_SESSION):
     return required(session.execute(text("""
         UPDATE profile.candidate_profile SET full_name=:full_name,
           headline=nullif(:headline,''),summary=nullif(:summary,''),
@@ -201,7 +201,7 @@ JOB = f"""SELECT j.id,j.title,j.city_name,j.employment_type_key,j.application_de
 
 @router.get("/jobs")
 def jobs(q: str = Query("", max_length=100), offset: int = Query(0, ge=0),
-         session: Session = Depends(get_candidate_session)):
+         session: Session = CANDIDATE_SESSION):
     return rows(session, JOB + OPEN_JOB + """
         AND strpos(lower(concat_ws(' ',j.title,j.city_name)),lower(:query))>0
         ORDER BY j.published_at DESC,j.id LIMIT 25 OFFSET :offset
@@ -209,13 +209,13 @@ def jobs(q: str = Query("", max_length=100), offset: int = Query(0, ge=0),
 
 
 @router.get("/jobs/{job_id}")
-def detail(job_id: UUID, session: Session = Depends(get_candidate_session)):
+def detail(job_id: UUID, session: Session = CANDIDATE_SESSION):
     return required(session.execute(text(JOB + ",j.description, " + screening_forms("j.id") + OPEN_JOB + " AND j.id=:job"),
                                     {"job": job_id}))
 
 
 @router.post("/jobs/{job_id}/applications", status_code=201)
-def apply(job_id: UUID, body: JobSubmission, session: Session = Depends(get_candidate_session)):
+def apply(job_id: UUID, body: JobSubmission, session: Session = CANDIDATE_SESSION):
     # A concurrent submission is resolved by the unique application constraints.
     # Read the form definition in the same statement snapshot as the application.
     # A validation failure rolls back the application, its events and all answers.
@@ -235,7 +235,7 @@ def apply(job_id: UUID, body: JobSubmission, session: Session = Depends(get_cand
 
 
 @router.get("/applications/me")
-def my_applications(offset: int = Query(0, ge=0), session: Session = Depends(get_candidate_session)):
+def my_applications(offset: int = Query(0, ge=0), session: Session = CANDIDATE_SESSION):
     return rows(session, """
         SELECT a.id,a.row_version,a.submitted_at,j.title,
                split_part(a.application_status_key,'.',2) AS stage
@@ -250,7 +250,7 @@ def my_applications(offset: int = Query(0, ge=0), session: Session = Depends(get
 
 
 @router.post("/applications/{application_id}/withdraw")
-def withdraw(application_id: UUID, body: Version, session: Session = Depends(get_candidate_session)):
+def withdraw(application_id: UUID, body: Version, session: Session = CANDIDATE_SESSION):
     result = required(session.execute(text("""
         UPDATE recruitment.application a SET application_status_key='application_status.withdrawn',
             row_version=a.row_version+1,updated_at=now(),updated_by=security.current_user_id()
@@ -283,7 +283,7 @@ VISIBLE = """
 
 
 @router.get("/recruiter/jobs")
-def assigned_jobs(offset: int = Query(0, ge=0), session: Session = Depends(get_db_session)):
+def assigned_jobs(offset: int = Query(0, ge=0), session: Session = STAFF_SESSION):
     return rows(session, """
         SELECT j.id,j.title,j.city_name,j.positions_available,
             split_part(j.job_status_key,'.',2) AS stage
@@ -293,7 +293,7 @@ def assigned_jobs(offset: int = Query(0, ge=0), session: Session = Depends(get_d
 
 
 @router.get("/recruiter/jobs/{job_id}/applications")
-def queue(job_id: UUID, offset: int = Query(0, ge=0), session: Session = Depends(get_db_session)):
+def queue(job_id: UUID, offset: int = Query(0, ge=0), session: Session = STAFF_SESSION):
     return rows(session, """
         SELECT a.id,a.row_version,a.submitted_at,split_part(a.application_status_key,'.',2) AS stage,
                p.headline
@@ -315,7 +315,7 @@ NEXT = {
 
 
 @router.patch("/recruiter/jobs/{job_id}/applications/{application_id}")
-def decide(job_id: UUID, application_id: UUID, body: Decision, session: Session = Depends(get_db_session)):
+def decide(job_id: UUID, application_id: UUID, body: Decision, session: Session = STAFF_SESSION):
     params = {"job": job_id, "id": application_id, "version": body.row_version,
               "stage": "application_status." + body.stage,
               "previous": ["application_status." + k for k,v in NEXT.items() if body.stage in v]}
@@ -372,7 +372,7 @@ CONSULTANTS = """
 
 
 @router.get("/employer/consultants")
-def consultants(session: Session = Depends(get_db_session)):
+def consultants(session: Session = STAFF_SESSION):
     return rows(session, "SELECT c.id,right(c.user_account_id::text,12) AS reference "
                 + CONSULTANTS + " ORDER BY c.id", {})
 
@@ -392,14 +392,14 @@ class Vacancy(Input):
 
 
 @router.get("/employer/team")
-def team(session: Session = Depends(get_db_session)):
+def team(session: Session = STAFF_SESSION):
     return rows(session, """SELECT m.id AS membership_id,o.display_name,
         right(m.user_account_id::text,12) AS recruiter_reference""" + TEAM +
         " ORDER BY o.display_name,m.id", {})
 
 
 @router.post("/employer/jobs", status_code=201)
-def publish(body: Vacancy, session: Session = Depends(get_db_session)):
+def publish(body: Vacancy, session: Session = STAFF_SESSION):
     params = body.model_dump()
     params["reference"] = "JOB-" + body.posting_id.hex
     params["consulting"] = body.consultant_membership_id is not None
@@ -446,7 +446,7 @@ def publish(body: Vacancy, session: Session = Depends(get_db_session)):
 
 
 @router.get("/employer/activity")
-def activity(session: Session = Depends(get_db_session)):
+def activity(session: Session = STAFF_SESSION):
     return rows(session, """
         SELECT occurred_at,action_code,resource_type,resource_id
         FROM security.audit_event WHERE tenant_id=security.current_tenant_id()

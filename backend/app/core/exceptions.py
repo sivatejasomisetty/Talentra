@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.core.logging import correlation_id_var
@@ -41,15 +42,24 @@ def register_exception_handlers(app: FastAPI) -> None:
             },
         )
 
+    @app.exception_handler(RequestValidationError)
+    async def handle_invalid_request(request: Request, _exc: RequestValidationError) -> JSONResponse:
+        # Validation errors can include the full submitted field (or request body).
+        return await handle_app_error(
+            request, AppError(422, "invalid_request", "Check required fields and input formats")
+        )
+
     @app.exception_handler(Exception)
     async def handle_unexpected_error(_request: Request, _exc: Exception) -> JSONResponse:
+        cid = getattr(_request.state, "correlation_id", "-")
         return JSONResponse(
             status_code=500,
+            headers={"Cache-Control": "no-store", "X-Correlation-Id": cid},
             content={
                 "error": {
                     "code": "internal_error",
                     "message": "An unexpected error occurred.",
-                    "correlation_id": correlation_id_var.get(),
+                    "correlation_id": cid,
                 }
             },
         )

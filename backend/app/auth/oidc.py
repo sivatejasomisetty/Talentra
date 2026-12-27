@@ -9,7 +9,7 @@ from app.core.exceptions import AuthenticationError, ServiceUnavailableError
 class OIDCTokenVerifier:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
-        self._jwks_client = PyJWKClient(settings.oidc_jwks_url) if settings.oidc_configured else None
+        self._jwks_client = PyJWKClient(settings.oidc_jwks_url, timeout=5) if settings.oidc_configured else None
 
     def verify_bearer_token(self, token: str) -> Principal:
         if not self._settings.oidc_configured or self._jwks_client is None:
@@ -24,12 +24,15 @@ class OIDCTokenVerifier:
                 issuer=self._settings.oidc_issuer,
                 options={"require": ["exp", "iat", "iss", "aud", "sub"]},
             )
+        except jwt.exceptions.PyJWKClientConnectionError as exc:
+            raise ServiceUnavailableError("Identity provider is unreachable") from exc
         except jwt.PyJWTError as exc:
             raise AuthenticationError("Invalid or expired access token") from exc
 
-        subject = str(claims.get("sub", "")).strip()
-        issuer = str(claims.get("iss", "")).strip()
-        if not subject or not issuer:
+        # The V025 mapping uses the exact subject and issuer, including case.
+        subject = claims.get("sub")
+        issuer = claims.get("iss")
+        if not isinstance(subject, str) or not subject.strip() or not issuer:
             raise AuthenticationError("Token missing required subject or issuer")
 
         return Principal(

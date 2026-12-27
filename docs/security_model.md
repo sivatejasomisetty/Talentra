@@ -33,12 +33,15 @@
 
 ## Request context sequence
 
-1. Verify the access token outside PostgreSQL.
-2. Resolve the immutable account ID from the verified OIDC issuer/subject on the server using `security.resolve_external_identity()`, and let `security.set_request_context()` validate the selected tenant membership. Never trust a user ID supplied by the browser as identity proof.
-3. Start a database transaction.
-4. Call `security.set_request_context(user_id, tenant_id)` inside the transaction.
-5. Run parameterized SQL in the same transaction.
-6. Commit/rollback; transaction-local context is discarded automatically.
+1. Verify the token signature, issuer, audience and time claims. One verifier per API process caches the provider's public key set. Each request still verifies its token and resolves the account again.
+2. Open the request transaction. GET requests use repeatable read and read-only mode. Check the runtime login, ownership, row security, history privileges and absence of leftover actor, workspace or emergency access context before any identity lookup.
+3. Resolve the exact OIDC issuer and subject through `security.resolve_external_identity()`. Check current membership for staff requests. Only the dedicated personal candidate and gig worker routes use the V018 profile exceptions.
+4. Call `security.set_request_context(user_id, tenant_id)` inside this transaction. IDs supplied by a browser are selectors only.
+5. Run parameterized SQL. On validation or database failure, roll back. Finish the transaction before returning success to the browser.
+
+The API requires the restricted `talentra_app` login, including on pooled connections. It refuses privileged flags, direct ownership of application tables and stale context. It checks active row security on ten sensitive relations and denies direct update, delete or truncate privileges on audit, wallet and application history. These checks cover the runtime boundary. Test the actual policy outcomes separately with positive and negative actors. The owner-operated rollback runner uses a different connection and cannot prove the deployed login.
+
+FastAPI 0.121 introduced function-scoped dependency cleanup. New installs use this scope for database sessions, so a commit failure can still change the HTTP response. See [FastAPI dependency lifetime](https://fastapi.tiangolo.com/advanced/advanced-dependencies/). The original 0.116 QA environment already performs cleanup before delivery. Upgrade any 0.118 through 0.120 installation before starting this API.
 
 Example:
 

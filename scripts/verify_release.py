@@ -1,0 +1,144 @@
+"""Test both Next builds and the API offline. No database or login credentials required."""
+from contextlib import contextmanager
+import http.client
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / "frontend"
+API = ROOT / "backend"
+NEXT = SITE / "node_modules/next/dist/bin/next"
+HOST = "127.0.0.1"
+FIXTURE_ORIGIN = "http://127.0.0.1:1"
+PROXIES = {
+    "/auth/browser", "/api/v1/me", "/api/v1/tenants", "/api/v1/billing",
+    "/api/v1/platform/checks", "/api/v1/gigs/:path*", "/api/v1/consulting/:path*",
+    "/api/v1/employer/:path*", "/api/v1/candidates/me", "/api/v1/applications/:path*",
+    "/api/v1/jobs/:path*", "/api/v1/recruiter/jobs/:path*", "/api/v1/analytics/overview",
+    "/api/v1/analytics/progression",
+}
+
+
+def environment():
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(
+        ("PG", "OIDC_", "TALENTRA_", "NEXT_PUBLIC_", "VERCEL", "RUN_LIVE_DB_TESTS")
+    )}
+    # Override any settings loaded by the backend's local development dotenv.
+    env.update(DATABASE_URL="", OIDC_ISSUER="", OIDC_BROWSER_CLIENT_ID="", OIDC_AUDIENCE="",
+               OIDC_JWKS_URL="", NEXT_TELEMETRY_DISABLED="1", TALENTRA_LOCAL_EVIDENCE="0",
+               TALENTRA_API_ORIGIN="", TALENTRA_DEMO_PASSWORD="", PYTHONUTF8="1")
+    return env
+
+
+def run(*args, env, cwd=ROOT, timeout=300):
+    subprocess.run(args, check=True, cwd=cwd, env=env, timeout=timeout)
+
+
+def verify_routes(build, private):
+    rules = json.loads((build / ".next/routes-manifest.json").read_text(encoding="utf8"))["rewrites"]
+    routes = rules["beforeFiles"]
+    expected = PROXIES if private else set()
+    if (rules["afterFiles"] or rules["fallback"] or len(routes) != len(expected)
+            or {r["source"] for r in routes} != expected
+            or any(r["destination"] != FIXTURE_ORIGIN + r["source"] for r in routes)):
+        raise RuntimeError("Unexpected API rewrite surface")
+
+
+def get(port, path):
+    conn = http.client.HTTPConnection(HOST, port, timeout=5)
+    try:
+        conn.request("GET", path)
+        response = conn.getresponse()
+        return response.status, response.read()
+    finally:
+        conn.close()
+
+
+@contextmanager
+def serve(build, env):
+    with socket.socket() as probe:
+        probe.bind((HOST, 0))
+        port = probe.getsockname()[1]
+    # Run node directly so the process we stop is exactly the server we started.
+    server = subprocess.Popen(["node", NEXT, "start", "-H", HOST, "-p", str(port)],
+                              cwd=build, env=env, stdout=subprocess.DEVNULL)
+    try:
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline and server.poll() is None:
+            try:
+                status, _ = get(port, "/login")
+            except OSError:
+                status = None
+            if status == 200 and server.poll() is None:
+                yield port
+                return
+            time.sleep(0.2)
+        raise RuntimeError("Local Next server did not start")
+    finally:
+        if server.poll() is None:
+            server.terminate()
+            try:
+                server.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
+
+
+def verify_public(port):
+    for path in ("/", "/benchmark", "/evidence", "/insights", "/studio", "/login"):
+        if get(port, path)[0] != 200:
+            raise RuntimeError(f"Public page failed at {path}")
+    status, config = get(port, "/auth/browser")
+    if status != 200 or json.loads(config) != {}:
+        raise RuntimeError("Unexpected public sign-in configuration")
+    for path in ("/api/v1/me", "/api/v1/billing", "/api/v1/gigs", "/api/v1/platform/checks"):
+        if get(port, path)[0] != 404:
+            raise RuntimeError(f"Private route exposed at {path}")
+
+
+def build_and_test(env, private):
+    kind = "authenticated" if private else "public"
+    print(f"Checking {kind} site", flush=True)
+    config = {**env, "TALENTRA_API_ORIGIN": FIXTURE_ORIGIN if private else ""}
+    # Nested staging lets Node find installed dependencies without using the
+    # developer's .next directory, .env files, or local benchmark captures.
+    with TemporaryDirectory(prefix=".release-", dir=SITE) as temporary:
+        build = Path(temporary) / "site"
+        build.mkdir()
+        for folder in ("app", "public"):
+            shutil.copytree(SITE / folder, build / folder)
+        for name in ("next.config.mjs", "prepare-report.mjs", "package.json"):
+            shutil.copyfile(SITE / name, build / name)
+        run("node", "prepare-report.mjs", cwd=build, env=config)
+        run("node", NEXT, "build", "--webpack", cwd=build, env=config)
+        verify_routes(build, private)
+        with serve(build, config) as port:
+            if private:
+                run("node", API / "tests/hiring.cjs", env={**env, "TALENTRA_TEST_PORT": str(port)})
+            else:
+                verify_public(port)
+    print(f"Passed {kind} build and route checks", flush=True)
+
+
+def main():
+    env = environment()
+    if not NEXT.is_file() or not (API / "node_modules/playwright").is_dir():
+        raise SystemExit("Install frontend and backend npm dependencies before running release checks.")
+    run(sys.executable, "-m", "pytest", "-q", "tests", env=env)
+    run(sys.executable, "-m", "pytest", "-q", "-rs", cwd=API, env=env)
+    run("node", "--test", *sorted(SITE.glob("*.test.mjs")), env=env)
+    run("node", "analytics-check.mjs", cwd=SITE, env=env)
+    for private in (False, True):
+        build_and_test(env, private)
+    print("Offline checks passed. Live PostgreSQL, external sign-in and deployment remain separate.")
+
+
+if __name__ == "__main__":
+    main()

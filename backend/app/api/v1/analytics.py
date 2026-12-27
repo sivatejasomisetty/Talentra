@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import get_current_principal, get_db_session, get_requested_tenant_id
+from app.auth.dependencies import get_current_principal, STAFF_SESSION, get_requested_tenant_id
 from app.core.exceptions import AuthorizationError
 from app.auth.principal import Principal
 
@@ -116,7 +116,7 @@ STAGES = ("applied", "screening", "shortlisted", "interview", "offered", "joined
 @router.get("/progression")
 def progression(
     days: int = Query(90, ge=1, le=365),
-    session: Session = Depends(get_db_session),
+    session: Session = STAFF_SESSION,
     principal: Principal = Depends(get_current_principal),
     requested_tenant_id: UUID | None = Depends(get_requested_tenant_id),
 ):
@@ -162,7 +162,7 @@ def progression(
 
 @router.get("/overview", response_model=AnalyticsOverview)
 def get_analytics_overview(
-    session: Session = Depends(get_db_session),
+    session: Session = STAFF_SESSION,
     principal: Principal = Depends(get_current_principal),
     requested_tenant_id: UUID | None = Depends(get_requested_tenant_id),
 ) -> dict[str, object]:

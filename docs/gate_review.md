@@ -2,6 +2,26 @@
 
 Gate 2 remains open. This review supersedes earlier milestone status estimates. Use the [acceptance matrix](acceptance_matrix.csv) for individual exceptions.
 
+## Offline release check
+
+From a checkout with Python 3.11 or later, Node.js, npm and Chrome, activate a project virtual environment and install the dependencies once.
+
+```powershell
+python -m pip install "./backend[dev]"
+npm.cmd ci --prefix backend
+npm.cmd ci --prefix frontend
+```
+
+Run the release check from the project root.
+
+```powershell
+python scripts/verify_release.py
+```
+
+The runner exercises the repository, backend and frontend tests. It checks the reviewed aggregate file, builds the public and authenticated sites in separate temporary directories, verifies the exact API rewrite list, opens the public routes and runs all ten role views at mobile size. The temporary Next servers use loopback and stop after each check. The runner leaves the developer's active build and local benchmark captures alone.
+
+Authentication tests verify signed tokens against a temporary local public-key endpoint. They simulate database results. Browser tests simulate the identity provider and application API. The live database readiness test is deliberately skipped in this command. Use the separate QA checks below and a staging login for integration evidence.
+
 ## Quick role verification
 
 For the signed-in workflows alone, run this from PowerShell on the machine with the existing V026 demo database and backend dependencies.

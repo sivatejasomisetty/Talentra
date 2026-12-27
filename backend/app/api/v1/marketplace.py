@@ -3,13 +3,13 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from pydantic import AwareDatetime, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import get_db_session, get_worker_session
+from app.auth.dependencies import STAFF_SESSION, WORKER_SESSION
 from app.core.exceptions import AppError, AuthorizationError
 from .hiring import Input, Submission, audit, required, rows
 
@@ -43,13 +43,13 @@ FIELDS = """r.id,r.public_id,r.title,r.description,r.start_at,r.end_at,r.capacit
 
 
 @router.get("/gigs")
-def openings(offset: int = Query(0, ge=0), session: Session = Depends(get_worker_session)):
+def openings(offset: int = Query(0, ge=0), session: Session = WORKER_SESSION):
     return rows(session, "SELECT " + FIELDS + ", " + OVERLAP + " AS overlaps " + OPEN
                 + " ORDER BY r.start_at,r.id" + PAGE, {"offset": offset})
 
 
 @router.post("/gigs/{gig_id}/applications", status_code=201)
-def apply(gig_id: UUID, body: Submission, session: Session = Depends(get_worker_session)):
+def apply(gig_id: UUID, body: Submission, session: Session = WORKER_SESSION):
     row = required(session.execute(text("""
         INSERT INTO gig.gig_application(tenant_id,gig_request_id,gig_worker_profile_id,cover_note)
         SELECT r.tenant_id,r.id,w.id,nullif(:note,'')
@@ -60,7 +60,7 @@ def apply(gig_id: UUID, body: Submission, session: Session = Depends(get_worker_
 
 
 @router.get("/gigs/mine")
-def mine(offset: int = Query(0, ge=0), session: Session = Depends(get_worker_session)):
+def mine(offset: int = Query(0, ge=0), session: Session = WORKER_SESSION):
     # A filled request can disappear under RLS. Preserve the worker's assignment and schedule.
     return rows(session, """
         SELECT a.id,r.title,a.applied_at,split_part(a.application_status_key,'.',2) AS status,
@@ -101,7 +101,7 @@ class Gig(Input):
 
 
 @router.get("/employer/gigs")
-def requests(offset: int = Query(0, ge=0), session: Session = Depends(get_db_session)):
+def requests(offset: int = Query(0, ge=0), session: Session = STAFF_SESSION):
     if not session.execute(text("SELECT " + ADMIN)).scalar_one():
         raise AuthorizationError("Gig administration required")
     return {
@@ -119,7 +119,7 @@ def requests(offset: int = Query(0, ge=0), session: Session = Depends(get_db_ses
 
 
 @router.post("/employer/gigs", status_code=201)
-def publish(body: Gig, session: Session = Depends(get_db_session)):
+def publish(body: Gig, session: Session = STAFF_SESSION):
     row = required(session.execute(text("""
         INSERT INTO gig.gig_request(tenant_id,requester_organisation_id,public_id,title,description,
           service_category_key,start_at,end_at,capacity,pricing_type_key,price_amount,currency_code,
@@ -150,7 +150,7 @@ PENDING = """
 
 
 @router.get("/employer/gigs/{gig_id}/applications")
-def applicants(gig_id: UUID, offset: int = Query(0, ge=0), session: Session = Depends(get_db_session)):
+def applicants(gig_id: UUID, offset: int = Query(0, ge=0), session: Session = STAFF_SESSION):
     return rows(session, "SELECT a.id,w.public_name,a.cover_note,a.applied_at " + PENDING
                 + " ORDER BY a.applied_at,a.id" + PAGE, {"gig": gig_id, "offset": offset})
 
@@ -165,7 +165,7 @@ def transition(session, sql, params):
 
 
 @router.post("/employer/gigs/{gig_id}/applications/{application_id}/accept")
-def accept(gig_id: UUID, application_id: UUID, session: Session = Depends(get_db_session)):
+def accept(gig_id: UUID, application_id: UUID, session: Session = STAFF_SESSION):
     return transition(session, "SELECT gig.accept_gig_application(a.id,security.current_user_id()) AS assignment_id "
                       + PENDING + " AND a.id=:id", {"gig": gig_id, "id": application_id})
 
@@ -180,7 +180,7 @@ ACTIVE = "(s.request_status_key='sourcing_request_status.open' AND (s.due_at IS 
 
 
 @router.get("/consulting")
-def briefs(offset: int = Query(0, ge=0), session: Session = Depends(get_db_session)):
+def briefs(offset: int = Query(0, ge=0), session: Session = STAFF_SESSION):
     return rows(session, """
         SELECT e.id,s.brief,s.target_count,s.due_at,split_part(e.engagement_status_key,'.',2) AS status,
           CASE WHEN e.engagement_status_key='engagement_status.accepted' THEN
@@ -195,7 +195,7 @@ class Response(Input):
 
 
 @router.post("/consulting/{engagement_id}/respond")
-def respond(engagement_id: UUID, body: Response, session: Session = Depends(get_db_session)):
+def respond(engagement_id: UUID, body: Response, session: Session = STAFF_SESSION):
     result = transition(session, "SELECT e.id,sourcing.respond_to_engagement(e.id,:accept) AS response "
                       + BRIEFS + " AND e.id=:id AND e.engagement_status_key='engagement_status.invited'"
                       + " AND (NOT :accept OR " + ACTIVE + ")", {"id": engagement_id, "accept": body.accept})

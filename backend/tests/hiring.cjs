@@ -24,7 +24,9 @@ function identity(nonce) {
     sign("sha256", Buffer.from(payload), privateKey).toString("base64url")
   );
 }
-const origin = "http://127.0.0.1:3184",
+const port = Number(process.env.TALENTRA_TEST_PORT || 3184);
+assert.ok(Number.isInteger(port) && port > 0 && port <= 65535);
+const origin = "http://127.0.0.1:" + port,
   issuer = "https://issuer.invalid";
 (async () => {
   const { previewData, validateOverview } =

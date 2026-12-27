@@ -1,9 +1,9 @@
 """Administrative read models. No impersonation or elevated sessions."""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import get_db_session
+from app.auth.dependencies import STAFF_SESSION
 from app.core.exceptions import AuthorizationError
 from .hiring import rows
 
@@ -11,7 +11,7 @@ router = APIRouter(tags=["operations"])
 
 
 @router.get("/billing")
-def billing(session: Session = Depends(get_db_session)):
+def billing(session: Session = STAFF_SESSION):
     if not session.execute(text("""
         SELECT security.has_tenant_role(security.current_tenant_id(),'billing_admin')
             OR security.has_tenant_role(security.current_tenant_id(),'tenant_admin')
@@ -67,7 +67,7 @@ def billing(session: Session = Depends(get_db_session)):
 
 
 @router.get("/platform/checks")
-def platform_checks(session: Session = Depends(get_db_session)):
+def platform_checks(session: Session = STAFF_SESSION):
     if not session.execute(text("SELECT security.is_platform_admin()")).scalar_one():
         raise AuthorizationError("Platform administrator required")
     # Inspect the connection actually serving this request. Do not open break-glass

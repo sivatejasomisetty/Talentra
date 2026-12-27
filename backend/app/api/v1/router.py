@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import get_db_session
+from app.auth.dependencies import STAFF_SESSION
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.operations import router as operations_router
 from app.api.v1.marketplace import router as marketplace_router
@@ -17,7 +17,7 @@ router.include_router(operations_router)
 
 
 @router.get("/me", tags=["identity"])
-def get_me(session: Session = Depends(get_db_session)) -> dict[str, int | None]:
+def get_me(session: Session = STAFF_SESSION) -> dict[str, int | None]:
     """Return only the signed-in person's counts. Null means no matching profile."""
     row = session.execute(text("""
         SELECT

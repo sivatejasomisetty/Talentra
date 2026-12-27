@@ -1,21 +1,20 @@
 from collections.abc import Generator
 from uuid import UUID
 
-from fastapi import Depends, Header, Request
+from fastapi import Depends, Header, Request, __version__ as fastapi_version
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.auth.identity import resolve_internal_user_id
 from app.auth.oidc import OIDCTokenVerifier
 from app.auth.principal import Principal
-from app.core.config import Settings, get_settings
 from app.core.exceptions import AuthenticationError, AuthorizationError
 from app.db.context import set_request_context
 from app.db.session import transaction_scope
 
 
-def get_token_verifier(settings: Settings = Depends(get_settings)) -> OIDCTokenVerifier:
-    return OIDCTokenVerifier(settings)
+def get_token_verifier(request: Request) -> OIDCTokenVerifier:
+    return request.app.state.token_verifier
 
 
 def get_current_principal(
@@ -67,10 +66,7 @@ def get_worker_session(
 
 def _scoped_session(request, principal, tenant_id, *, candidate, worker=False):
     session_factory = getattr(request.app.state, "session_factory", None)
-    with transaction_scope(session_factory) as session:
-        # All overview queries must observe the same committed loader batches.
-        if request.method == "GET":
-            session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+    with transaction_scope(session_factory, read_only=request.method == "GET") as session:
         user_id = principal.internal_user_id or resolve_internal_user_id(
             session, principal.issuer, principal.subject
         )
@@ -94,3 +90,19 @@ def _scoped_session(request, principal, tenant_id, *, candidate, worker=False):
             raise AuthorizationError("Active workspace membership required")
         set_request_context(session, user_id, workspace)
         yield session
+
+
+def session_dependency(provider):
+    # On older installations (including the original QA laptop) teardown
+    # already happens before delivery. 0.118–0.120 cannot guarantee that.
+    version = tuple(int(part) for part in fastapi_version.split(".")[:2])
+    if version < (0, 118):
+        return Depends(provider)
+    if version < (0, 121):
+        raise RuntimeError("Upgrade FastAPI to >=0.121 for transaction-safe responses")
+    return Depends(provider, scope="function")
+
+
+STAFF_SESSION = session_dependency(get_db_session)
+CANDIDATE_SESSION = session_dependency(get_candidate_session)
+WORKER_SESSION = session_dependency(get_worker_session)

@@ -12,7 +12,7 @@ from uuid import UUID
 import psycopg
 from benchmark_runner import load_queries, percentile
 from index_trials import measure
-from qa_contention import CAMPUS, CASES, run_pair
+from qa_contention import CAMPUS, CASES, GIG, run_pair
 from local_report import query
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -252,9 +252,8 @@ def check_version(demo):
     if demo.info.dbname != QA:
         raise ValueError("Expected disposable QA database")
     versions = [v for v, in demo.execute("SELECT version FROM public.tal_schema_migration ORDER BY version")]
-    expected = [f"V{i:03}" for i in range(1, 27)]
-    if versions not in (expected, expected + ["V027"], expected + ["V027", "V028"]):
-        raise ValueError("Expected V001 through V026, V027 or V028")
+    if len(versions) not in range(26, 30) or versions != [f"V{i:03}" for i in range(1, len(versions)+1)]:
+        raise ValueError("Expected contiguous migrations from V001 through V026, V027, V028 or V029")
     return versions[-1]
 
 
@@ -263,9 +262,30 @@ def hiring_workflow(password):
     verify_hiring(lambda: connect(QA, password))
 
 
+def rollback_checks(demo, password, version, run):
+    scripts = ["application_mart", "assignment_revocation", "licence_boundaries", "campus_integrity_smoke",
+               "audit_event_isolation", "gig_overlap_test", "concurrency_and_integrity", "business_workflow_smoke"]
+    pairs = list(CASES)
+    if version >= "V027":
+        scripts.append("campus_sharing")
+        pairs.append(CAMPUS)
+    if version == "V029":
+        scripts.append("gig_decisions")
+        pairs.append(GIG)
+    run("Hiring lifecycle", lambda: hiring_workflow(password))
+    for test in scripts:
+        run(test, lambda test=test: verify_qa(demo, test))
+    with connect(QA, password) as other:
+        for case in pairs:
+            run(case, lambda case=case: run_pair(demo, other, case))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workflows-only", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--qa-only", action="store_true",
+                      help="Run role, SQL and two-session rollback checks without opening the benchmark")
+    mode.add_argument("--workflows-only", action="store_true",
                         help="Check V026-compatible role workflows with rollback on talentra_restore_qa only")
     args = parser.parse_args(argv)
     for key in list(os.environ):
@@ -273,6 +293,16 @@ def main(argv=None):
             del os.environ[key]
     warnings.simplefilter("error", GetPassWarning)
     password = getpass("Local PostgreSQL password (hidden): ")
+    if args.qa_only:
+        def run(name, action):
+            print("Testing", name, flush=True)
+            action()
+        with connect(QA, password) as demo:
+            version = check_version(demo)
+            print("Checking talentra_restore_qa", version, flush=True)
+            rollback_checks(demo, password, version, run)
+        print("QA rollback checks passed for", version)
+        return
     if args.workflows_only:
         with connect(QA, password) as demo:
             check_version(demo)
@@ -291,9 +321,7 @@ def main(argv=None):
         def qa():
             with connect(QA, password) as demo:
                 version = check_version(demo)
-                if version in ("V027", "V028"):
-                    check(report, "campus_sharing", lambda: verify_qa(demo, "campus_sharing"))
-                check(report, "Hiring lifecycle", lambda: hiring_workflow(password))
+                rollback_checks(demo, password, version, lambda name, action: check(report, name, action))
                 def modules():
                     sql = (ROOT / "benchmarks/module_evidence.sql").read_text(encoding="utf8")
                     stats = demo.execute(sql).fetchone()[0]
@@ -302,14 +330,6 @@ def main(argv=None):
                         raise ValueError("Fixture capacity breached")
                 check(report, "Module counts", modules)
                 check(report, "Index comparisons", lambda: measure(demo, report))
-                for test in ("application_mart","assignment_revocation","licence_boundaries","campus_integrity_smoke","audit_event_isolation",
-                             "gig_overlap_test","concurrency_and_integrity","business_workflow_smoke"):
-                    check(report, test, lambda: verify_qa(demo, test))
-                with connect(QA, password) as other:
-                    if version in ("V027", "V028"):
-                        check(report, CAMPUS, lambda: run_pair(demo, other, CAMPUS))
-                    for case in CASES:
-                        check(report, case, lambda: run_pair(demo, other, case))
 
         check(report, "QA schema", qa)
         check(report, "Benchmark reconciliation", lambda: market(c, report))

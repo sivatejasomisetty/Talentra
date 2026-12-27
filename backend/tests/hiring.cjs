@@ -99,6 +99,12 @@ const origin = "http://127.0.0.1:" + port,
       applied_at: previewData.snapshot_at,
       status: "applied",
     };
+    const rejectId = randomUUID(),
+      withdrawId = randomUUID();
+    let rejected = false,
+      withdrawn = false,
+      cancelState = "assigned",
+      invalidTotals = false;
     const invitation = {
       id: randomUUID(),
       brief: "Find two designers",
@@ -291,17 +297,44 @@ const origin = "http://127.0.0.1:" + port,
         }
         return send({
           organisations: [{ id: member, display_name: "Example" }],
+          capacity: {
+            shifts: posted ? 1 : 0,
+            places: posted ? 1 : 0,
+            reserved: shift.accepted_count,
+          },
           requests: posted ? [shift] : [],
         });
       }
       const queue = "/employer/gigs/" + shift.id + "/applications";
-      if (path === queue) return send([application]);
+      if (path === queue)
+        return send([
+          ...(accepted
+            ? []
+            : [{ ...application, can_reject: true, can_accept: true }]),
+          ...(rejected
+            ? []
+            : [
+                {
+                  ...application,
+                  id: rejectId,
+                  public_name: "Worker B",
+                  can_accept: !accepted,
+                  can_reject: true,
+                },
+              ]),
+        ]);
+      if (path === queue + "/" + rejectId + "/reject") {
+        rejected = true;
+        shift.pending--;
+        return send({ status: "rejected" });
+      }
       if (path === queue + "/" + application.id + "/accept") {
         if (conflict) return send({}, 409);
         accepted = true;
         Object.assign(shift, {
           accepted_count: 1,
-          pending: 0,
+          pending: 1,
+          review_filled: true,
           available: false,
           status: "filled",
         });
@@ -314,8 +347,37 @@ const origin = "http://127.0.0.1:" + port,
         ]);
       if (path === "/gigs/" + shift.id + "/applications") {
         assert.equal(req.postDataJSON().cover_note, "Available");
-        shift.pending = 1;
+        shift.pending = 2;
         return send({ id: application.id }, 201);
+      }
+      if (path === "/gigs/applications/" + withdrawId + "/withdraw") {
+        withdrawn = true;
+        return send({ status: "withdrawn" });
+      }
+      if (path === "/gigs/applications/" + application.id + "/cancel") {
+        cancelState = "cancellation_pending";
+        return send({ status: cancelState });
+      }
+      if (path === "/gigs/earnings") {
+        const amounts = {
+          latest: previewData.snapshot_at,
+          snapshots: 2,
+          estimated: "125.40",
+          estimated_count: 1,
+          projected: null,
+          projected_count: 0,
+          total: "0.00",
+          total_count: 1,
+        };
+        return send([
+          { ...amounts, currency_code: "INR" },
+          {
+            ...amounts,
+            currency_code: "USD",
+            total: "12345678901234567.89",
+            total_count: invalidTotals ? 3 : 2,
+          },
+        ]);
       }
       if (path === "/gigs/mine")
         return send([
@@ -323,12 +385,27 @@ const origin = "http://127.0.0.1:" + port,
             ...application,
             ...(accepted
               ? {
-                  assignment: "assigned",
+                  assignment:
+                    cancelState === "cancelled" ? "cancelled" : "assigned",
+                  worker_action:
+                    cancelState === "assigned" ? "cancel" : cancelState,
                   total_earnings: "0.00",
+                  last_reconciled_at: previewData.snapshot_at,
+                  external_status: "assigned",
                   currency_code: "INR",
                 }
               : {}),
           },
+          ...(withdrawn
+            ? []
+            : [
+                {
+                  ...application,
+                  id: withdrawId,
+                  title: "Second shift",
+                  worker_action: "withdraw",
+                },
+              ]),
         ]);
       if (path === "/consulting")
         return send([
@@ -630,14 +707,21 @@ const origin = "http://127.0.0.1:" + port,
       .filter({ hasText: /applied/i })
       .first()
       .waitFor();
+    await p.getByText("Withdraw application", { exact: true }).click();
+    await p.getByText("Confirm withdrawal", { exact: true }).click();
+    await p.getByText("Gig application withdrawn.").waitFor();
+    assert.ok(withdrawn);
     await login("Workspace admin");
     await p.getByLabel("Workspace ID", { exact: true }).fill(tenant);
     await p.getByText("Load workspace", { exact: true }).click();
     await p.getByText("Manage gigs and assignments").click();
     await p.getByText("Review workers").click();
     const reserve = async () => {
-      await p.getByText("Review assignment").click();
-      await p.getByText("Confirm assignment").click();
+      const first = p
+        .locator(".marketplace article")
+        .filter({ hasText: "Worker A" });
+      await first.getByText("Review assignment").click();
+      await first.getByText("Confirm assignment").click();
     };
     await reserve();
     await p.getByText(/This action is unavailable/).waitFor();
@@ -646,9 +730,47 @@ const origin = "http://127.0.0.1:" + port,
     await reserve();
     await p.getByText(/0 of 1 places remaining/).waitFor();
     assert.ok(accepted);
+    await p.getByText("100.0% reserved", { exact: true }).waitFor();
+    await p.getByText("Review workers").click();
+    const extra = p
+      .locator(".marketplace article")
+      .filter({ hasText: "Worker B" });
+    await extra.getByText("Review assignment").click();
+    await extra.getByText(/All places are reserved/).waitFor();
+    assert.equal(await extra.getByText("Confirm assignment").count(), 0);
+    await extra.getByText("Reject application").click();
+    await p.getByText("Gig application rejected.").waitFor();
+    assert.ok(rejected);
+
     await openPersonal("Gig worker", "Open gigs");
     await p.getByText("My applications", { exact: true }).click();
     await p.getByText("Total · INR 0.00").waitFor();
+    const market = p.locator(".marketplace");
+    await market.getByText("Cancel shift", { exact: true }).click();
+    await market.getByText("Confirm cancellation").click();
+    await market.getByText(/Your time and place remain reserved/).waitFor();
+    assert.equal(shift.accepted_count, 1);
+    assert.equal(
+      await market.getByText("Cancel shift", { exact: true }).count(),
+      0,
+    );
+    cancelState = "cancelled";
+    await market.getByText("Refresh").click();
+    await market.locator("b").filter({ hasText: "cancelled" }).waitFor();
+    await market.getByText("Earnings", { exact: true }).click();
+    await market.getByText("INR 0.00", { exact: true }).waitFor();
+    await market.getByText("0 of 2 records reporting").waitFor();
+    await market.getByText("USD", { exact: true }).click();
+    await market.getByText("USD 12,345,678,901,234,567.89").waitFor();
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    invalidTotals = true;
+    await market.getByText("Refresh").click();
+    await market.getByText("USD", { exact: true }).click();
+    await market.getByText(/Earnings could not be reconciled/).waitFor();
     await openPersonal("Consultant", "Open briefs");
     const buttons = p.getByText("Accept brief", { exact: true });
     await buttons.last().waitFor();

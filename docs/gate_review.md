@@ -26,13 +26,21 @@ The [GitHub workflow](../.github/workflows/release-checks.yml) runs the same com
 
 ## Quick role verification
 
-For the signed-in workflows alone, run this from PowerShell on the machine with an approved V026, V027 or V028 demo database and backend dependencies. V028 adds a four-question publication and a restricted review with negative checks for mismatched jobs, blocked access, placement visibility and revoked assignments.
+For the signed-in workflows alone, run this from PowerShell on the machine with an approved V026, V027, V028 or V029 demo database and backend dependencies. V028 adds a four-question publication and a restricted review with negative checks for mismatched jobs, blocked access, placement visibility and revoked assignments.
 
 ```powershell
 python D:/Downloads/Talentra/benchmarks/field_report.py --workflows-only
 ```
 
 Enter the password at the hidden prompt. This mode uses only `talentra_restore_qa` on loopback port 5432. It verifies the migration list, switches to the restricted role inside the transaction, exercises hiring, sourcing, gig scheduling and billing, then rolls back and checks runtime controls and fixture removal. Sequence values may advance. It leaves the full report and benchmark untouched. A pass covers direct handler calls with demo actors. Verify the real identity provider separately.
+
+## Run the rollback suite without benchmark data
+
+For an approved disposable demo database with the matching role grants, use the following PowerShell command. It prompts once for the password, checks the exact migration sequence, then runs the role workflow, SQL fixtures and two-session tests for the installed version. It stops at the first failure. It leaves the saved benchmark report untouched and never opens the benchmark database. It does not apply migrations. Use a fresh fixture while the seed shift is still in the future. Leave provider bindings and dispatchers off. Sequence values may advance.
+
+```powershell
+python D:/Downloads/Talentra/benchmarks/field_report.py --qa-only
+```
 
 ## Local operator run
 
@@ -42,7 +50,9 @@ From Windows PowerShell on the original machine, with backend dependencies insta
 python D:/Downloads/Talentra/benchmarks/field_report.py
 ```
 
-The script targets local port 5432 as postgres. It requires the existing synthetic talentra_bench and the disposable, already seeded talentra_restore_qa through V026, V027 or V028 with restricted talentra_app grants. On V027 and V028 the full report adds placement revocation and two-session contention checks. It creates no database, applies no migration and never resumes the loader. The benchmark session is read-only. QA workflow fixtures run with rollback. As with other PostgreSQL rollback tests, sequence values may advance.
+V029 adds [gig decisions](../tests/gig_decisions.sql) and two-session acceptance versus withdrawal to the full report. Use a fresh disposable demo fixture with a future seed shift and no provider binding or active dispatcher. The SQL fixture simulates a provider inside the rollback transaction. The quick role command covers only local cancellation, release and withdrawal for V029. It cannot certify provider delivery.
+
+The script targets local port 5432 as postgres. It requires the existing synthetic talentra_bench and the disposable, already seeded talentra_restore_qa through V026, V027, V028 or V029 with restricted talentra_app grants. From V027 onward the full report adds placement revocation and two-session contention checks. It creates no database, applies no migration and never resumes the loader. The benchmark session is read-only. QA workflow fixtures run with rollback. As with other PostgreSQL rollback tests, sequence values may advance.
 
 Open **PostgreSQL** in the local Next.js site and choose **Refresh report**. For later sessions, run the following from the frontend folder after installing dependencies and building. Keep this mode bound to loopback.
 

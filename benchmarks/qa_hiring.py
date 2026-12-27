@@ -239,6 +239,16 @@ def verify_hiring(driver):
             conflict(lambda: marketplace.apply(other, hiring.Submission(), session))
             expect(any(r["id"] == application and r["assignment"] == "assigned"
                        for r in marketplace.mine(0, session)))
+            if marketplace.has_decisions(session):
+                conflict(lambda: marketplace.withdraw(application, session))
+                for _ in range(2):
+                    expect(marketplace.cancel(application, session)["status"] == "cancelled")
+                expect(any(r["id"] == other and not r["overlaps"] for r in marketplace.openings(0, session)))
+                retry = marketplace.apply(other, hiring.Submission(), session)["id"]
+                expect(marketplace.withdraw(retry, session)["status"] == "withdrawn")
+                set_request_context(session, demo(4), demo(102))
+                expect(any(r["id"] == gig and r["status"] == "open" and r["accepted_count"] == 0
+                           for r in marketplace.requests(0, session)["requests"]))
             session.rollback()
             session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
             session.execute(text("SET LOCAL ROLE talentra_app"))

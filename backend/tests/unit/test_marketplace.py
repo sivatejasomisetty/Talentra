@@ -23,7 +23,7 @@ def client():
 
 def test_marketplace_requires_identity():
     with TestClient(create_app()) as http:
-        for path in ["gigs", "gigs/mine", "employer/gigs", "consulting"]:
+        for path in ["gigs", "gigs/mine", "gigs/earnings", "employer/gigs", "consulting"]:
             assert http.get("/api/v1/" + path).status_code == 401
 
 
@@ -127,3 +127,60 @@ def test_consultant_decision_is_personal_and_single_use(client):
         assert guard in sql
     result.one_or_none.return_value = None
     assert http.post(path, json={"accept": False}).status_code == 409
+
+
+def test_decision_requires_scoped_identity_and_migration(client):
+    http, db = client
+    application, gig = uuid4(), uuid4()
+    with TestClient(create_app()) as anonymous:
+        for action, status in [("withdraw", "withdrawn"), ("cancel", "cancellation_pending"),
+                               ("reject", "rejected")]:
+            staff = action == "reject"
+            prefix = f"employer/gigs/{gig}" if staff else "gigs"
+            path = f"/api/v1/{prefix}/applications/{application}/{action}"
+            assert anonymous.post(path, json={}).status_code == 401
+            assert http.post(path, json={"actor": str(uuid4())}).status_code == 422
+            db.execute.return_value.scalar_one.side_effect = [False, True, None, True, status]
+            assert http.post(path).status_code == 503
+            assert http.post(path).status_code == 409
+            assert http.post(path, json={}).json() == {"status": status}
+            query, params = db.execute.call_args.args
+            assert "gig.decide_application" in str(query)
+            assert params == dict(application=application, action=action, request=gig if staff else None)
+
+
+def test_provider_coverage_and_capacity_are_workspace_scoped(client):
+    http, db = client
+    result = db.execute.return_value.mappings.return_value
+    figures = dict(currency_code="INR", snapshots=2, total="0.00", total_count=1,
+                   projected=None, projected_count=0, estimated="12345678901234567.89", estimated_count=2)
+    result.all.return_value = [figures]
+    assert http.get("/api/v1/gigs/earnings").json() == [figures]
+    query = str(db.execute.call_args.args[0])
+    for guard in ["current_tenant_id()", "current_user_id()", "GROUP BY f.currency_code",
+                  "count(f.projected_earnings)", "sum(f.total_earnings)::text", "last_reconciled_at IS NOT NULL"]:
+        assert guard in query
+    assert "LIMIT" not in query and "price_amount" not in query
+    db.execute.return_value.scalar_one.return_value = True
+    result.all.return_value = []
+    result.one_or_none.return_value = dict(shifts=3, places=11, reserved=7)
+    assert http.get("/api/v1/employer/gigs?offset=20").json()["capacity"]["reserved"] == 7
+    query = str(db.execute.call_args_list[-3].args[0])
+    assert "sum(accepted_count)" in query and "start_at>now()" in query and "LIMIT" not in query
+    assert http.get("/api/v1/gigs/mine").json() == []
+    assert "gig.worker_shift" in str(db.execute.call_args.args[0])
+
+
+def test_filled_gig_allows_rejection_but_cannot_reserve(client):
+    http, db = client
+    path = f"/api/v1/employer/gigs/{uuid4()}/applications"
+    db.execute.return_value.scalar_one.return_value = True
+    db.execute.return_value.mappings.return_value.all.return_value = []
+    assert http.get(path).json() == []
+    sql, params = db.execute.call_args.args
+    assert params["decision"] is True
+    assert "gig_request_status.filled" in str(sql) and "AS can_accept" in str(sql)
+    db.execute.return_value.mappings.return_value.one_or_none.return_value = None
+    assert http.post(path + f"/{uuid4()}/accept").status_code == 409
+    sql = str(db.execute.call_args.args[0])
+    assert "gig_request_status.filled" not in sql and "r.accepted_count<r.capacity" in sql

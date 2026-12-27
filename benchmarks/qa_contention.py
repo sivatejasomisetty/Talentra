@@ -21,6 +21,11 @@ CASES = {
 }
 
 
+GIG = "Gig acceptance vs withdrawal"
+WORKER = """SELECT security.set_request_context(
+    '00000000-0000-4000-8000-000000000008','00000000-0000-4000-8000-000000000102')"""
+WITHDRAW = """SELECT gig.decide_application(
+    '00000000-0000-4000-8000-000000000703','withdraw',NULL)"""
 CAMPUS = "Placement share vs revoke"
 STUDENT = """SELECT security.set_request_context(
     '00000000-0000-4000-8000-000000000007','00000000-0000-4000-8000-000000000101')"""
@@ -30,19 +35,20 @@ REVOKE = """SELECT campus.revoke_placement_access(grant_id,granted_at)
             FROM campus.student_permissions() WHERE university_id=security.current_tenant_id()"""
 
 
-def begin(c, case):
+def begin(c, case, contender=False):
     c.execute("SET TRANSACTION READ WRITE")
     c.execute("SET LOCAL lock_timeout='5s'")
     c.execute("SET LOCAL statement_timeout='8s'")
-    if case == CAMPUS:
+    if case in (CAMPUS, GIG):
         c.execute("SET LOCAL ROLE talentra_app")
-        c.execute(STUDENT)
+        c.execute(STUDENT if case == CAMPUS else WORKER if contender else CONTEXT)
     else:
         c.execute(CONTEXT)
 
 
 def run_pair(first, second, case):
-    sql = SHARE if case == CAMPUS else CASES[case]
+    sql = SHARE if case == CAMPUS else CASES["Gig acceptance" if case == GIG else case]
+    retry = {CAMPUS: REVOKE, GIG: WITHDRAW}.get(case, sql)
     for c in (first, second):
         if (c.info.dbname, c.info.host, c.info.port, c.info.user) != (QA, "127.0.0.1", 5432, "postgres"):
             raise ValueError("Unexpected QA connection")
@@ -52,8 +58,8 @@ def run_pair(first, second, case):
 
     def contender():
         with second.transaction(force_rollback=True):
-            begin(second, case)
-            return second.execute(REVOKE if case == CAMPUS else sql).fetchone()[0]
+            begin(second, case, contender=True)
+            return second.execute(retry).fetchone()[0]
 
     with ThreadPoolExecutor(max_workers=1) as pool:
         with first.transaction(force_rollback=True):

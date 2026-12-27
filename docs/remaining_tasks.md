@@ -14,7 +14,9 @@ The API-backed website has ten role selections. Students can use candidate workf
 - [ ] Validate stage conversion against recorded events for a representative workspace. Benchmark the history query over each available window.
 - [x] Add questionnaire authoring, candidate preview and audited recruiter review. Exercise all four answer formats with mocked browser traffic.
 - [ ] Execute the V028 workflow on an approved database. Check answer isolation across jobs, universities, blocked users and revoked recruiter assignments.
-- [ ] Implement worker cancellation and external provider reconciliation. Confirm whether to instrument offer acceptance and employment retention separately before promising these metrics.
+- [ ] Run V029 on an approved disposable target. Verify local release, cancellation after dispatch, provider replay, stale snapshots and simultaneous withdrawal. Exercise a signed sandbox response with a separate provider login.
+- [x] Implement the gig decision views, capacity and currency reports, provider queue and reconciliation functions. Browser verification uses simulated responses.
+- [ ] Confirm whether to instrument offer acceptance and employment retention separately before promising these metrics.
 
 ## Verification update · 26 December
 
@@ -44,7 +46,7 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 ### Documentation and judging
 
 - [ ] Reconcile stale statuses in the README, compliance report and matrix. Repair CSV rows with unquoted commas. Link each result to a test or artifact with database, revision and date.
-- [ ] Audit V001–V028 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.
+- [ ] Audit V001–V029 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.
 - [ ] Confirm missing KPI and recovery targets, the meaning of “minimum 7”, and outstanding policy decisions with organisers. Rehearse the 5–7 minute demo.
 
 ## Production follow-up

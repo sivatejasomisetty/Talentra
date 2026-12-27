@@ -5,7 +5,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 import field_report
-from qa_contention import CAMPUS, CASES, QA, REVOKE, SHARE, STUDENT, run_pair
+from qa_contention import CAMPUS, CASES, CONTEXT, GIG, WITHDRAW, WORKER, QA, REVOKE, SHARE, STUDENT, run_pair
 
 
 def session(pid):
@@ -69,3 +69,14 @@ def test_scale_requires_all_counts_and_grants():
     report["grants"] = 999
     with pytest.raises(ValueError):
         field_report.scale_gate(report)
+
+
+def test_worker_withdrawal_waits_on_employer_acceptance():
+    a, b = session(1), session(2)
+    run_pair(a, b, GIG)
+    for conn in (a, b):
+        conn.execute.assert_any_call("SET LOCAL ROLE talentra_app")
+    a.execute.assert_any_call(CONTEXT)
+    a.execute.assert_any_call(CASES["Gig acceptance"])
+    b.execute.assert_any_call(WORKER)
+    b.execute.assert_any_call(WITHDRAW)

@@ -76,7 +76,7 @@ In an API-backed build, a workspace administrator can include an active consulta
 
 Workspace and employer administrators open **Manage gigs and assignments** to post for a verified employer, review eligible workers and confirm a reservation. They see the total pending count even when some applicants are ineligible. Gig workers open the employer workspace directly using their active personal worker profile. This scope is limited to open requests, personal applications and assignments. Overlap checks include the worker's commitments elsewhere without returning those details. The database acceptance function serializes capacity and enforces the worker exclusion constraint. Adjacent shifts are allowed.
 
-The worker sees amounts supplied by the external fulfilment provider. Missing totals remain absent, and an actual zero is shown. A filled request can be hidden by RLS, so the application reference and assigned times remain visible even if its title is unavailable. The UI does not send provider callbacks, cancel assignments or write payments.
+The worker sees amounts supplied by the external fulfilment provider. Missing totals remain absent, and an actual zero is shown. A filled request can be hidden by RLS, so the application reference and assigned times remain visible even if its title is unavailable. V029 keeps the worker's own title visible after the shift fills. The UI cannot submit provider snapshots or write payments.
 
 Run `node backend/tests/hiring.cjs` with the API-mode Next dev server listening on loopback port 3184 for simulated browser flows. The local field report's hiring check also calls the handlers under the runtime role on the disposable demo fixture and rolls back. A browser fixture pass alone does not verify PostgreSQL.
 
@@ -127,3 +127,27 @@ On V028, `POST /api/v1/employer/jobs` accepts an optional `questions` array. Eac
 Use `POST /api/v1/recruiter/jobs/{job_id}/applications/{application_id}/review` with the current `row_version` to open private answers. The API rechecks assignment, organisation membership, candidate permissions, blocking and application state. A 409 requires a queue refresh. Successful reviews record an audit event and return the cover note and submitted answers in form order. The list endpoint omits this content. The UI hides responses after two minutes. Closing the view and reopening it performs another authorization check.
 
 The browser test exercises all four types using mock API responses. The V028 workflow in `benchmarks/qa_hiring.py` checks a real posting and submission under the restricted role with rollback. It still needs an approved live run.
+
+## Gig decisions and provider earnings
+
+In the authenticated website, **Gig worker** opens the employer workspace and selects **My applications**. A pending application can be withdrawn once. A future reservation has a separate cancellation control. Each request takes an empty JSON object. The API derives the actor and workspace from the authenticated session. A second submission to the same gig remains unavailable after withdrawal.
+
+| Action under /api/v1 | Result |
+| --- | --- |
+| POST /employer/gigs/{gig}/applications/{application}/reject | A workspace or employer administrator rejects a pending application for that gig. A filled shift can still have pending applicants. Acceptance requires an open slot. |
+| POST /gigs/applications/{application}/withdraw | Only the worker can withdraw. A previously accepted application returns a conflict. |
+| POST /gigs/applications/{application}/cancel | The worker releases an undispatched reservation immediately. Once dispatch begins the response is cancellation_pending until the provider decides. |
+| GET /gigs/earnings | One row per currency, for this worker and workspace across all reconciled assignments. Each field has an observation count. |
+
+Decisions require V029. Earlier schemas hide the controls and return 503 for those POST routes. A stale or inaccessible decision returns 409. Refresh after a conflict or connection loss. A pending cancellation still counts toward occupancy and blocks overlapping reservations. A denial keeps the reservation. Contact operations for disputed decisions or legacy assignments with an unknown handoff state.
+
+**Upcoming capacity** divides reserved places by capacity for future open and filled requests across the workspace, independent of pagination. Empty schedules have no percentage. **Earnings** sums each provider field separately and preserves decimal strings. Missing fields stay missing. A reported zero contributes one observation. Latest update is the most recent reconciliation in the currency group. Posted prices, projections and estimates never increase the total. No currency conversion takes place.
+
+### Provider adapter contract
+
+V029 supplies a transactional command queue and snapshot receiver. No external service is connected. After explicit provisioning approval, bind a dedicated provider login and code to each permitted tenant in `integration.gig_provider_binding`. Grant that login only schema usage and execution of the two integration functions below. Use the actual bound session login. Role switching cannot supply a different provider identity.
+
+1. Call `integration.claim_gig_command(tenant)` in a short transaction. Commit the lease before contacting the provider. Send the stable command key as the provider's idempotency key. An unacknowledged command can be claimed again after five minutes. Cancellation delivery waits for the provider reference.
+2. Authenticate the provider response outside PostgreSQL. Map its complete state to `integration.reconcile_gig_snapshot(tenant, assignment, event, reference, observed, status, currency, estimated, total, projected)`. Amounts are per assignment with up to two fractional digits. Use NULL for missing fields. Use a stable event ID unique across that provider and a timezone-aware observation time.
+3. Handle applied, duplicate and stale outcomes separately. Quarantine NULL results or uniqueness conflicts for review. An accepted snapshot closes the matching delivery. Supported states are assigned, in_progress, completed, cancelled and cancellation_declined. An assigned refresh preserves a pending cancellation. A shift entering progress ends the pre-start cancellation window.
+4. Before production, verify provider authentication, retry limits, outage alerts, reference recovery and provider-side deduplication against a sandbox. Reconcile legacy assignments before enabling cancellation for them.

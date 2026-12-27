@@ -38,7 +38,9 @@ GRANT SELECT ON recruitment.application_visibility_grant TO talentra_app;
 GRANT SELECT,INSERT ON recruitment.profile_access_event TO talentra_app;
 GRANT SELECT,INSERT,UPDATE ON sourcing.sourcing_request,sourcing.consultant_engagement,sourcing.sourced_candidate,sourcing.outreach_event TO talentra_app;
 GRANT SELECT,INSERT,UPDATE ON gig.gig_worker_profile,gig.gig_service_offering,gig.worker_availability,
- gig.worker_list_entry,gig.gig_rating,gig.external_fulfilment_reference TO talentra_app;
+ gig.worker_list_entry,gig.gig_rating TO talentra_app;
+REVOKE INSERT,UPDATE,DELETE ON gig.external_fulfilment_reference FROM talentra_app;
+GRANT SELECT ON gig.external_fulfilment_reference TO talentra_app;
 GRANT SELECT ON gig.gig_request,gig.gig_application,gig.gig_assignment TO talentra_app;
 GRANT INSERT(tenant_id,requester_organisation_id,public_id,title,description,service_category_key,request_status_key,
  start_at,end_at,capacity,pricing_type_key,price_amount,currency_code,external_fulfilment_required,created_by)
@@ -71,6 +73,9 @@ GRANT EXECUTE ON FUNCTION security.set_request_context(uuid,uuid),security.curre
  gig.accept_gig_application(uuid,uuid),sourcing.respond_to_engagement(uuid,boolean) TO talentra_app;
 
 DO $$ BEGIN
+ IF to_regprocedure('gig.decide_application(uuid,text,uuid)') IS NOT NULL THEN
+  GRANT EXECUTE ON FUNCTION gig.decide_application(uuid,text,uuid),gig.worker_shift(uuid) TO talentra_app;
+ END IF;
  IF to_regprocedure('recruitment.attach_screening_form(uuid,jsonb)') IS NOT NULL THEN
   GRANT EXECUTE ON FUNCTION recruitment.attach_screening_form(uuid,jsonb) TO talentra_app;
  END IF;

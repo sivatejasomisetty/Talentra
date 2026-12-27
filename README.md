@@ -47,7 +47,7 @@ Neon project
   benchmark                 -> disposable large-volume test branch (or local PostgreSQL)
 ```
 
-**Never edit a migration after it has been applied anywhere.** Compare the repository with `public.tal_schema_migration` on the approved development branch before applying a new version. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory ends at V028. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for later objects.
+**Never edit a migration after it has been applied anywhere.** Compare the repository with `public.tal_schema_migration` on the approved development branch before applying a new version. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory ends at V029. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for later objects.
 
 Open [the interactive data dictionary](docs/data_dictionary.html) in a browser to browse the captured columns and open a table-details dialog with its keys, indexes, checks, and RLS status. It is a static schema snapshot; row counts and storage size are intentionally not presented as live values.
 
@@ -128,6 +128,9 @@ The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migration
 | V026 | Private application reporting mart and refresh |
 | V027 | Time-limited placement sharing, withdrawal and stricter cross-tenant application reads |
 | V028 | Screening questions at publication, job-specific answers and restricted response visibility |
+| V029 | Gig decisions, worker cancellation and tenant-bound provider handoff |
+
+[Gig decisions and provider earnings](docs/backend_integration.md#gig-decisions-and-provider-earnings) describes which actions require V029 and how a pending cancellation affects capacity. A separate provider adapter and approved database verification are still required.
 
 ### Screening workflow
 

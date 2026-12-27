@@ -129,3 +129,9 @@ V027 serializes share and revoke on the candidate profile. Requests include the 
 A new job and its screening form become visible at the same commit. V028 limits form creation to the workspace administrator who created the job in the current transaction. The function checks the verified employer and assigned recruiter, validates the entire form and refuses an existing form or application. The editor offers up to 20 questions with up to 20 choices each. This keeps authoring bounded while existing candidate forms retain their previous limits. Reordering and deletion happen in the draft. A published form has no edit endpoint.
 
 The queue lists application summaries. Opening responses separately permits a fresh authorization check and an audit event without persisting the free text in the audit record. Field verification remains pending on a disposable target.
+
+## ADR-020 - Keep capacity reserved during external cancellation
+
+V029 enqueues a handoff in the assignment transaction. The first delivery lease marks the boundary after which a provider may have acted. A worker can suppress an unclaimed delivery and release a place atomically. After dispatch a cancellation remains pending until the provider reports its decision or work progresses. V024 remains responsible for releasing capacity. The original application keeps its acceptance history. A cancelled assignment determines the worker-facing status.
+
+Provider snapshots replace per-assignment amounts. Duplicate events cannot add earnings. A changed body under a reused event ID is refused and earlier observations cannot overwrite current values. One worker report groups the latest amounts by currency with independent coverage counts. PostgreSQL execution and external delivery verification remain pending.

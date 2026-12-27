@@ -59,25 +59,55 @@ def apply(gig_id: UUID, body: Submission, session: Session = WORKER_SESSION):
     return row
 
 
+def has_decisions(session):
+    return session.execute(text(
+        "SELECT to_regprocedure('gig.decide_application(uuid,text,uuid)') IS NOT NULL"
+    )).scalar_one() is True
+
+
 @router.get("/gigs/mine")
 def mine(offset: int = Query(0, ge=0), session: Session = WORKER_SESSION):
-    # A filled request can disappear under RLS. Preserve the worker's assignment and schedule.
-    return rows(session, """
+    # On earlier schemas a filled request can disappear under RLS.
+    shift = has_decisions(session)
+    action = "r.worker_action" if shift else "NULL::text AS worker_action"
+    request = ("LEFT JOIN LATERAL gig.worker_shift(a.id) r ON true" if shift else
+               "LEFT JOIN gig.gig_request r ON (r.id,r.tenant_id)=(a.gig_request_id,a.tenant_id)")
+    return rows(session, f"""
         SELECT a.id,r.title,a.applied_at,split_part(a.application_status_key,'.',2) AS status,
-            split_part(g.assignment_status_key,'.',2) AS assignment,
+            split_part(g.assignment_status_key,'.',2) AS assignment,{action},
             coalesce(g.start_at,r.start_at) AS start_at,coalesce(g.end_at,r.end_at) AS end_at,
             f.external_status,f.currency_code,f.total_earnings::text AS total_earnings,
             f.estimated_earnings::text AS estimated_earnings,f.projected_earnings::text AS projected_earnings,
             f.last_reconciled_at
         FROM gig.gig_application a
         JOIN gig.gig_worker_profile w ON w.id=a.gig_worker_profile_id
-        LEFT JOIN gig.gig_request r ON (r.id,r.tenant_id)=(a.gig_request_id,a.tenant_id)
+        {request}
         LEFT JOIN gig.gig_assignment g ON (g.gig_application_id,g.tenant_id)=(a.id,a.tenant_id)
             AND g.gig_worker_profile_id=w.id
         LEFT JOIN gig.external_fulfilment_reference f ON f.gig_assignment_id=g.id
         WHERE a.tenant_id=security.current_tenant_id() AND w.user_account_id=security.current_user_id()
         ORDER BY a.applied_at DESC,a.id
     """ + PAGE, {"offset": offset})
+
+
+@router.get("/gigs/earnings")
+def earnings(session: Session = WORKER_SESSION):
+    # One reference per assignment. A missing value stays NULL and contributes
+    # no observation. Preserve decimal precision through the browser boundary.
+    return rows(session, """
+        SELECT f.currency_code,count(*) AS snapshots,
+            max(f.last_reconciled_at) AS latest,
+            sum(f.total_earnings)::text AS total,count(f.total_earnings) AS total_count,
+            sum(f.estimated_earnings)::text AS estimated,count(f.estimated_earnings) AS estimated_count,
+            sum(f.projected_earnings)::text AS projected,count(f.projected_earnings) AS projected_count
+        FROM gig.gig_assignment g
+        JOIN gig.gig_worker_profile w ON w.id=g.gig_worker_profile_id
+        JOIN gig.external_fulfilment_reference f ON f.gig_assignment_id=g.id
+        WHERE g.tenant_id=security.current_tenant_id() AND w.user_account_id=security.current_user_id()
+          AND w.worker_status_key='gig_worker_status.active'
+          AND f.currency_code IS NOT NULL AND f.last_reconciled_at IS NOT NULL
+        GROUP BY f.currency_code ORDER BY f.currency_code
+    """, {})
 
 
 class Gig(Input):
@@ -106,7 +136,16 @@ def requests(offset: int = Query(0, ge=0), session: Session = STAFF_SESSION):
         raise AuthorizationError("Gig administration required")
     return {
         "organisations": rows(session, "SELECT o.id,o.display_name " + ORG + " ORDER BY o.display_name,o.id", {}),
+        "capacity": required(session.execute(text("""
+            SELECT count(*) AS shifts,coalesce(sum(capacity),0) AS places,
+                   coalesce(sum(accepted_count),0) AS reserved
+            FROM gig.gig_request WHERE tenant_id=security.current_tenant_id()
+              AND request_status_key IN ('gig_request_status.open','gig_request_status.filled')
+              AND start_at>now()
+        """))),
         "requests": rows(session, "SELECT " + FIELDS + """,
+            (CAST(:decision AS boolean) AND r.start_at>now()
+             AND r.request_status_key='gig_request_status.filled') AS review_filled,
             split_part(r.request_status_key,'.',2) AS status,
             (SELECT count(*) FROM gig.gig_application a WHERE a.gig_request_id=r.id
               AND a.application_status_key='gig_application_status.applied') AS pending,
@@ -114,7 +153,7 @@ def requests(offset: int = Query(0, ge=0), session: Session = STAFF_SESSION):
              AND r.accepted_count<r.capacity) AS available
             FROM gig.gig_request r WHERE r.tenant_id=security.current_tenant_id()
             ORDER BY r.created_at DESC,r.id
-        """ + PAGE, {"offset": offset}),
+        """ + PAGE, {"offset": offset, "decision": has_decisions(session)}),
     }
 
 
@@ -135,14 +174,14 @@ def publish(body: Gig, session: Session = STAFF_SESSION):
     return row
 
 
+VACANCY = "(r.request_status_key='gig_request_status.open' AND r.accepted_count<r.capacity)"
 PENDING = """
     FROM gig.gig_application a
     JOIN gig.gig_request r ON (r.id,r.tenant_id)=(a.gig_request_id,a.tenant_id)
     JOIN gig.gig_worker_profile w ON w.id=a.gig_worker_profile_id
     WHERE a.tenant_id=security.current_tenant_id() AND r.id=:gig
       AND a.application_status_key='gig_application_status.applied'
-      AND r.request_status_key='gig_request_status.open' AND r.start_at>now()
-      AND r.accepted_count<r.capacity AND w.worker_status_key='gig_worker_status.active'
+      AND r.start_at>now() AND w.worker_status_key='gig_worker_status.active'
       AND w.user_account_id<>security.current_user_id()
       AND NOT EXISTS (SELECT FROM gig.worker_list_entry l WHERE l.tenant_id=r.tenant_id
           AND l.organisation_id=r.requester_organisation_id AND l.gig_worker_profile_id=w.id
@@ -151,8 +190,11 @@ PENDING = """
 
 @router.get("/employer/gigs/{gig_id}/applications")
 def applicants(gig_id: UUID, offset: int = Query(0, ge=0), session: Session = STAFF_SESSION):
-    return rows(session, "SELECT a.id,w.public_name,a.cover_note,a.applied_at " + PENDING
-                + " ORDER BY a.applied_at,a.id" + PAGE, {"gig": gig_id, "offset": offset})
+    return rows(session, "SELECT a.id,w.public_name,a.cover_note,a.applied_at,"
+                "CAST(:decision AS boolean) AS can_reject," + VACANCY + " AS can_accept " + PENDING
+                + " AND (" + VACANCY + " OR (CAST(:decision AS boolean) AND r.request_status_key='gig_request_status.filled'))"
+                + " ORDER BY a.applied_at,a.id" + PAGE,
+                {"gig": gig_id, "offset": offset, "decision": has_decisions(session)})
 
 
 def transition(session, sql, params):
@@ -167,7 +209,33 @@ def transition(session, sql, params):
 @router.post("/employer/gigs/{gig_id}/applications/{application_id}/accept")
 def accept(gig_id: UUID, application_id: UUID, session: Session = STAFF_SESSION):
     return transition(session, "SELECT gig.accept_gig_application(a.id,security.current_user_id()) AS assignment_id "
-                      + PENDING + " AND a.id=:id", {"gig": gig_id, "id": application_id})
+                      + PENDING + " AND " + VACANCY + " AND a.id=:id", {"gig": gig_id, "id": application_id})
+
+
+def decide_application(session, application, action, request=None):
+    if not has_decisions(session):
+        raise AppError(503, "decisions_unavailable", "Gig decisions require V029")
+    result = session.execute(text("""
+        SELECT gig.decide_application(:application,:action,:request)
+    """), {"application": application, "action": action, "request": request}).scalar_one()
+    if result is None:
+        raise AppError(409, "conflict", "Gig action unavailable. Refresh before retrying.")
+    return {"status": result}
+
+
+@router.post("/employer/gigs/{gig_id}/applications/{application_id}/reject")
+def reject(gig_id: UUID, application_id: UUID, session: Session = STAFF_SESSION, body: Input | None = None):
+    return decide_application(session, application_id, "reject", gig_id)
+
+
+@router.post("/gigs/applications/{application_id}/withdraw")
+def withdraw(application_id: UUID, session: Session = WORKER_SESSION, body: Input | None = None):
+    return decide_application(session, application_id, "withdraw")
+
+
+@router.post("/gigs/applications/{application_id}/cancel")
+def cancel(application_id: UUID, session: Session = WORKER_SESSION, body: Input | None = None):
+    return decide_application(session, application_id, "cancel")
 
 
 BRIEFS = """

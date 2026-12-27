@@ -2,6 +2,8 @@
 import Progression from "./progression.jsx";
 import Operations from "./operations";
 import Marketplace from "./marketplace";
+import { CampusReport, StudentSharing } from "./campus";
+import { validateCampus } from "./campus-data.mjs";
 import Hiring from "./hiring";
 import Publishing from "./publishing";
 import Login from "./login/signin";
@@ -600,17 +602,22 @@ export default function Dashboard({ authenticatedOnly = false }) {
     say("Loading workspace…");
     try {
       if (user.expired) throw Error();
-      const result = await fetch("/api/v1/analytics/overview", {
-        headers: {
-          Authorization: "Bearer " + user.access_token,
-          "X-Tenant-Id": tenant,
+      const placement = user.state?.intent === "placement_officer";
+      const result = await fetch(
+        placement ? "/api/v1/campus/overview" : "/api/v1/analytics/overview",
+        {
+          headers: {
+            Authorization: "Bearer " + user.access_token,
+            "X-Tenant-Id": tenant,
+          },
+          cache: "no-store",
+          redirect: "error",
         },
-        cache: "no-store",
-        redirect: "error",
-      });
+      );
       if (!result.ok) throw Error();
       const body = await result.json();
-      validateOverview(body);
+      if (placement) validateCampus(body);
+      else validateOverview(body);
       if (body.tenant_id !== tenant) throw Error();
       show(body);
       say("");
@@ -640,6 +647,16 @@ export default function Dashboard({ authenticatedOnly = false }) {
       />
     );
   const applicant = ["candidate", "student"].includes(intent);
+  const jobs = (share) =>
+    candidateScope && (
+      <Hiring
+        key={candidateScope}
+        user={user}
+        tenant={candidateScope}
+        share={share}
+        onChanged={() => {}}
+      />
+    );
   const billing = intent === "billing_admin";
   const specialist = ["gig_worker", "consultant"].includes(intent);
   const workspaceLabel = {
@@ -738,14 +755,12 @@ export default function Dashboard({ authenticatedOnly = false }) {
               user={user}
             />
           )}
-          {candidateScope && applicant && (
-            <Hiring
-              key={candidateScope}
-              user={user}
-              tenant={candidateScope}
-              onChanged={() => {}}
-            />
-          )}
+          {applicant &&
+            (intent === "student" ? (
+              <StudentSharing user={user}>{jobs}</StudentSharing>
+            ) : (
+              jobs()
+            ))}
         </>
       )}
       {user && intent === "platform_admin" && (
@@ -761,7 +776,8 @@ export default function Dashboard({ authenticatedOnly = false }) {
       {user && hiring.includes(intent) && !data && (
         <div className="titleline">
           <h1>
-            Hiring <em>workspace.</em>
+            {intent === "placement_officer" ? "Placement" : "Hiring"}{" "}
+            <em>workspace.</em>
           </h1>
         </div>
       )}
@@ -818,7 +834,12 @@ export default function Dashboard({ authenticatedOnly = false }) {
       {user && data && ["tenant_admin", "employer_admin"].includes(intent) && (
         <TeamLinks key={"links-" + data.tenant_id} tenant={data.tenant_id} />
       )}
-      {data && <Reports key={data.tenant_id} data={data} user={user} />}
+      {data &&
+        (intent === "placement_officer" ? (
+          <CampusReport key={data.tenant_id} data={data} />
+        ) : (
+          <Reports key={data.tenant_id} data={data} user={user} />
+        ))}
       {data === previewData && (
         <footer className="tools">
           <a href="/benchmark" className="secondary">

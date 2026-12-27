@@ -117,3 +117,9 @@ Module ownership uses the role labels in the docket, not named individuals: Phas
 Local reporting uses aggregate counts by UTC day, source and status. Channel comparisons are illustrative because the seed couples source and status. V026 stores one fact per tenant and application without a person identifier. Composite keys prevent cross-tenant job references. Owner-only access and default-deny RLS keep the runtime API on authorized transactional data. Refresh publishes facts and snapshot time atomically.
 
 Run tests/application_mart.sql on a disposable demo database after runtime grants. For concurrency, hold a repeatable-read transaction open after refreshing the demo employer in session A. In session B refresh the same tenant under repeatable read and expect SQLSTATE 55P03. Roll back both. Commit two fresh refreshes with unchanged inputs and compare daily totals and job keys. Then change a job city and verify a single current job version remains. Measure refresh time and disk use before scheduling.
+
+## ADR-018 - Separate university outcomes and employer hiring
+
+Use the authenticated university workspace to derive the placement report from active, purpose-specific grants. Joining employer jobs would hide records under RLS. A drive decision is an assessment in the university, independent of an employer's current application status. The dashboard keeps the denominators separate and rejects impossible totals.
+
+V027 serializes share and revoke on the candidate profile. Requests include the last observed grant ID and timestamp. A stale request returns a conflict. Expired consents are retired before creating a new one so past visibility and eligibility do not silently resume. The legacy grant helper remains internal to the new entry point. Pending evidence includes restricted-role SQL, contention and authenticated browser validation on a disposable target.

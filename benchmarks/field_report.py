@@ -12,7 +12,7 @@ from uuid import UUID
 import psycopg
 from benchmark_runner import load_queries, percentile
 from index_trials import measure
-from qa_contention import CASES, run_pair
+from qa_contention import CAMPUS, CASES, run_pair
 from local_report import query
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +48,7 @@ def check_workspace(password, actor, tenant):
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import Session
     from app.api.v1.analytics import get_analytics_overview, AnalyticsOverview
+    from app.api.v1.campus import overview as placement_overview
     from app.auth.principal import Principal
     from app.core.exceptions import AuthorizationError
 
@@ -67,6 +68,15 @@ def check_workspace(password, actor, tenant):
                 raise ValueError("Runtime privileges")
             db.execute(text("SELECT security.set_request_context(:u,:t)"),
                        {"u": account(actor), "t": account(tenant)})
+            if actor == 3:
+                campus = placement_overview(db)
+                if (campus["tenant_id"] != account(tenant)
+                        or not 0 < campus["students"] <= campus["applications"]
+                        or campus["applications"] != sum(campus["stages"].values())
+                        or campus["joined_students"] > campus["students"]
+                        or campus["joined_students"] > campus["stages"].get("joined", 0)):
+                    raise ValueError("Expected a shared demo application in the university report")
+                return
             principal = Principal("local-fixture", "demo", internal_user_id=account(actor),
                                   tenant_id=account(tenant))
             try:
@@ -83,7 +93,7 @@ def check_workspace(password, actor, tenant):
                     == sum(x.value for x in result.applications_by_source)
                     == sum(x.value for x in result.applications_by_month)
                     and m.unique_joined_applicants <= m.unique_applicants <= m.applications
-                    and m.joined <= m.applications and (actor == 3 or m.applications > 0)):
+                    and m.joined <= m.applications and m.applications > 0):
                 raise ValueError("Aggregate mismatch")
     finally:
         engine.dispose()
@@ -242,8 +252,10 @@ def check_version(demo):
     if demo.info.dbname != QA:
         raise ValueError("Expected disposable QA database")
     versions = [v for v, in demo.execute("SELECT version FROM public.tal_schema_migration ORDER BY version")]
-    if versions != [f"V{i:03}" for i in range(1, 27)]:
-        raise ValueError("Expected V001 through V026")
+    expected = [f"V{i:03}" for i in range(1, 27)]
+    if versions not in (expected, expected + ["V027"]):
+        raise ValueError("Expected V001 through V026 or V027")
+    return versions[-1]
 
 
 def hiring_workflow(password):
@@ -254,7 +266,7 @@ def hiring_workflow(password):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workflows-only", action="store_true",
-                        help="Check V026 role workflows with rollback on talentra_restore_qa only")
+                        help="Check V026-compatible role workflows with rollback on talentra_restore_qa only")
     args = parser.parse_args(argv)
     for key in list(os.environ):
         if key.startswith("PG"):
@@ -278,7 +290,9 @@ def main(argv=None):
 
         def qa():
             with connect(QA, password) as demo:
-                check_version(demo)
+                version = check_version(demo)
+                if version == "V027":
+                    check(report, "campus_sharing", lambda: verify_qa(demo, "campus_sharing"))
                 check(report, "Hiring lifecycle", lambda: hiring_workflow(password))
                 def modules():
                     sql = (ROOT / "benchmarks/module_evidence.sql").read_text(encoding="utf8")
@@ -292,6 +306,8 @@ def main(argv=None):
                              "gig_overlap_test","concurrency_and_integrity","business_workflow_smoke"):
                     check(report, test, lambda: verify_qa(demo, test))
                 with connect(QA, password) as other:
+                    if version == "V027":
+                        check(report, CAMPUS, lambda: run_pair(demo, other, CAMPUS))
                     for case in CASES:
                         check(report, case, lambda: run_pair(demo, other, case))
 

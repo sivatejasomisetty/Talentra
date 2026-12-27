@@ -84,3 +84,9 @@ The app role does not receive direct wallet-ledger writes, session/device writes
 - Add immutable audit retention, encryption/key management, deletion/anonymisation workflows, consent-purpose catalogues, data-residency controls and legal review before launch.
 - `security.error_event` currently relies on least-privilege grants rather than RLS. If additional runtime roles or tenant-visible error reporting are introduced, add a reviewed policy/migration rather than granting broad table reads.
 - Add automated policy tests for every actor/resource pair and negative access case.
+
+## Placement sharing in V027
+
+The campus report requires an active university membership with the placement officer or tenant admin role. Its queries require a current student affiliation, active profile and application grants for placement support, and an unblocked reader. Only grouped counts and drive details are returned. Application reads retain employer ownership and the existing audited platform exception.
+
+The student may list their linked institutions using authenticated identity. Each change uses the selected institution as transaction-local context and derives ownership from the actor. Definer functions use qualified names with a fixed catalog search path. The runtime role cannot call the internal application retirement helper or the prior visibility writer directly on V027. A stale grant version fails before mutation. A successful revocation invalidates the profile grant and all application grants for that placement relationship in one audited transaction. Other purposes and employer records are untouched. Existing snapshots require a refresh. The rollback and lock tests still require execution on an approved disposable database.

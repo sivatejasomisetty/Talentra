@@ -14,7 +14,7 @@ BASH = Path("C:/Program Files/Git/bin/bash.exe")
 
 def qa(password, save):
     files = sorted((ROOT / "migrations").glob("V*.sql"))
-    if [f.name.split("__")[0] for f in files] != [f"V{i:03}" for i in range(1, 27)]:
+    if [f.name.split("__")[0] for f in files if f.name.split('__')[0] <= 'V026'] != [f"V{i:03}" for i in range(1, 27)]:
         raise ValueError("Expected V001 through V026 only.")
     if not BASH.exists() or not (BIN/"psql.exe").exists():
         raise ValueError("Git Bash or local PostgreSQL tools missing.")
@@ -46,7 +46,7 @@ def qa(password, save):
     if not step("create", [str(BIN/"createdb.exe"), "-w", "--maintenance-db=postgres",
                            "-T", "template0", TARGET]):
         return
-    if not step("migrations", [str(BASH), "--noprofile", "--norc", "scripts/apply_migrations.sh"]):
+    if not step("migrations", [str(BASH), "--noprofile", "--norc", "scripts/apply_migrations.sh", "--through", "V026"]):
         return
     if not step("demo", psql+["-f","seed/demo_seed.sql"]):
         return

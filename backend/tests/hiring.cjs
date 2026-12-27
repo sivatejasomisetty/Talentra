@@ -41,6 +41,10 @@ const origin = "http://127.0.0.1:" + port,
     p.on("dialog", (d) => d.accept());
     const tenant = previewData.tenant_id,
       member = randomUUID();
+    const university = randomUUID(),
+      grant = randomUUID(),
+      grantedAt = "2026-12-10T18:10:30.123456Z";
+    let shared = false;
     const choiceA = randomUUID(),
       choiceB = randomUUID();
     const questions = [
@@ -158,6 +162,39 @@ const origin = "http://127.0.0.1:" + port,
         });
       if (!u.pathname.startsWith("/api/")) return route.continue();
       if (!req.headers().authorization) return send({}, 401);
+      if (u.pathname === "/api/v1/campus/me") {
+        assert.equal(req.headers()["x-tenant-id"], undefined);
+        return send([
+          {
+            university_id: university,
+            university_name: "Aarohan Institute",
+            affiliated: true,
+            grant_id: shared ? grant : null,
+            granted_at: shared ? grantedAt : null,
+            consent_active: shared,
+            expires_at: shared ? "2027-01-09T18:10:30Z" : null,
+            shared_applications: shared ? 1 : 0,
+          },
+        ]);
+      }
+      if (u.pathname === "/api/v1/campus/share/" + record.id) {
+        assert.equal(req.headers()["x-tenant-id"], university);
+        assert.equal(req.method(), "POST");
+        assert.deepEqual(req.postDataJSON(), {
+          grant_id: null,
+          granted_at: null,
+          days: 30,
+        });
+        shared = true;
+        return send({ expires_at: "2027-01-09T18:10:30Z" });
+      }
+      if (u.pathname === "/api/v1/campus/revoke/" + grant) {
+        assert.equal(req.headers()["x-tenant-id"], university);
+        assert.equal(req.method(), "POST");
+        assert.deepEqual(req.postDataJSON(), { granted_at: grantedAt });
+        shared = false;
+        return send({ applications_revoked: 1 });
+      }
       if (u.pathname === "/api/v1/candidates/me") {
         assert.equal(req.headers()["x-tenant-id"], undefined);
         return send({
@@ -352,6 +389,36 @@ const origin = "http://127.0.0.1:" + port,
           })),
         });
       }
+      if (path === "/campus/overview")
+        return send({
+          tenant_id: tenant,
+          tenant_name: "Aarohan Institute",
+          snapshot_at: grantedAt,
+          applications: 7,
+          students: 5,
+          employers: 2,
+          joined_students: 1,
+          stages: { joined: 2, applied: 5 },
+          drives: [
+            {
+              id: randomUUID(),
+              title: "Graduate hiring",
+              drive_status: "open",
+              drive_code: "DEC-26",
+              registration_start: null,
+              registration_end: "2026-12-31T00:00:00Z",
+              drive_date: null,
+              min_cgpa: 7,
+              max_active_backlogs: 0,
+              assessed: 10,
+              eligible: 1,
+              ineligible: 3,
+              opted_in: 2,
+              opted_out: 1,
+              placed: 3,
+            },
+          ],
+        });
       if (path === "/analytics/overview") return send(previewData);
       if (path === "/jobs" || path === "/recruiter/jobs") return send([job]);
       if (path === "/jobs/" + job.id)
@@ -599,10 +666,37 @@ const origin = "http://127.0.0.1:" + port,
       await p.getByLabel("Employer workspace ID").inputValue(),
       tenant,
     );
+    await p.getByText("My applications", { exact: true }).click();
+    await p.getByText("Share with university").click();
+    await p.getByLabel("University", { exact: true }).selectOption(university);
+    await p.getByLabel("Share for").selectOption("30");
+    await p.getByText("Share application", { exact: true }).click();
+    await p.getByText(/Application shared until/).waitFor();
+    await p.getByText("Revoke placement access").click();
+    await p.getByText("Placement sharing stopped.").waitFor();
+    await p.getByText(/Sharing off/).waitFor();
+    assert.equal(shared, false);
     await login("Employer admin", employerLink);
     await p.getByText("Manage gigs and assignments").waitFor();
     await login("Placement officer", campusLink);
-    await p.getByRole("navigation", { name: "Hiring reports" }).waitFor();
+    await p.getByRole("region", { name: "Placement report" }).waitFor();
+    await p.getByText("20.0%", { exact: true }).waitFor();
+    await p.getByText("Graduate hiring").waitFor();
+    await p.locator(".mix-item").filter({ hasText: "joined" }).click();
+    await p.getByText("2 applications · joined").waitFor();
+    await p.getByText("Dates and criteria").click();
+    await p.getByText(/Maximum active backlogs 0/).waitFor();
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await p.getByLabel("Drive status").selectOption("Completed");
+    await p.getByText("No drives match this status.").waitFor();
+    assert.equal(
+      await p.getByRole("navigation", { name: "Hiring reports" }).count(),
+      0,
+    );
     assert.equal(await p.getByText("Manage gigs and assignments").count(), 0);
     console.log(
       "Copied role links and student, employer and placement views passed",

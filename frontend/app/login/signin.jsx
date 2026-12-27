@@ -2,12 +2,14 @@
 import { useEffect, useState } from "react";
 import { roles, emailFor } from "./roles";
 import { Wordmark } from "../report-header";
+import PlacementDemo from "./placement-demo.jsx";
 import "./signin.css";
 
 export default function Login({ demo = false, start, ready, message }) {
   const [role, choose] = useState("recruiter"),
     [active, open] = useState(false);
   const [touch, feedback] = useState(false);
+  const [sharing, change] = useState(false);
   const [locked, lock] = useState(null),
     [error, say] = useState(""),
     [busy, wait] = useState(false);
@@ -82,14 +84,27 @@ export default function Login({ demo = false, start, ready, message }) {
           {demo ? "Synthetic demo" : "Workspace sign-in"}
         </span>
         {active ? (
-          <button className="secondary" onClick={() => switchTo(role)}>
+          <button
+            className="secondary"
+            onClick={() => {
+              change(false);
+              switchTo(role);
+            }}
+          >
             Sign out
           </button>
         ) : (
           <a href="/studio">Explore job categories ↗</a>
         )}
       </header>
-      {active ? (
+      {active && demo && ["placement_officer", "student"].includes(role) ? (
+        <PlacementDemo
+          student={role === "student"}
+          sharing={sharing}
+          change={change}
+          switchTo={switchTo}
+        />
+      ) : active ? (
         <section className="desk">
           <div className="kicker">{emailFor(role)} · Sample activity</div>
           <h1>

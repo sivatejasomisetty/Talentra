@@ -47,7 +47,7 @@ Neon project
   benchmark                 -> disposable large-volume test branch (or local PostgreSQL)
 ```
 
-**Never edit a migration after it has been applied anywhere.** Add a new migration using the next unused version only after comparing the repository files with `public.tal_schema_migration` on the intended development branch. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory currently ends at V025. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for V020-V025 objects.
+**Never edit a migration after it has been applied anywhere.** Compare the repository with `public.tal_schema_migration` on the approved development branch before applying a new version. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory ends at V027. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for later objects.
 
 Open [the interactive data dictionary](docs/data_dictionary.html) in a browser to browse the captured columns and open a table-details dialog with its keys, indexes, checks, and RLS status. It is a static schema snapshot; row counts and storage size are intentionally not presented as live values.
 
@@ -125,6 +125,20 @@ The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migration
 | V023 | Close business-logic and rule-group gaps found in the V001-V022 audit |
 | V024 | Remaining integrity and workflow edge cases |
 | V025 | Narrow server-side OIDC issuer/subject resolution to an active internal account |
+| V026 | Private application reporting mart and refresh |
+| V027 | Time-limited placement sharing, withdrawal and stricter cross-tenant application reads |
+
+### Placement reporting and student permissions
+
+For a public walkthrough, open `/login` in demo mode, choose **Student**, open the sample workspace and select **Share sample application**. Switch to the **Placement officer** sample and open the workspace. The simulated report now shows three joined students among seven sharing students. Revoke the sample access as Student and switch back to see two among six. The independent drive counts stay fixed. The demonstration resets on sign-out or reload and sends no student data to the API.
+
+**Placement officer** opens the university workspace and calls `GET /api/v1/campus/overview`. The chart shows the current status of each shared application. The join rate divides distinct students with at least one joined application by distinct students sharing an application. Two joins by one student contribute two applications and one student. The drive breakdown counts each student once per drive under the current consent rules. Registration windows use the report timestamp and exclude the closing instant.
+
+**Student** can review university permissions before selecting an employer. In **My applications**, choose an application, university and term of 7, 30 or 90 days. Sharing updates the application expiry and retains any longer placement profile grant. Revoking ends placement support and all application shares with that university. Employer applications and other universities remain independent. Refresh the placement report after a change.
+
+The student controls require V027. The API returns 503 for those controls on V026. The local QA creator explicitly stops at V026 using `scripts/apply_migrations.sh --through V026`. The default migration runner targets every available version. Review the target and obtain approval before using it.
+
+On an approved disposable V027 database with demo fixtures and role grants, use `psql -X -v ON_ERROR_STOP=1 -f tests/campus_sharing.sql` with the authorized connection configured locally. The script rolls back. The full local field report also runs a two-session share and revoke check on V027. The offline release check uses simulated login and API traffic and cannot establish live RLS behavior.
 
 ## 6. Demo seed vs performance seed
 

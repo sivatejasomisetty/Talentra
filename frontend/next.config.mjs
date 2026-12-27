@@ -13,6 +13,7 @@ export default {
             "/api/v1/gigs/:path*",
             "/api/v1/consulting/:path*",
             "/api/v1/employer/:path*",
+            "/api/v1/campus/:path*",
             "/api/v1/candidates/me",
             "/api/v1/applications/:path*",
             "/api/v1/jobs/:path*",

@@ -22,7 +22,7 @@ PROXIES = {
     "/api/v1/platform/checks", "/api/v1/gigs/:path*", "/api/v1/consulting/:path*",
     "/api/v1/employer/:path*", "/api/v1/candidates/me", "/api/v1/applications/:path*",
     "/api/v1/jobs/:path*", "/api/v1/recruiter/jobs/:path*", "/api/v1/analytics/overview",
-    "/api/v1/analytics/progression",
+    "/api/v1/analytics/progression", "/api/v1/campus/:path*",
 }
 
 
@@ -98,7 +98,8 @@ def verify_public(port):
     status, config = get(port, "/auth/browser")
     if status != 200 or json.loads(config) != {}:
         raise RuntimeError("Unexpected public sign-in configuration")
-    for path in ("/api/v1/me", "/api/v1/billing", "/api/v1/gigs", "/api/v1/platform/checks"):
+    for path in ("/api/v1/me", "/api/v1/billing", "/api/v1/gigs", "/api/v1/platform/checks",
+                 "/api/v1/campus/me", "/api/v1/campus/overview"):
         if get(port, path)[0] != 404:
             raise RuntimeError(f"Private route exposed at {path}")
 
@@ -124,6 +125,7 @@ def build_and_test(env, private):
                 run("node", API / "tests/hiring.cjs", env={**env, "TALENTRA_TEST_PORT": str(port)})
             else:
                 verify_public(port)
+                run("node", API / "tests/placement.cjs", env={**env, "TALENTRA_TEST_PORT": str(port)})
     print(f"Passed {kind} build and route checks", flush=True)
 
 

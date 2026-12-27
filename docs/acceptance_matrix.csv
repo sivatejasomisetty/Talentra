@@ -26,3 +26,5 @@ Subscription-period overlap,Licence owner,licensing.subscription_period exclusio
 Reserved keyword check,Team,PostgreSQL 18 identifier set,benchmarks/module_evidence.sql,Table and column scan available. Execution and review of remaining identifiers pending.
 Analytics star schema,Analytics owner,analytics dimensions + facts + refresh rules,docs/architecture.md,"V026 implements private application facts, observed job versions and a daily aggregate. Historical QA recorded process success. Scheduling, event facts and full live KPI verification remain."
 Timed backup and restore,Team,approved disposable database,Backup/restore log,No evidence found; not run here
+University outcomes from current shared applications,Placement officer,campus overview + active permission checks,backend/tests/unit/test_campus.py + frontend/campus.test.mjs + backend/tests/hiring.cjs,Offline API and UI fixtures. Live role coverage pending
+Time-limited placement sharing and withdrawal,Student,V027 + application_placement_guard,tests/campus_sharing.sql + benchmarks/qa_contention.py,SQL and contention fixtures prepared. Live restricted-role verification pending

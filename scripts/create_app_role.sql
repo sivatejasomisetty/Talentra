@@ -68,7 +68,18 @@ GRANT EXECUTE ON FUNCTION security.set_request_context(uuid,uuid),security.curre
  security.is_platform_admin(uuid),security.platform_access_active(),security.open_platform_access(text,text),security.close_platform_access(),security.is_consultant_engaged_for_job(uuid,uuid,uuid),
  billing.debit_wallet(uuid,numeric,text,text,uuid,text,text),
  licensing.allocate_seat(uuid,uuid,uuid,uuid),licensing.open_user_session(uuid,uuid,bpchar,text,text,inet,text),
- gig.accept_gig_application(uuid,uuid),sourcing.respond_to_engagement(uuid,boolean),recruitment.grant_application_visibility(uuid,uuid,text,timestamptz) TO talentra_app;
+ gig.accept_gig_application(uuid,uuid),sourcing.respond_to_engagement(uuid,boolean) TO talentra_app;
+
+DO $$ BEGIN
+ IF to_regprocedure('campus.student_permissions()') IS NOT NULL THEN
+  REVOKE EXECUTE ON FUNCTION recruitment.grant_application_visibility(uuid,uuid,text,timestamptz) FROM talentra_app;
+  GRANT EXECUTE ON FUNCTION campus.student_permissions(),
+    campus.share_application(uuid,integer,uuid,timestamptz),
+    campus.revoke_placement_access(uuid,timestamptz) TO talentra_app;
+ ELSE
+  GRANT EXECUTE ON FUNCTION recruitment.grant_application_visibility(uuid,uuid,text,timestamptz) TO talentra_app;
+ END IF;
+END $$;
 
 -- Wallet credits are deliberately not granted to the general API role. Expose them only through a separately verified payment-webhook worker.
 -- The app role does not own any table, cannot bypass RLS, and cannot mutate append-only history/ledgers directly.

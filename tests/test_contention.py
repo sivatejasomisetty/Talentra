@@ -5,7 +5,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 import field_report
-from qa_contention import CASES, QA, run_pair
+from qa_contention import CAMPUS, CASES, QA, REVOKE, SHARE, STUDENT, run_pair
 
 
 def session(pid):
@@ -25,6 +25,17 @@ def test_force_rollback_and_observe_blocker(name):
         assert c.execute.call_args_list[0].args == ("SET TRANSACTION READ WRITE",)
         c.execute.assert_any_call(CASES[name])
     assert "pg_blocking_pids" in a.execute.call_args.args[0]
+
+
+def test_placement_race_uses_restricted_student_in_both_sessions():
+    a, b = session(1), session(2)
+    run_pair(a, b, CAMPUS)
+    for c in (a, b):
+        c.transaction.assert_called_once_with(force_rollback=True)
+        c.execute.assert_any_call("SET LOCAL ROLE talentra_app")
+        c.execute.assert_any_call(STUDENT)
+    a.execute.assert_any_call(SHARE)
+    b.execute.assert_any_call(REVOKE)
 
 
 def test_benchmark_and_same_session_rejected_before_sql():

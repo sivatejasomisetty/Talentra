@@ -1,0 +1,75 @@
+.campus,
+.shareApplication {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.campus .feature {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+}
+.campus .feature p {
+  max-width: 44ch;
+}
+.campus h2,
+.driveTitle h2 {
+  font: normal clamp(26px, 3.4vw, 48px)/1.1 Georgia;
+  letter-spacing: -0.045em;
+  margin: 16px 0;
+}
+.driveTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 18px;
+}
+.drive {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 6%;
+  padding: 30px 0;
+  border-top: 1px solid #bbb6ad;
+}
+.drive h3 {
+  font: normal 28px/1.2 Georgia;
+  letter-spacing: -0.035em;
+  margin: 8px 0;
+}
+.drive summary {
+  color: #5146cf;
+  margin-top: 12px;
+}
+.driveBar {
+  display: flex;
+  height: 24px;
+  gap: 0;
+  margin: 12px 0;
+}
+.driveKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 14px;
+}
+.driveKey span:before {
+  display: inline-block;
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--swatch);
+  margin-right: 6px;
+}
+.shareApplication select {
+  max-width: 100%;
+}
+@media (max-width: 850px) {
+  .campus .feature,
+  .drive {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .shareApplication {
+    width: 100%;
+  }
+}

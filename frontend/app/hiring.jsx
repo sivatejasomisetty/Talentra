@@ -110,7 +110,7 @@ function responses(forms, data) {
   return answers;
 }
 
-export default function Hiring({ user, recruiter, tenant, onChanged }) {
+export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
   const [page, setPage] = useState(recruiter ? "assigned" : "jobs"),
     [offset, skip] = useState(0);
   const [job, pick] = useState(null),
@@ -284,6 +284,7 @@ export default function Hiring({ user, recruiter, tenant, onChanged }) {
                 Review applications →
               </button>
             )}
+            {page === "mine" && share?.(row)}
             {page === "mine" && actions[row.stage] && (
               <button
                 className="secondary"

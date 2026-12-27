@@ -23,7 +23,7 @@ def test_guarded_targets_and_rollback(monkeypatch):
     c.execute.assert_not_called()
     c.info.dbname = f.QA
     for test in ("application_mart", "assignment_revocation", "licence_boundaries", "campus_integrity_smoke",
-                 "audit_event_isolation", "gig_overlap_test", "concurrency_and_integrity",
+                 "campus_sharing", "audit_event_isolation", "gig_overlap_test", "concurrency_and_integrity",
                  "business_workflow_smoke"):
         f.verify_qa(c, test)
         assert c.execute.call_args_list[-2].args == ("ROLLBACK",)
@@ -78,3 +78,13 @@ def test_quick_workflow_never_connects_to_benchmark_or_replaces_the_report(monke
         f.main(["--workflows-only"])
     run.assert_called_once_with(None)
     save.assert_not_called()
+
+
+def test_placement_script_requires_ordered_schema():
+    demo = MagicMock()
+    demo.info.dbname = f.QA
+    demo.execute.return_value = [(f"V{i:03}",) for i in range(1, 28)]
+    assert f.check_version(demo) == "V027"
+    demo.execute.return_value.append(("V028",))
+    with pytest.raises(ValueError):
+        f.check_version(demo)

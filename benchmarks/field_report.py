@@ -253,8 +253,8 @@ def check_version(demo):
         raise ValueError("Expected disposable QA database")
     versions = [v for v, in demo.execute("SELECT version FROM public.tal_schema_migration ORDER BY version")]
     expected = [f"V{i:03}" for i in range(1, 27)]
-    if versions not in (expected, expected + ["V027"]):
-        raise ValueError("Expected V001 through V026 or V027")
+    if versions not in (expected, expected + ["V027"], expected + ["V027", "V028"]):
+        raise ValueError("Expected V001 through V026, V027 or V028")
     return versions[-1]
 
 
@@ -291,7 +291,7 @@ def main(argv=None):
         def qa():
             with connect(QA, password) as demo:
                 version = check_version(demo)
-                if version == "V027":
+                if version in ("V027", "V028"):
                     check(report, "campus_sharing", lambda: verify_qa(demo, "campus_sharing"))
                 check(report, "Hiring lifecycle", lambda: hiring_workflow(password))
                 def modules():
@@ -306,7 +306,7 @@ def main(argv=None):
                              "gig_overlap_test","concurrency_and_integrity","business_workflow_smoke"):
                     check(report, test, lambda: verify_qa(demo, test))
                 with connect(QA, password) as other:
-                    if version == "V027":
+                    if version in ("V027", "V028"):
                         check(report, CAMPUS, lambda: run_pair(demo, other, CAMPUS))
                     for case in CASES:
                         check(report, case, lambda: run_pair(demo, other, case))

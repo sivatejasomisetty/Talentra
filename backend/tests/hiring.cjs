@@ -59,9 +59,15 @@ const origin = "http://127.0.0.1:" + port,
       required: true,
       options:
         i === 2
-          ? [{ id: choiceA, label: "Morning" }]
+          ? [
+              { id: choiceA, label: "Morning" },
+              { id: randomUUID(), label: "Evening" },
+            ]
           : i === 3
-            ? [{ id: choiceB, label: "PostgreSQL" }]
+            ? [
+                { id: choiceB, label: "PostgreSQL" },
+                { id: randomUUID(), label: "Python" },
+              ]
             : [],
     }));
     const job = {
@@ -110,7 +116,8 @@ const origin = "http://127.0.0.1:" + port,
       row_version: 1,
       submitted_at: previewData.snapshot_at,
     };
-    let published = false,
+    let responses,
+      published = false,
       sent = false,
       denied = false,
       nonce;
@@ -356,9 +363,25 @@ const origin = "http://127.0.0.1:" + port,
         assert.equal(data.membership_id, member);
         assert.equal(data.consultant_membership_id, invitation.id);
         assert.equal(data.positions, 1);
+        assert.deepEqual(
+          data.questions,
+          questions.map(({ prompt, type, required, options }) => ({
+            prompt,
+            type,
+            required,
+            options: options.map((o) => o.label),
+          })),
+        );
         job.id = data.posting_id;
         published = true;
-        return send({ id: job.id, public_id: "JOB-TEST" }, 201);
+        return send(
+          {
+            id: job.id,
+            public_id: "JOB-TEST",
+            question_count: data.questions.length,
+          },
+          201,
+        );
       }
       if (path === "/analytics/progression") {
         const days = Number(u.searchParams.get("days"));
@@ -439,8 +462,32 @@ const origin = "http://127.0.0.1:" + port,
             { question_id: questions[3].id, options: [choiceB] },
           ],
         });
+        responses = req.postDataJSON();
         sent = true;
         return send(record, 201);
+      }
+      if (
+        path ===
+        "/recruiter/jobs/" + job.id + "/applications/" + record.id + "/review"
+      ) {
+        assert.equal(req.method(), "POST");
+        assert.deepEqual(req.postDataJSON(), {
+          row_version: record.row_version,
+        });
+        if (denied) return send({}, 409);
+        return send({
+          id: record.id,
+          row_version: record.row_version,
+          cover_note: responses.cover_note,
+          answers: questions.map((q, i) => ({
+            type: q.type,
+            prompt: q.prompt,
+            value: responses.answers[i].value ?? null,
+            options: q.options
+              .filter((o) => responses.answers[i].options.includes(o.id))
+              .map((o) => o.label),
+          })),
+        });
       }
       if (
         path === "/applications/me" ||
@@ -516,8 +563,45 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByLabel(/Invite a consultant/).selectOption(invitation.id);
     await p.getByLabel("Company and recruiter").selectOption(member);
     await p.locator('input[name="city"]').fill("Bengaluru");
+    const addQuestion = () =>
+      p.getByText("Add screening question", { exact: true }).click();
+    for (const [i, q] of questions.entries()) {
+      await addQuestion();
+      const part = p.getByRole("region", {
+        name: "Screening question " + (i + 1),
+        exact: true,
+      });
+      await part.getByLabel("Question prompt").fill(q.prompt);
+      await part.getByLabel("Answer format").selectOption(q.type);
+      if (q.options.length)
+        await part
+          .getByLabel(/Answer options/)
+          .fill(q.options.map((o) => o.label).join("\n"));
+    }
+    await addQuestion();
+    await p.getByLabel("Remove question 5").click();
+    await p.getByLabel("Move question 2 up").click();
+    assert.equal(
+      await p.getByLabel("Question prompt").first().inputValue(),
+      "Remote work",
+    );
+    await p.getByLabel("Move question 1 down").click();
+    const tools = p.getByLabel(/Answer options/).last();
+    await tools.fill("Python\npython");
+    await p.getByText("Publish and assign", { exact: true }).click();
+    await p.getByText(/has duplicate options/).waitFor();
+    assert.equal(published, false);
+    await tools.fill("PostgreSQL\nPython");
+    await p.getByText("Preview as candidate").click();
+    await p.getByRole("checkbox", { name: "PostgreSQL" }).waitFor();
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     await p.getByText("Publish and assign", { exact: true }).click();
     await p.getByText(/Published · JOB-TEST/).waitFor();
+    await p.getByText(/Screening questions published · 4/).waitFor();
     assert.ok(published);
     await p.getByText("Manage gigs and assignments").click();
     await p.getByText("Post a gig", { exact: true }).click();
@@ -627,6 +711,32 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByLabel("Workspace ID", { exact: true }).fill(tenant);
     await p.getByText("Load workspace", { exact: true }).click();
     await p.getByText(/Review applications/).click();
+    assert.equal(await p.getByText("My portfolio").count(), 0);
+    await p.getByText("Review responses").click();
+    for (const answer of [
+      "Data engineering",
+      "No",
+      "Morning",
+      "PostgreSQL",
+      "My portfolio",
+    ]) {
+      await p
+        .locator(".answerReview")
+        .getByText(answer, { exact: true })
+        .waitFor();
+    }
+    await p.getByText("Hide responses").click();
+    denied = true;
+    await p.getByText("Review responses").click();
+    await p
+      .locator(".answerReview")
+      .getByText(/record changed or the action/)
+      .waitFor();
+    assert.equal(await p.locator(".answerReview dd").count(), 0);
+    await p.locator(".workbench").getByText("Refresh", { exact: true }).click();
+    console.log(
+      "Screening authoring, preview, application and restricted review passed",
+    );
     const update = async () => {
       await p.getByLabel("Next stage").selectOption("screening");
       await p.getByText("Update", { exact: true }).click();

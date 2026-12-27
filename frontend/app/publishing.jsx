@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { ScreeningEditor, buildQuestions } from "./screening-editor";
 import "./hiring.css";
 
 function Choice({ name, label, options }) {
@@ -18,6 +19,8 @@ function Choice({ name, label, options }) {
 }
 
 export default function Publishing({ tenant, user }) {
+  const [draft, edit] = useState([]),
+    [formError, warn] = useState("");
   const [team, assign] = useState([]),
     [consultants, rosterConsultants] = useState([]),
     [activity, list] = useState([]),
@@ -66,6 +69,13 @@ export default function Publishing({ tenant, user }) {
     if (busy || user.expired) return;
     const form = e.currentTarget;
     const body = Object.fromEntries(new FormData(form));
+    warn("");
+    try {
+      if (draft.length) body.questions = buildQuestions(draft);
+    } catch (error) {
+      warn(error.message);
+      return;
+    }
     requestId.current ??= crypto.randomUUID();
     body.posting_id = requestId.current;
     body.positions = Number(body.positions);
@@ -81,9 +91,22 @@ export default function Publishing({ tenant, user }) {
         redirect: "error",
         cache: "no-store",
       });
-      if (!r.ok) throw Error(String(r.status));
+      if (!r.ok) {
+        const detail = await r.json().catch(() => null);
+        if (
+          detail?.error?.code === "screening_unavailable" ||
+          detail?.error?.code === "screening_conflict"
+        ) {
+          warn(
+            "The screening form could not be published. Your draft is here and the job has not been posted.",
+          );
+          return;
+        }
+        throw Error(String(r.status));
+      }
       const job = await r.json();
       confirmJob(job);
+      edit([]);
       requestId.current = null;
       refresh((n) => n + 1);
     } catch (e) {
@@ -117,6 +140,9 @@ export default function Publishing({ tenant, user }) {
           <div>
             <h3>Published · {posted.public_id}</h3>
             <p>Recruiter assigned. Refresh the report for updated totals.</p>
+            {posted.question_count > 0 && (
+              <p>Screening questions published · {posted.question_count}</p>
+            )}
             {posted.invited && <p>Consultant invitation created.</p>}
             <p>Employer workspace ID · {tenant}</p>
           </div>
@@ -225,6 +251,19 @@ export default function Publishing({ tenant, user }) {
                     deadline. Candidate details stay private.
                   </p>
                 </label>
+              </div>
+            )}
+            <ScreeningEditor
+              draft={draft}
+              update={(value) => {
+                edit(value);
+                warn("");
+              }}
+              busy={busy}
+            />
+            {formError && (
+              <div role="alert" className="authoringError">
+                {formError}
               </div>
             )}
             <button type="submit" className="secondary" disabled={busy}>

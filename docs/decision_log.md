@@ -123,3 +123,9 @@ Run tests/application_mart.sql on a disposable demo database after runtime grant
 Use the authenticated university workspace to derive the placement report from active, purpose-specific grants. Joining employer jobs would hide records under RLS. A drive decision is an assessment in the university, independent of an employer's current application status. The dashboard keeps the denominators separate and rejects impossible totals.
 
 V027 serializes share and revoke on the candidate profile. Requests include the last observed grant ID and timestamp. A stale request returns a conflict. Expired consents are retired before creating a new one so past visibility and eligibility do not silently resume. The legacy grant helper remains internal to the new entry point. Pending evidence includes restricted-role SQL, contention and authenticated browser validation on a disposable target.
+
+## ADR-019 - Publish screening questions with the job
+
+A new job and its screening form become visible at the same commit. V028 limits form creation to the workspace administrator who created the job in the current transaction. The function checks the verified employer and assigned recruiter, validates the entire form and refuses an existing form or application. The editor offers up to 20 questions with up to 20 choices each. This keeps authoring bounded while existing candidate forms retain their previous limits. Reordering and deletion happen in the draft. A published form has no edit endpoint.
+
+The queue lists application summaries. Opening responses separately permits a fresh authorization check and an audit event without persisting the free text in the audit record. Field verification remains pending on a disposable target.

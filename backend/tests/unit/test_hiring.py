@@ -1,3 +1,4 @@
+import json
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
@@ -24,6 +25,59 @@ def test_hiring_routes_require_identity():
     with TestClient(create_app()) as http:
         for path in ["jobs", "recruiter/jobs", "applications/me", "candidates/me", "tenants"]:
             assert http.get("/api/v1/" + path).status_code == 401
+
+
+def test_screening_publication_checks_whole_form_and_rejects_partial_writes(client):
+    http, db = client
+    path = "/api/v1/employer/jobs"
+    payload = dict(posting_id=str(uuid4()), membership_id=str(uuid4()), title="Engineer",
+                   description="Maintain storage systems", city="Bengaluru", days=30, positions=1,
+                   category="permanent", employment="permanent", arrangement="hybrid")
+    choice = dict(type="single_choice", prompt="Shift", required=True, options=["Day", "Night"])
+    for invalid in [[choice, {**choice, "prompt": " shift "}], [{**choice, "type": "boolean"}],
+                    [{**choice, "required": "false"}], [{**choice, "prompt": "  "}],
+                    [{**choice, "options": ["Day", " day"]}], [{**choice, "options": ["Day"]}],
+                    [{**choice, "options": ["a", "b" * 501]}], [{**choice, "id": str(uuid4())}],
+                    [{**choice, "prompt": str(i)} for i in range(21)]]:
+        assert http.post(path, json={**payload, "questions": invalid}).status_code == 422
+    db.execute.assert_not_called()
+    valid = {**payload, "questions": [choice, dict(prompt="Experience", type="text", required=False)]}
+    db.execute.return_value.scalar_one.side_effect = [False, True, None, True, 2]
+    assert http.post(path, json=valid).status_code == 503
+    assert db.execute.call_count == 1
+    job = {"id": payload["posting_id"]}
+    db.execute.return_value.mappings.return_value.one_or_none.side_effect = [job, job, job, job]
+    assert http.post(path, json=valid).status_code == 409
+    assert db.execute.call_count == 5
+    call = db.execute.call_args
+    assert "attach_screening_form" in str(call.args[0])
+    assert json.loads(call.args[1]["questions"])[0] == choice
+    assert call.args[1]["job"] == job["id"]
+    response = http.post(path, json=valid)
+    assert response.status_code == 201 and response.json()["question_count"] == 2
+
+
+def test_review_checks_assignment_consent_version_and_audits_without_content(client):
+    http, db = client
+    job, application = str(uuid4()), str(uuid4())
+    path = f"/api/v1/recruiter/jobs/{job}/applications/{application}/review"
+    assert http.post(path, json={"row_version": 0}).status_code == 422
+    db.execute.assert_not_called()
+    result = {"id": application, "row_version": 2, "cover_note": "private note",
+              "answers": [{"prompt": "Experience", "value": "private answer", "options": []}]}
+    db.execute.return_value.mappings.return_value.one_or_none.side_effect = [None, result]
+    assert http.post(path, json={"row_version": 1}).status_code == 409
+    assert db.execute.call_count == 1
+    response = http.post(path, json={"row_version": 2})
+    assert response.json() == result
+    assert response.headers["cache-control"] == "no-store"
+    sql = str(db.execute.call_args_list[1].args[0])
+    for check in ("is_assigned_job_member", "has_candidate_grant", "is_blocked_from_candidate",
+                  "f.job_requirement_id=j.id", "a.row_version=:version", "application_status.withdrawn",
+                  "security.current_tenant_id()", "p.user_account_id<>security.current_user_id()"):
+        assert check in sql
+    assert db.execute.call_args.args[1]["action"] == "application.screening.reviewed"
+    assert "private" not in str(db.execute.call_args.args[1])
 
 
 def test_external_candidate_requires_profile_and_workspace():

@@ -71,6 +71,9 @@ GRANT EXECUTE ON FUNCTION security.set_request_context(uuid,uuid),security.curre
  gig.accept_gig_application(uuid,uuid),sourcing.respond_to_engagement(uuid,boolean) TO talentra_app;
 
 DO $$ BEGIN
+ IF to_regprocedure('recruitment.attach_screening_form(uuid,jsonb)') IS NOT NULL THEN
+  GRANT EXECUTE ON FUNCTION recruitment.attach_screening_form(uuid,jsonb) TO talentra_app;
+ END IF;
  IF to_regprocedure('campus.student_permissions()') IS NOT NULL THEN
   REVOKE EXECUTE ON FUNCTION recruitment.grant_application_visibility(uuid,uuid,text,timestamptz) FROM talentra_app;
   GRANT EXECUTE ON FUNCTION campus.student_permissions(),

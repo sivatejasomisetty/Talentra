@@ -47,7 +47,7 @@ Neon project
   benchmark                 -> disposable large-volume test branch (or local PostgreSQL)
 ```
 
-**Never edit a migration after it has been applied anywhere.** Compare the repository with `public.tal_schema_migration` on the approved development branch before applying a new version. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory ends at V027. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for later objects.
+**Never edit a migration after it has been applied anywhere.** Compare the repository with `public.tal_schema_migration` on the approved development branch before applying a new version. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory ends at V028. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for later objects.
 
 Open [the interactive data dictionary](docs/data_dictionary.html) in a browser to browse the captured columns and open a table-details dialog with its keys, indexes, checks, and RLS status. It is a static schema snapshot; row counts and storage size are intentionally not presented as live values.
 
@@ -127,6 +127,13 @@ The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migration
 | V025 | Narrow server-side OIDC issuer/subject resolution to an active internal account |
 | V026 | Private application reporting mart and refresh |
 | V027 | Time-limited placement sharing, withdrawal and stricter cross-tenant application reads |
+| V028 | Screening questions at publication, job-specific answers and restricted response visibility |
+
+### Screening workflow
+
+In the authenticated hiring desk, a workspace administrator with a verified employer and mapped recruiter can add, reorder and preview questions before publishing. A job can have up to 20 new questions in this editor. Candidates answer in the application form. An assigned recruiter can use **Review responses** to see the cover note and answers after a fresh permission check. Reviews are audited. The screen closes after two minutes.
+
+New questionnaire publication requires V028. Jobs without questions still use the original publication path. See [screening answers](docs/backend_integration.md#screening-answers) for the API contract and [QA verification](docs/gate_review.md#quick-role-verification) for the disposable database tests.
 
 ### Placement reporting and student permissions
 

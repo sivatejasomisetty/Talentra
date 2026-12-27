@@ -24,7 +24,7 @@ const issue = (status) =>
   })[status] ||
   "Service unavailable. Refresh to check the latest status before retrying.";
 
-function Questionnaire({ form }) {
+export function Questionnaire({ form }) {
   return (
     <fieldset className="screening">
       <legend>{form.title}</legend>
@@ -77,6 +77,92 @@ function Questionnaire({ form }) {
         );
       })}
     </fieldset>
+  );
+}
+
+function ApplicationReview({ row, path, request, saving }) {
+  const [details, show] = useState(null),
+    [busy, wait] = useState(false),
+    [error, warn] = useState("");
+  useEffect(() => {
+    if (!details) return;
+    const handle = setTimeout(() => show(null), 120000);
+    return () => clearTimeout(handle);
+  }, [details]);
+  async function review() {
+    if (busy || saving) return;
+    if (details) {
+      show(null);
+      return;
+    }
+    warn("");
+    wait(true);
+    try {
+      const result = await request(path + "/" + row.id + "/review", "POST", {
+        row_version: row.row_version,
+      });
+      if (
+        result.id !== row.id ||
+        result.row_version !== row.row_version ||
+        !Array.isArray(result.answers)
+      )
+        throw Error("409");
+      show(result);
+    } catch (e) {
+      warn(issue(e.message));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div className="answerReview">
+      <button
+        className="secondary"
+        disabled={busy || saving}
+        onClick={review}
+        aria-expanded={!!details}
+      >
+        {busy
+          ? "Checking access…"
+          : details
+            ? "Hide responses"
+            : "Review responses"}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      {details && (
+        <>
+          <p>Private application · Review logged · Closes after two minutes</p>
+          {!details.cover_note && !details.answers.length ? (
+            <p>No cover note or screening responses.</p>
+          ) : (
+            <dl>
+              {details.cover_note && (
+                <div>
+                  <dt>Cover note</dt>
+                  <dd>{details.cover_note}</dd>
+                </div>
+              )}
+              {details.answers.map((answer, i) => (
+                <div key={i}>
+                  <dt>{answer.prompt}</dt>
+                  <dd>
+                    {answer.options.length
+                      ? answer.options.join(" · ")
+                      : answer.type === "boolean"
+                        ? answer.value === "true"
+                          ? "Yes"
+                          : answer.value === "false"
+                            ? "No"
+                            : "—"
+                        : answer.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -349,6 +435,14 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
                   </button>
                 </form>
               )}
+            {page === "queue" && row.stage !== "withdrawn" && (
+              <ApplicationReview
+                row={row}
+                path={paths.queue}
+                request={request}
+                saving={saving}
+              />
+            )}
           </article>
         ))}
       {list && (offset > 0 || result.length === 25) && (

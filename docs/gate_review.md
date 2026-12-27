@@ -26,7 +26,7 @@ The [GitHub workflow](../.github/workflows/release-checks.yml) runs the same com
 
 ## Quick role verification
 
-For the signed-in workflows alone, run this from PowerShell on the machine with the existing V026 demo database and backend dependencies.
+For the signed-in workflows alone, run this from PowerShell on the machine with an approved V026, V027 or V028 demo database and backend dependencies. V028 adds a four-question publication and a restricted review with negative checks for mismatched jobs, blocked access, placement visibility and revoked assignments.
 
 ```powershell
 python D:/Downloads/Talentra/benchmarks/field_report.py --workflows-only
@@ -42,7 +42,7 @@ From Windows PowerShell on the original machine, with backend dependencies insta
 python D:/Downloads/Talentra/benchmarks/field_report.py
 ```
 
-The script targets local port 5432 as postgres. It requires the existing synthetic talentra_bench and the disposable, already seeded talentra_restore_qa through V026 or V027 with restricted talentra_app grants. On V027 the full report adds placement revocation and two-session contention checks. It creates no database, applies no migration and never resumes the loader. The benchmark session is read-only. QA workflow fixtures run with rollback. As with other PostgreSQL rollback tests, sequence values may advance.
+The script targets local port 5432 as postgres. It requires the existing synthetic talentra_bench and the disposable, already seeded talentra_restore_qa through V026, V027 or V028 with restricted talentra_app grants. On V027 and V028 the full report adds placement revocation and two-session contention checks. It creates no database, applies no migration and never resumes the loader. The benchmark session is read-only. QA workflow fixtures run with rollback. As with other PostgreSQL rollback tests, sequence values may advance.
 
 Open **PostgreSQL** in the local Next.js site and choose **Refresh report**. For later sessions, run the following from the frontend folder after installing dependencies and building. Keep this mode bound to loopback.
 

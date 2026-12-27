@@ -12,7 +12,9 @@ The API-backed website has ten role selections. Students can use candidate workf
 - [ ] On an approved disposable V027 target, run the placement rollback and contention checks. Verify stale requests, blocked readers, affiliation dates, expiry, and continued access for the assigned employer recruiter after university access ends.
 - [ ] Run the V026 workflow verification on the original disposable QA machine. Verify access with actual provider identities, including a denied action for each role and role revocation during an active session.
 - [ ] Validate stage conversion against recorded events for a representative workspace. Benchmark the history query over each available window.
-- [ ] Verify questionnaire answers on a seeded QA form and implement employer form authoring, worker cancellation and external provider reconciliation. Confirm whether to instrument offer acceptance and employment retention separately before promising these metrics.
+- [x] Add questionnaire authoring, candidate preview and audited recruiter review. Exercise all four answer formats with mocked browser traffic.
+- [ ] Execute the V028 workflow on an approved database. Check answer isolation across jobs, universities, blocked users and revoked recruiter assignments.
+- [ ] Implement worker cancellation and external provider reconciliation. Confirm whether to instrument offer acceptance and employment retention separately before promising these metrics.
 
 ## Verification update · 26 December
 
@@ -42,7 +44,7 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 ### Documentation and judging
 
 - [ ] Reconcile stale statuses in the README, compliance report and matrix. Repair CSV rows with unquoted commas. Link each result to a test or artifact with database, revision and date.
-- [ ] Audit V001–V027 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.
+- [ ] Audit V001–V028 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.
 - [ ] Confirm missing KPI and recovery targets, the meaning of “minimum 7”, and outstanding policy decisions with organisers. Rehearse the 5–7 minute demo.
 
 ## Production follow-up

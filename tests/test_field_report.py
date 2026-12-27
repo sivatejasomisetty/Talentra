@@ -86,5 +86,7 @@ def test_placement_script_requires_ordered_schema():
     demo.execute.return_value = [(f"V{i:03}",) for i in range(1, 28)]
     assert f.check_version(demo) == "V027"
     demo.execute.return_value.append(("V028",))
+    assert f.check_version(demo) == "V028"
+    demo.execute.return_value.append(("V029",))
     with pytest.raises(ValueError):
         f.check_version(demo)

@@ -1,10 +1,10 @@
 """Narrow workspace operations. Identity is always resolved by the session dependency."""
 import json
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -305,6 +305,40 @@ def queue(job_id: UUID, offset: int = Query(0, ge=0), session: Session = STAFF_S
     """, {"job": job_id, "offset": offset})
 
 
+@router.post("/recruiter/jobs/{job_id}/applications/{application_id}/review")
+def review(job_id: UUID, application_id: UUID, body: Version, session: Session = STAFF_SESSION):
+    # Keep free text out of the queue and logs. Every reveal rechecks access
+    # and records an audit entry before the transaction can return the answers.
+    result = required(session.execute(text("""
+        SELECT a.id,a.row_version,a.cover_note,coalesce((
+            SELECT jsonb_agg(jsonb_build_object(
+                'prompt',q.question_text,'type',split_part(q.question_type_key,'.',2),
+                'value',aa.answer_text,'options',coalesce((
+                    SELECT jsonb_agg(o.option_text ORDER BY o.display_order)
+                    FROM recruitment.application_answer_option picked
+                    JOIN recruitment.question_option o
+                      ON (o.id,o.question_id)=(picked.question_option_id,picked.question_id)
+                    WHERE picked.application_answer_id=aa.id AND picked.question_id=q.id
+                ),'[]'::jsonb)
+            ) ORDER BY f.created_at,f.id,q.display_order)
+            FROM recruitment.application_answer aa
+            JOIN recruitment.questionnaire_question q ON q.id=aa.question_id
+            JOIN recruitment.job_questionnaire f ON f.id=q.questionnaire_id
+            WHERE aa.application_id=a.id AND f.job_requirement_id=j.id
+        ),'[]'::jsonb) AS answers
+        FROM recruitment.application a
+        JOIN recruitment.job_requirement j ON (j.id,j.tenant_id)=(a.job_requirement_id,a.tenant_id)
+        JOIN profile.candidate_profile p ON p.id=a.candidate_profile_id AND p.deleted_at IS NULL
+        WHERE j.id=:job AND a.id=:application AND a.row_version=:version
+          AND a.application_status_key<>'application_status.withdrawn'
+          AND p.user_account_id<>security.current_user_id()
+          AND """ + ASSIGNED + " AND " + VISIBLE), {
+              "job": job_id, "application": application_id, "version": body.row_version
+          }), "Application changed or access ended. Refresh the queue.", 409)
+    audit(session, "application.screening.reviewed", "application", application_id)
+    return result
+
+
 NEXT = {
     "applied": ("screening", "shortlisted", "rejected"),
     "screening": ("shortlisted", "interview", "rejected"),
@@ -377,7 +411,28 @@ def consultants(session: Session = STAFF_SESSION):
                 + CONSULTANTS + " ORDER BY c.id", {})
 
 
+ScreeningText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500,
+                                               pattern=r"^[^\x00]+$")]
+
+
+class ScreeningQuestion(Input):
+    prompt: ScreeningText
+    type: Literal["text", "boolean", "single_choice", "multiple_choice"]
+    required: bool = Field(strict=True)
+    options: list[ScreeningText] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def check_choices(self):
+        if self.type in ("text", "boolean"):
+            if self.options:
+                raise ValueError("Only choice questions have options")
+        elif len(self.options) < 2 or len(set(o.casefold() for o in self.options)) != len(self.options):
+            raise ValueError("Provide at least two distinct options")
+        return self
+
+
 class Vacancy(Input):
+    questions: list[ScreeningQuestion] = Field(default_factory=list, max_length=20)
     consultant_membership_id: UUID | None = None
     posting_id: UUID
     membership_id: UUID
@@ -390,6 +445,12 @@ class Vacancy(Input):
     employment: Literal["permanent","contract","internship","apprenticeship","temporary"]
     arrangement: Literal["onsite","remote","hybrid"]
 
+    @model_validator(mode="after")
+    def distinct_prompts(self):
+        if len({q.prompt.casefold() for q in self.questions}) != len(self.questions):
+            raise ValueError("Each question needs a distinct prompt")
+        return self
+
 
 @router.get("/employer/team")
 def team(session: Session = STAFF_SESSION):
@@ -400,7 +461,11 @@ def team(session: Session = STAFF_SESSION):
 
 @router.post("/employer/jobs", status_code=201)
 def publish(body: Vacancy, session: Session = STAFF_SESSION):
-    params = body.model_dump()
+    params = body.model_dump(exclude={"questions"})
+    if body.questions and not session.execute(text("""
+        SELECT to_regprocedure('recruitment.attach_screening_form(uuid,jsonb)') IS NOT NULL
+    """)).scalar_one():
+        raise AppError(503, "screening_unavailable", "Screening publication requires V028")
     params["reference"] = "JOB-" + body.posting_id.hex
     params["consulting"] = body.consultant_membership_id is not None
     job = required(session.execute(text("""
@@ -424,6 +489,13 @@ def publish(body: Vacancy, session: Session = STAFF_SESSION):
             WHERE id=:posting_id AND tenant_id=security.current_tenant_id())
         RETURNING id
     """),params), "Recruiter assignment changed. No job published.", 409)
+    if body.questions:
+        saved = session.execute(text("""
+            SELECT recruitment.attach_screening_form(:job,CAST(:questions AS jsonb))
+        """), {"job": job["id"], "questions": json.dumps([q.model_dump() for q in body.questions])}).scalar_one()
+        if saved != len(body.questions):
+            raise AppError(409, "screening_conflict", "Could not attach the screening form. No job published.")
+        job["question_count"] = saved
     if body.consultant_membership_id:
         request = required(session.execute(text("""
             INSERT INTO sourcing.sourcing_request(tenant_id,job_requirement_id,requester_user_id,

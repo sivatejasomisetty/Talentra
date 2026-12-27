@@ -1,8 +1,9 @@
-"""Exercise real hiring handlers under the restricted role on the V026 demo database."""
+"""Exercise hiring handlers under the restricted role on the disposable demo database."""
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
@@ -44,6 +45,9 @@ def verify_hiring(driver):
     try:
         with Session(engine) as session:
             session.execute(text("SET TRANSACTION READ WRITE"))
+            screening = session.execute(text(
+                "SELECT EXISTS(SELECT FROM public.tal_schema_migration WHERE version='V028')"
+            )).scalar_one()
             session.execute(text("SET LOCAL ROLE talentra_app"))
             expect(session.execute(text("""
                 SELECT NOT rolsuper AND NOT rolbypassrls AND row_security_active('recruitment.application')
@@ -61,18 +65,66 @@ def verify_hiring(driver):
                 title="QA workflow", description="Temporary application lifecycle check.",
                 city="Bengaluru", positions=1, days=10, category="permanent",
                 employment="permanent", arrangement="hybrid")
+            if screening:
+                body = body.model_copy(update={"questions": [
+                    hiring.ScreeningQuestion(prompt="Experience", type="text", required=True),
+                    hiring.ScreeningQuestion(prompt="Remote", type="boolean", required=True),
+                    hiring.ScreeningQuestion(prompt="Shift", type="single_choice", required=True,
+                                             options=["Day", "Night"]),
+                    hiring.ScreeningQuestion(prompt="Tools", type="multiple_choice", required=True,
+                                             options=["SQL", "Python"]),
+                ]})
             expect(hiring.publish(body, session)["id"] == key)
             conflict(lambda: hiring.publish(body, session))
 
             set_request_context(session, demo(7), demo(102))
-            expect(not hiring.detail(key, session)["applied"])
-            app = hiring.apply(key, hiring.JobSubmission(), session)
+            detail = hiring.detail(key, session)
+            expect(not detail["applied"])
+            submission = hiring.JobSubmission()
+            if screening:
+                questions = detail["forms"][0]["questions"]
+                expect([q["prompt"] for q in questions] == ["Experience", "Remote", "Shift", "Tools"])
+                try:
+                    with session.begin_nested():
+                        hiring.apply(key, submission, session)
+                except AppError as exc:
+                    expect(exc.status_code == 422)
+                else:
+                    raise ValueError("Incomplete application accepted")
+                # Same candidate and employer, different job. The additional
+                # policy must reject an otherwise valid question ID.
+                try:
+                    with session.begin_nested():
+                        session.execute(text("""
+                            INSERT INTO recruitment.application_answer(application_id,question_id,answer_text)
+                            VALUES (:app,:question,'Wrong job')
+                        """), {"app": demo(501), "question": questions[0]["id"]})
+                except DBAPIError as exc:
+                    expect(exc.orig.sqlstate == "42501")
+                else:
+                    raise ValueError("Mismatched question accepted")
+                submission = hiring.JobSubmission(cover_note="Demo cover note", answers=[
+                    hiring.Answer(question_id=questions[0]["id"], value="Data operations"),
+                    hiring.Answer(question_id=questions[1]["id"], value="false"),
+                    hiring.Answer(question_id=questions[2]["id"], options=[questions[2]["options"][1]["id"]]),
+                    hiring.Answer(question_id=questions[3]["id"], options=[o["id"] for o in questions[3]["options"]]),
+                ])
+            app = hiring.apply(key, submission, session)
             conflict(lambda: hiring.apply(key, hiring.JobSubmission(), session))
             expect(any(r["id"] == app["id"] for r in hiring.my_applications(0, session)))
             expect(not hiring.queue(key, 0, session))
+            if screening:
+                current = hiring.Version(row_version=app["row_version"])
+                conflict(lambda: hiring.review(key, app["id"], current, session))
 
             set_request_context(session, demo(5), demo(102))
             expect(hiring.queue(key, 0, session)[0]["id"] == app["id"])
+            if screening:
+                conflict(lambda: hiring.review(demo(401), app["id"], current, session))
+                result = hiring.review(key, app["id"], current, session)
+                expect(result["cover_note"] == "Demo cover note")
+                expect([r["value"] or r["options"] for r in result["answers"]]
+                       == ["Data operations", "false", ["Night"], ["SQL", "Python"]])
             version = app["row_version"]
             for stage in ("screening", "shortlisted", "interview", "offered", "joined"):
                 decision = hiring.Decision(stage=stage, row_version=version)
@@ -85,7 +137,7 @@ def verify_hiring(driver):
 
             set_request_context(session, demo(4), demo(102))
             log = [r for r in hiring.activity(session) if r["resource_id"] in (key, app["id"])]
-            expect(len(log) == 8)
+            expect(len(log) == (9 if screening else 8))
             events = session.execute(text("""
                 SELECT count(*) FROM recruitment.application_status_event WHERE application_id=:id
             """), {"id": app["id"]}).scalar_one()
@@ -99,8 +151,58 @@ def verify_hiring(driver):
                 expect(new["current"] == old["current"] + int(new["key"] == "joined"))
                 expect(new["reached"] == old["reached"] + int(new["key"] not in ("withdrawn", "rejected")))
 
+            if screening:
+                from app.api.v1 import campus
+
+                def answer_count():
+                    return session.execute(text("""
+                        SELECT count(*) FROM recruitment.application_answer WHERE application_id=:app
+                    """), {"app": app["id"]}).scalar_one()
+
+                # The officer can count the shared application without reading its answers.
+                guard = session.begin_nested()
+                try:
+                    set_request_context(session, demo(7), demo(101))
+                    link = next(r for r in campus.permissions(session) if r["university_id"] == demo(101))
+                    campus.share(app["id"], campus.Share(days=7, grant_id=link["grant_id"],
+                                                         granted_at=link["granted_at"]), session)
+                    set_request_context(session, demo(3), demo(101))
+                    expect(session.execute(text("SELECT EXISTS(SELECT FROM recruitment.application WHERE id=:id)"),
+                                           {"id": app["id"]}).scalar_one())
+                    expect(answer_count() == 0)
+                    set_request_context(session, demo(7), demo(102))
+                    expect(answer_count() == 4)
+                    session.execute(text("""
+                        INSERT INTO profile.blocked_party(candidate_profile_id,blocked_user_account_id,created_by)
+                        VALUES(:candidate,:recruiter,security.current_user_id())
+                    """), {"candidate": demo(301), "recruiter": demo(5)})
+                    set_request_context(session, demo(5), demo(102))
+                    expect(answer_count() == 0)
+                    conflict(lambda: hiring.review(key, app["id"], hiring.Version(row_version=version), session))
+                finally:
+                    guard.rollback()
+                # An assignment change must invalidate the same recruiter's next read.
+                guard = session.begin_nested()
+                try:
+                    set_request_context(session, demo(5), demo(102))
+                    expect(answer_count() == 4)
+                    conflict(lambda: hiring.review(key, app["id"], current, session))
+                    set_request_context(session, demo(4), demo(102))
+                    expect(session.execute(text("""
+                        UPDATE recruitment.job_team_member
+                        SET revoked_by=security.current_user_id(),revoked_at=clock_timestamp()
+                        WHERE job_requirement_id=:job AND user_account_id=:recruiter AND revoked_at IS NULL
+                        RETURNING id
+                    """), {"job": key, "recruiter": demo(5)}).scalar_one())
+                    set_request_context(session, demo(5), demo(102))
+                    expect(answer_count() == 0)
+                    conflict(lambda: hiring.review(key, app["id"], hiring.Version(row_version=version), session))
+                finally:
+                    guard.rollback()
+                set_request_context(session, demo(4), demo(102))
+
             consultant = next(m for m in hiring.consultants(session) if m["reference"] == "000000000006")
-            invitation = body.model_copy(update={"posting_id": uuid4(), "title": "QA sourcing",
+            invitation = body.model_copy(update={"posting_id": uuid4(), "title": "QA sourcing", "questions": [],
                                                   "consultant_membership_id": consultant["id"]})
             expect(hiring.publish(invitation, session)["invited"])
             set_request_context(session, demo(6), demo(102))

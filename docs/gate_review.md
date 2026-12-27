@@ -22,6 +22,8 @@ The runner exercises the repository, backend and frontend tests. It checks the r
 
 Authentication tests verify signed tokens against a temporary local public-key endpoint. They simulate database results. Browser tests simulate the identity provider and application API. The live database readiness test is deliberately skipped in this command. Use the separate QA checks below and a staging login for integration evidence.
 
+The [GitHub workflow](../.github/workflows/release-checks.yml) runs the same command for pushes and pull requests targeting `main`. Use the manual trigger to rerun a release candidate. It has read-only repository access and no deployment or PostgreSQL credentials. Check its run result for the exact commit before presenting that commit.
+
 ## Quick role verification
 
 For the signed-in workflows alone, run this from PowerShell on the machine with the existing V026 demo database and backend dependencies.

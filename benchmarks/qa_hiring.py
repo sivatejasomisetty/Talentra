@@ -8,7 +8,8 @@ from sqlalchemy.pool import NullPool
 
 
 def verify_hiring(driver):
-    from app.api.v1 import hiring, marketplace, operations
+    from app.api.v1 import analytics, hiring, marketplace, operations
+    from app.auth.principal import Principal
     from app.core.exceptions import AppError
     from app.db.context import set_request_context
 
@@ -49,6 +50,8 @@ def verify_hiring(driver):
                 FROM pg_roles WHERE rolname=current_user
             """)).scalar_one())
             set_request_context(session, demo(4), demo(102))
+            admin = Principal("fixture", "admin", internal_user_id=demo(4))
+            baseline = analytics.progression(90, session, admin, demo(102))
             report = operations.billing(session)
             expect(any(w["currency_code"] == "INR" and w["reconciled"] for w in report["wallets"]))
             expect(any(l["id"] == demo(801) for l in report["licences"]))
@@ -87,6 +90,14 @@ def verify_hiring(driver):
                 SELECT count(*) FROM recruitment.application_status_event WHERE application_id=:id
             """), {"id": app["id"]}).scalar_one()
             expect(events == 6)
+            progression = analytics.progression(90, session, admin, demo(102))
+            expect(progression["submitted"] == baseline["submitted"] + 1)
+            expect(progression["missing"] == baseline["missing"])
+            for metric in ("shortlist_to_interview", "interview_to_offer", "offer_to_join"):
+                expect(progression[metric] == baseline[metric] + 1)
+            for old, new in zip(baseline["stages"], progression["stages"], strict=True):
+                expect(new["current"] == old["current"] + int(new["key"] == "joined"))
+                expect(new["reached"] == old["reached"] + int(new["key"] not in ("withdrawn", "rejected")))
 
             consultant = next(m for m in hiring.consultants(session) if m["reference"] == "000000000006")
             invitation = body.model_copy(update={"posting_id": uuid4(), "title": "QA sourcing",

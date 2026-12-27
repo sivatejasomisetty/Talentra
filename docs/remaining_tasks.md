@@ -2,6 +2,16 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Signed-in workflow review · 27 December
+
+The API-backed website now has screens for the ten role selections. The student view shares the candidate workflow and placement officers use the scoped hiring reports. Admin links preselect a view without granting permissions. See [team access links and report definitions](backend_integration.md#team-links-and-administrative-reports). Use the [quick rollback command](gate_review.md#quick-role-verification) before a real tenant demo.
+
+- [x] Exercise all ten views with a simulated identity provider and API on a mobile viewport. The browser test covers a stale recruiter decision, a failed gig reservation, a successful retry, expired sourcing brief controls, currency switching, role links and hiring progression.
+- [x] Build the public and API-backed variants. Check the public build has no private API rewrites.
+- [ ] Run the V026 workflow verification on the original disposable QA machine. Verify access with actual provider identities, including a denied action for each role and role revocation during an active session.
+- [ ] Validate stage conversion against recorded events for a representative workspace. Benchmark the history query over each available window.
+- [ ] Finish application questionnaires, worker cancellation and external provider reconciliation. Confirm whether to instrument offer acceptance and employment retention separately before promising these metrics.
+
 ## Verification update · 26 December
 
 Use the [local operator command](gate_review.md) to collect evidence. The two-session rollback checks, licence limits, mart reconciliation, query plan comparison, storage sizes and scale checks are implemented. Live execution remains pending until a dated local report is available. The historical load is partial. Leave the benchmark read-only until the owner approves resumption.

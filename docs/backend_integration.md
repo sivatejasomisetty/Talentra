@@ -91,3 +91,14 @@ Open **Share workspace access links** on an authenticated workspace or employer 
 | `GET /api/v1/platform/checks` | Platform administrator | Checks read-only transaction settings, runtime privileges, row security and ownership for ten named relations. Three history tables also get direct mutation privilege checks. It never opens emergency access. This sample cannot establish every policy's correctness. |
 
 Use `python -m pytest -q` in `backend` for the route tests. The browser suite uses a mock issuer, mocked responses and a page-local clipboard. Verify against actual OIDC accounts and restricted PostgreSQL before using with client data.
+
+## Hiring progression
+
+In a signed-in hiring report, select **Progression** to load `GET /api/v1/analytics/progression?days=90`. The report reads only the selected workspace's visible jobs and applications. The same assignment restrictions apply as on the overview. The clock is the PostgreSQL transaction timestamp. Each day spans 24 hours. The default view covers 90 days, with 30 and 365 day alternatives.
+
+- The denominator is submissions in the selected window. A person who applied to two jobs contributes two applications.
+- Each submission contributes one current status. Each recorded stage counts at most once per application, using its earliest event from submission through the snapshot. Stage totals can overlap.
+- A conversion counts applications with both events in order, including equal timestamps. Divide by applications with an event for the earlier stage. A later event without a qualifying earlier event appears as an exception. Zero denominators display as unavailable.
+- These are observed outcomes as of the snapshot. Recently submitted applications may still advance. The data model records an offer and a join. It cannot establish offer acceptance or employee retention without additional events.
+
+The saved public benchmark contains current status counts. Reconstructing previous stages from those counts would be unreliable. The progression view is therefore only available on the API-backed site.

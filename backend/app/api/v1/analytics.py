@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -81,12 +81,7 @@ def _chart_rows(rows: Sequence[Mapping[str, object]]) -> list[dict[str, str | in
     return [{"label": str(row["label"]), "value": int(row["value"] or 0)} for row in rows]
 
 
-@router.get("/overview", response_model=AnalyticsOverview)
-def get_analytics_overview(
-    session: Session = Depends(get_db_session),
-    principal: Principal = Depends(get_current_principal),
-    requested_tenant_id: UUID | None = Depends(get_requested_tenant_id),
-) -> dict[str, object]:
+def _analytics_scope(session: Session, principal: Principal, requested_tenant_id: UUID | None):
     tenant_id = requested_tenant_id or principal.tenant_id
     if tenant_id is None:
         raise AuthorizationError("A tenant workspace is required for analytics")
@@ -112,6 +107,66 @@ def get_analytics_overview(
            AND NOT (security.has_tenant_role(:tenant_id, 'tenant_admin')
                  OR security.has_tenant_role(:tenant_id, 'employer_admin'))
     """), {"tenant_id": tenant_id}).scalar_one()
+    return tenant_id, assigned_only
+
+
+STAGES = ("applied", "screening", "shortlisted", "interview", "offered", "joined", "rejected", "withdrawn")
+
+
+@router.get("/progression")
+def progression(
+    days: int = Query(90, ge=1, le=365),
+    session: Session = Depends(get_db_session),
+    principal: Principal = Depends(get_current_principal),
+    requested_tenant_id: UUID | None = Depends(get_requested_tenant_id),
+):
+    tenant, assigned = _analytics_scope(session, principal, requested_tenant_id)
+    # The only interpolated identifiers are fixed stage keys, never input from a request.
+    first_events = ", ".join(
+        f"min(e.changed_at) FILTER (WHERE e.new_status_key='application_status.{stage}') AS {stage}"
+        for stage in STAGES
+    )
+    counts = ", ".join(
+        f"count({stage}) AS reached_{stage}, "
+        f"count(*) FILTER (WHERE status='application_status.{stage}') AS current_{stage}"
+        for stage in STAGES
+    )
+    record = session.execute(text(f"""
+        WITH history AS (
+          SELECT a.id,a.application_status_key AS status,count(e.id) AS events,{first_events}
+          FROM recruitment.application a
+          JOIN recruitment.job_requirement j ON (j.id,j.tenant_id)=(a.job_requirement_id,a.tenant_id)
+          LEFT JOIN recruitment.application_status_event e ON e.application_id=a.id
+           AND e.changed_at BETWEEN a.submitted_at AND now()
+          WHERE a.tenant_id=:tenant_id AND j.deleted_at IS NULL
+            AND (NOT :assigned_only OR security.is_assigned_job_member(j.id,j.tenant_id))
+            AND a.submitted_at BETWEEN now()-:days * interval '24 hours' AND now()
+          GROUP BY a.id,a.application_status_key
+        )
+        SELECT now() AS as_of,now()-:days * interval '24 hours' AS since,
+          count(*) AS submitted,count(*) FILTER(WHERE events=0) AS missing,
+          count(*) FILTER(WHERE shortlisted<=interview) AS shortlist_to_interview,
+          count(*) FILTER(WHERE interview<=offered) AS interview_to_offer,
+          count(*) FILTER(WHERE offered<=joined) AS offer_to_join,
+          {counts}
+        FROM history
+    """), {"tenant_id":tenant, "assigned_only":assigned, "days":days}).mappings().one()
+    return {
+        "tenant_id": tenant,
+        **{key:record[key] for key in ("as_of","since","submitted","missing","shortlist_to_interview",
+                                      "interview_to_offer","offer_to_join")},
+        "stages": [{"key":stage, "current":record[f"current_{stage}"], "reached":record[f"reached_{stage}"]}
+                   for stage in STAGES],
+    }
+
+
+@router.get("/overview", response_model=AnalyticsOverview)
+def get_analytics_overview(
+    session: Session = Depends(get_db_session),
+    principal: Principal = Depends(get_current_principal),
+    requested_tenant_id: UUID | None = Depends(get_requested_tenant_id),
+) -> dict[str, object]:
+    tenant_id, assigned_only = _analytics_scope(session, principal, requested_tenant_id)
     params = {"tenant_id": tenant_id, "assigned_only": assigned_only}
     metrics_row = session.execute(
         text(

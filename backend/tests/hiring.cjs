@@ -302,6 +302,35 @@ const origin = "http://127.0.0.1:3184",
         published = true;
         return send({ id: job.id, public_id: "JOB-TEST" }, 201);
       }
+      if (path === "/analytics/progression") {
+        const days = Number(u.searchParams.get("days"));
+        const as_of = new Date("2026-04-01T00:00:00Z");
+        const full = days === 90;
+        return send({
+          tenant_id: tenant,
+          as_of,
+          since: new Date(+as_of - days * 86400000),
+          submitted: full ? 100 : 0,
+          missing: 0,
+          shortlist_to_interview: full ? 20 : 0,
+          interview_to_offer: full ? 8 : 0,
+          offer_to_join: full ? 5 : 0,
+          stages: [
+            ["applied", 60, 100],
+            ["screening", 0, 40],
+            ["shortlisted", 20, 40],
+            ["interview", 12, 20],
+            ["offered", 3, 8],
+            ["joined", 5, 5],
+            ["rejected", 0, 0],
+            ["withdrawn", 0, 0],
+          ].map(([key, current, reached]) => ({
+            key,
+            current: full ? current : 0,
+            reached: full ? reached : 0,
+          })),
+        });
+      }
       if (path === "/analytics/overview") return send(previewData);
       if (path === "/jobs" || path === "/recruiter/jobs") return send([job]);
       if (path === "/jobs/" + job.id) return send(job);
@@ -503,6 +532,24 @@ const origin = "http://127.0.0.1:3184",
       .filter({ hasText: "screening" })
       .waitFor();
     assert.equal(record.row_version, 2);
+    await p.getByRole("link", { name: "Progression", exact: true }).click();
+    await p.getByText("62.5%", { exact: true }).waitFor();
+    await p.getByText("20 currently here · 20%").waitFor();
+    await p.locator(".stageRow").filter({ hasText: "offered" }).click();
+    await p.getByText("8 of 100 applications reached this stage.").waitFor();
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await p
+      .locator(".progression")
+      .getByText("30 days", { exact: true })
+      .click();
+    await p.getByText("No submissions in this period.").waitFor();
+    console.log(
+      "Current versus reached stage, offer-to-join and empty cohort passed",
+    );
     await login("Student", studentLink);
     await p.getByText("My profile", { exact: true }).waitFor();
     assert.equal(

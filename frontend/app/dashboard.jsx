@@ -1,4 +1,5 @@
 "use client";
+import Progression from "./progression.jsx";
 import Operations from "./operations";
 import Marketplace from "./marketplace";
 import Hiring from "./hiring";
@@ -374,6 +375,11 @@ const pages = {
     "pulse.",
     "Select a status to see its share of applications.",
   ],
+  progression: [
+    "Stage",
+    "progression.",
+    "Compare recorded milestones with current status for the same submissions.",
+  ],
   sources: [
     "Hiring",
     "sources.",
@@ -425,12 +431,16 @@ function TeamLinks({ tenant }) {
   );
 }
 
-function Reports({ data }) {
+function Reports({ data, user }) {
   const [view, setView] = useState("overview");
   useEffect(() => {
     const change = () => {
       const key = location.hash.slice(1);
-      setView(Object.hasOwn(pages, key) ? key : "overview");
+      setView(
+        Object.hasOwn(pages, key) && (user || key !== "progression")
+          ? key
+          : "overview",
+      );
     };
     change();
     window.addEventListener("hashchange", change);
@@ -440,15 +450,27 @@ function Reports({ data }) {
   return (
     <>
       <nav className="sections" aria-label="Hiring reports">
-        {Object.keys(pages).map((key, i) => (
-          <a
-            key={key}
-            href={"#" + key}
-            aria-current={view === key ? "page" : undefined}
-          >
-            {["Overview", "Sources", "Activity", "Demand", "Top jobs"][i]}
-          </a>
-        ))}
+        {Object.keys(pages).map(
+          (key, i) =>
+            (key !== "progression" || user) && (
+              <a
+                key={key}
+                href={"#" + key}
+                aria-current={view === key ? "page" : undefined}
+              >
+                {
+                  [
+                    "Overview",
+                    "Progression",
+                    "Sources",
+                    "Activity",
+                    "Demand",
+                    "Top jobs",
+                  ][i]
+                }
+              </a>
+            ),
+        )}
       </nav>
       <div className="titleline">
         <h1>
@@ -470,7 +492,11 @@ function Reports({ data }) {
       {view === "demand" && (
         <Categories key={data.snapshot_at} rows={data.category_months} />
       )}
-      <Details data={data} view={view} />
+      {view === "progression" && user ? (
+        <Progression user={user} tenant={data.tenant_id} />
+      ) : (
+        <Details data={data} view={view} />
+      )}
     </>
   );
 }
@@ -792,7 +818,7 @@ export default function Dashboard({ authenticatedOnly = false }) {
       {user && data && ["tenant_admin", "employer_admin"].includes(intent) && (
         <TeamLinks key={"links-" + data.tenant_id} tenant={data.tenant_id} />
       )}
-      {data && <Reports key={data.tenant_id} data={data} />}
+      {data && <Reports key={data.tenant_id} data={data} user={user} />}
       {data === previewData && (
         <footer className="tools">
           <a href="/benchmark" className="secondary">

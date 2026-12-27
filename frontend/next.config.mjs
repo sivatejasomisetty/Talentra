@@ -18,6 +18,7 @@ export default {
             "/api/v1/jobs/:path*",
             "/api/v1/recruiter/jobs/:path*",
             "/api/v1/analytics/overview",
+            "/api/v1/analytics/progression",
           ].map((source) => ({
             source,
             destination: new URL(api).origin + source,

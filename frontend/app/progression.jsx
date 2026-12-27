@@ -1,0 +1,167 @@
+"use client";
+import { useState, useEffect } from "react";
+import { rates, percent } from "./progression.mjs";
+import "./progression.css";
+
+const number = (n) => n.toLocaleString("en-US");
+const date = (value) => new Date(value).toLocaleString();
+export default function Progression({ tenant, user }) {
+  const [days, period] = useState(90),
+    [request, reload] = useState(0),
+    [result, show] = useState(null);
+  const [selected, choose] = useState(2);
+  useEffect(() => {
+    const stop = new AbortController();
+    show(null);
+    fetch("/api/v1/analytics/progression?days=" + days, {
+      headers: {
+        "X-Tenant-Id": tenant,
+        Authorization: "Bearer " + user.access_token,
+      },
+      cache: "no-store",
+      redirect: "error",
+      signal: stop.signal,
+    })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const data = await r.json();
+        const pairs = rates(data, tenant, days);
+        if (!stop.signal.aborted) show({ data, pairs, days });
+      })
+      .catch(() => {
+        if (!stop.signal.aborted) show({ error: true, days });
+      });
+    return () => stop.abort();
+  }, [tenant, user, days, request]);
+  const data = result?.days === days && result.data;
+  const stage = data && data.stages[selected];
+  return (
+    <section
+      className="workbench progression"
+      aria-label="Application progression"
+    >
+      <div className="tools">
+        {[30, 90, 365].map((d) => (
+          <button
+            key={d}
+            className="secondary"
+            aria-pressed={days === d}
+            onClick={() => period(d)}
+          >
+            {d} days
+          </button>
+        ))}
+        <button className="secondary" onClick={() => reload((n) => n + 1)}>
+          Refresh history
+        </button>
+      </div>
+      {result?.error ? (
+        <p role="alert">
+          Could not verify this report. Check your access and try a shorter
+          period.
+        </p>
+      ) : !data ? (
+        <p role="status">Reading status history…</p>
+      ) : (
+        <>
+          <p>
+            {number(data.submitted)} submissions · {date(data.since)} –{" "}
+            {date(data.as_of)}
+          </p>
+          {!data.submitted ? (
+            <p>No submissions in this period.</p>
+          ) : (
+            <>
+              {data.missing > 0 && (
+                <p role="status" className="stageWarning">
+                  {number(data.missing)} applications have no events in their
+                  submission window. Stage history may be incomplete.
+                </p>
+              )}
+              <div className="stageCompare">
+                <div>
+                  <div className="stageLegend">
+                    <span>Reached stage</span>
+                    <span>Currently here</span>
+                  </div>
+                  {data.stages.map(({ key, current, reached }, i) => (
+                    <button
+                      className="stageRow"
+                      key={key}
+                      aria-pressed={i === selected}
+                      onClick={() => choose(i)}
+                    >
+                      <span>{key}</span>
+                      <span aria-hidden="true">
+                        <i
+                          style={{
+                            width: (100 * reached) / data.submitted + "%",
+                          }}
+                        />
+                        <i
+                          style={{
+                            width: (100 * current) / data.submitted + "%",
+                          }}
+                        />
+                      </span>
+                      <strong>
+                        <span aria-label="Reached">{number(reached)}</span>
+                        <span aria-label="Current">{number(current)}</span>
+                      </strong>
+                    </button>
+                  ))}
+                </div>
+                <div className="stageFocus" aria-live="polite">
+                  <h3>{stage.key}</h3>
+                  <strong>{percent(stage.reached, data.submitted)}</strong>
+                  <p>
+                    {number(stage.reached)} of {number(data.submitted)}{" "}
+                    applications reached this stage.
+                  </p>
+                  <p>
+                    {number(stage.current)} currently here ·{" "}
+                    {percent(stage.current, data.submitted)}
+                  </p>
+                  {stage.current > stage.reached && (
+                    <p className="stageWarning">
+                      Current count exceeds recorded arrivals. Check event
+                      coverage.
+                    </p>
+                  )}
+                  <p>
+                    Each application counts once per stage, even if it returned.
+                    An application can reach several stages.
+                  </p>
+                </div>
+              </div>
+              <div className="pairRates">
+                {result.pairs.map(({ label, numerator, base, unpaired }) => (
+                  <div key={label}>
+                    <h3>{label}</h3>
+                    <strong>{percent(numerator, base)}</strong>
+                    <p>
+                      {number(numerator)} of {number(base)} progressed
+                    </p>
+                    {unpaired > 0 && (
+                      <p className="stageWarning">
+                        {number(unpaired)} reached the later stage without a
+                        matching earlier event.
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p>
+                Conversion uses the first recorded time in each stage. The later
+                event must occur at or after the earlier one. Recent
+                applications may still be in progress. Each submission is
+                counted separately, including multiple applications by the same
+                person.
+              </p>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

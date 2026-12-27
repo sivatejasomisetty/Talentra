@@ -183,3 +183,34 @@ def test_analytics_dashboard_is_served_without_snapshot_upload():
     assert "cache-control" in response.headers
     assert "/api/v1/analytics/overview" in response.text
     assert "snapshot-file" not in response.text
+
+
+def test_progression_scope_and_cutoff():
+    from unittest.mock import MagicMock
+    from app.api.v1.analytics import STAGES
+
+    session = MagicMock()
+    headers = {"X-Tenant-Id": "00000000-0000-4000-8000-000000000102"}
+    path = "/api/v1/analytics/progression"
+    with _client(session) as client:
+        assert client.get(path).status_code == 403
+        for window in ["0", "366", "year"]:
+            assert client.get(path + "?days=" + window, headers=headers).status_code == 422
+        session.execute.assert_not_called()
+        session.execute.return_value.scalar_one.return_value = False
+        assert client.get(path, headers=headers).status_code == 403
+        session.execute.assert_called_once()
+        session.execute.return_value.scalar_one.return_value = True
+        record = dict(as_of="2026-04-01", since="2026-01-01", submitted=0, missing=0,
+                      shortlist_to_interview=0, interview_to_offer=0, offer_to_join=0)
+        for stage in STAGES:
+            record["current_" + stage] = record["reached_" + stage] = 0
+        session.execute.return_value.mappings.return_value.one.return_value = record
+        response = client.get(path, headers=headers)
+        assert response.status_code == 200
+        assert len(response.json()["stages"]) == len(STAGES)
+        sql, params = session.execute.call_args.args
+        assert params["assigned_only"] is True and params["days"] == 90
+        for guard in ["security.is_assigned_job_member", "a.tenant_id=:tenant_id", "min(e.changed_at)",
+                      "GROUP BY a.id", "e.changed_at BETWEEN a.submitted_at AND now()", "offered<=joined"]:
+            assert guard in str(sql)

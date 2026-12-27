@@ -4,10 +4,12 @@ Reviewed 23 December 2026 against revision b582867, the team pending list, [acce
 
 ## Signed-in workflow review · 27 December
 
-The API-backed website now has screens for the ten role selections. The student view shares the candidate workflow and placement officers use the scoped hiring reports. Admin links preselect a view without granting permissions. See [team access links and report definitions](backend_integration.md#team-links-and-administrative-reports). Use the [quick rollback command](gate_review.md#quick-role-verification) before a real tenant demo.
+The API-backed website has ten role selections. Students can use candidate workflows and manage placement permissions on V027. Placement officers have a university report. Admin links preselect a view without granting permissions. See [team access links and report definitions](backend_integration.md#team-links-and-administrative-reports). Use the [quick rollback command](gate_review.md#quick-role-verification) before a real tenant demo.
 
 - [x] Exercise all ten views with a simulated identity provider and API on a mobile viewport. The browser test covers a stale recruiter decision, a failed gig reservation, a successful retry, expired sourcing brief controls, currency switching, role links and hiring progression.
 - [x] Build the public and API-backed variants. Check the public build has no private API rewrites.
+- [x] Verify that the public Student and Placement officer samples agree after sharing and revoking. Check the authenticated UI with simulated API responses. [Release run for ab65ebd](https://github.com/sivatejasomisetty/Talentra/actions/runs/52141516378).
+- [ ] On an approved disposable V027 target, run the placement rollback and contention checks. Verify stale requests, blocked readers, affiliation dates, expiry, and continued access for the assigned employer recruiter after university access ends.
 - [ ] Run the V026 workflow verification on the original disposable QA machine. Verify access with actual provider identities, including a denied action for each role and role revocation during an active session.
 - [ ] Validate stage conversion against recorded events for a representative workspace. Benchmark the history query over each available window.
 - [ ] Verify questionnaire answers on a seeded QA form and implement employer form authoring, worker cancellation and external provider reconciliation. Confirm whether to instrument offer acceptance and employment retention separately before promising these metrics.
@@ -40,7 +42,7 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 ### Documentation and judging
 
 - [ ] Reconcile stale statuses in the README, compliance report and matrix. Repair CSV rows with unquoted commas. Link each result to a test or artifact with database, revision and date.
-- [ ] Audit V001–V026 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.
+- [ ] Audit V001–V027 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.
 - [ ] Confirm missing KPI and recovery targets, the meaning of “minimum 7”, and outstanding policy decisions with organisers. Rehearse the 5–7 minute demo.
 
 ## Production follow-up

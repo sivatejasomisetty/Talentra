@@ -2,7 +2,7 @@
 
 ## Local demonstration
 
-Open /login in a build made without TALENTRA_API_ORIGIN. Each test identity opens a separate, synthetic, read-only sample. No user is created. No access token, session cookie, real email or database membership is involved. A page refresh closes the sample.
+Open /login in a build made without TALENTRA_API_ORIGIN. The Student and Placement officer samples share a simulated permission during role switching. Sign out or reload to reset it. No user is created. No access token, session cookie, real email or database membership is involved.
 
 For password testing, build once and run the local launcher from an interactive PowerShell window in the repository root. Stop any previous server using port 3171 first.
 
@@ -20,10 +20,10 @@ Choose a disposable password at the hidden prompt. It is shared by these local f
 |---|---|---|
 | Recruiter | recruiter@talentra.test | Assigned jobs, application review and versioned stage changes |
 | Candidate | candidate@talentra.test | Employer job search, applications, withdrawal and global profile editing |
-| Student | student@talentra.test | Candidate activity, no additional permission |
+| Student | student@talentra.test | Manage placement sharing with affiliated universities |
 | Gig worker | gig-worker@talentra.test | Personal gig assignment count |
 | Employer admin | employer-admin@talentra.test | Authorized workspace reports |
-| Placement officer | placement-officer@talentra.test | Authorized workspace reports subject to visibility grants |
+| Placement officer | placement-officer@talentra.test | Review distinct students, shared applications and per-drive results |
 | Workspace admin | tenant-admin@talentra.test | Authorized workspace reports |
 | Consultant | consultant@talentra.test | Dedicated live dashboard pending |
 | Billing admin | billing-admin@talentra.test | Dedicated live dashboard pending |

@@ -6,9 +6,13 @@ const {randomUUID} = require("node:crypto");
 
 (async()=>{
  const root = path.resolve(__dirname,"../../frontend");
- const password=randomUUID();
- const base="http://127.0.0.1:3172";
- const child=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3172"],{
+ const managed=!!process.env.TALENTRA_TEST_PORT;
+ const port=managed?Number(process.env.TALENTRA_TEST_PORT):3172;
+ assert.ok(Number.isInteger(port)&&port>0&&port<=65535);
+ const password=managed?process.env.TALENTRA_DEMO_PASSWORD:randomUUID();
+ assert.ok(password);
+ const base="http://127.0.0.1:"+port;
+ const child=managed?null:spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(port)],{
    cwd:root,env:{...process.env,TALENTRA_DEMO_PASSWORD:password},stdio:"ignore"
  });
  let browser;
@@ -21,7 +25,7 @@ const {randomUUID} = require("node:crypto");
    let requests=0;
    page.on("request",r=>{if(new URL(r.url()).pathname.startsWith("/api/")) requests++;});
    for(let n=0;n<35;n++){
-     if(child.exitCode!==null)throw Error("Test server stopped");
+     if(child && child.exitCode!==null)throw Error("Test server stopped");
      if(await fetch(base+"/login/test-session").then(r=>r.ok).catch(()=>false)) break;
      await page.waitForTimeout(300);
    }
@@ -46,7 +50,10 @@ const {randomUUID} = require("node:crypto");
      await pass.fill(password);
      await page.locator(".enter").click();
      await page.locator(".desk").waitFor();
-     assert.equal(await page.locator(".desk h1").textContent(),role+" workspace.");
+     const heading=role==="Placement officer"?"Campus placements.":role+" workspace.";
+     assert.equal(await page.locator(".desk h1").textContent(),heading);
+     if(role==="Placement officer") await page.getByRole("region",{name:"Placement report"}).waitFor();
+     if(role==="Student") await page.getByRole("button",{name:"Share sample application"}).waitFor();
      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
      await page.getByText("Sign out",{exact:true}).click();
    }
@@ -55,5 +62,5 @@ const {randomUUID} = require("node:crypto");
    assert.equal((await page.context().cookies()).length,0);
    assert.deepEqual(errors,[]);
    console.log("All 10 test views, rejection, logout, viewport sizes and isolation passed");
- }finally{child.kill();await browser?.close();}
+ }finally{child?.kill();await browser?.close();}
 })();

@@ -4,6 +4,7 @@ import http.client
 import json
 import os
 from pathlib import Path
+import secrets
 import shutil
 import socket
 import subprocess
@@ -126,6 +127,10 @@ def build_and_test(env, private):
             else:
                 verify_public(port)
                 run("node", API / "tests/placement.cjs", env={**env, "TALENTRA_TEST_PORT": str(port)})
+        if not private:
+            locked = {**config, "TALENTRA_DEMO_PASSWORD": secrets.token_urlsafe(32)}
+            with serve(build, locked) as port:
+                run("node", API / "tests/login.cjs", env={**locked, "TALENTRA_TEST_PORT": str(port)})
     print(f"Passed {kind} build and route checks", flush=True)
 
 

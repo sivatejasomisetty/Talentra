@@ -18,7 +18,7 @@ Run the release check from the project root.
 python scripts/verify_release.py
 ```
 
-The runner exercises the repository, backend and frontend tests. It checks the reviewed aggregate file, builds the public and authenticated sites in separate temporary directories, verifies the exact API rewrite list, opens the public routes and runs all ten role views at mobile size. The temporary Next servers use loopback and stop after each check. The runner leaves the developer's active build and local benchmark captures alone.
+The runner exercises the repository, backend and frontend tests. It checks the reviewed aggregate file, builds the public and authenticated sites in separate temporary directories, verifies the exact API rewrite list, opens the public routes and runs all ten role views at mobile size. The public checks include an in-memory campus consent walkthrough and a separate password-protected run with a temporary random value. The temporary Next servers use loopback and stop after each check. The runner leaves the developer's active build and local benchmark captures alone.
 
 Authentication tests verify signed tokens against a temporary local public-key endpoint. They simulate database results. Browser tests simulate the identity provider and application API. The live database readiness test is deliberately skipped in this command. Use the separate QA checks below and a staging login for integration evidence.
 
@@ -42,7 +42,7 @@ From Windows PowerShell on the original machine, with backend dependencies insta
 python D:/Downloads/Talentra/benchmarks/field_report.py
 ```
 
-The script targets local port 5432 as postgres. It requires the existing synthetic talentra_bench and the disposable, already seeded talentra_restore_qa with V001–V026 and restricted talentra_app grants. It creates no database, applies no migration and never resumes the loader. The benchmark session is read-only. QA workflow fixtures run with rollback. As with other PostgreSQL rollback tests, sequence values may advance.
+The script targets local port 5432 as postgres. It requires the existing synthetic talentra_bench and the disposable, already seeded talentra_restore_qa through V026 or V027 with restricted talentra_app grants. On V027 the full report adds placement revocation and two-session contention checks. It creates no database, applies no migration and never resumes the loader. The benchmark session is read-only. QA workflow fixtures run with rollback. As with other PostgreSQL rollback tests, sequence values may advance.
 
 Open **PostgreSQL** in the local Next.js site and choose **Refresh report**. For later sessions, run the following from the frontend folder after installing dependencies and building. Keep this mode bound to loopback.
 

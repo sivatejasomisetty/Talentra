@@ -51,7 +51,7 @@ The above uses a parameterized query; it assumes the API has already authenticat
 | Public job search | Published `recruitment.job_requirement` | Candidate account and published status |
 | Apply to a job | Insert `recruitment.application` | Candidate owns profile; job published; no employer block |
 | Recruiter pipeline | `recruitment.application` join job | Active `job_team_member` or employer admin |
-| University placement view | `application_visibility_grant` + application | Candidate-created visibility grant and university tenant role |
+| University placement view | `application_visibility_grant` + application | Active university role, student affiliation, placement profile consent, application grant and block checks |
 | Candidate grants application visibility | `recruitment.grant_application_visibility()` | Function checks candidate owns application and active university affiliation |
 | Consultant acceptance | `sourcing.respond_to_engagement()` | Invite recipient only; job still open to consultants |
 | Consultant submits a candidate | Insert `sourcing.sourced_candidate` | Accepted engagement trigger and block checks |
@@ -91,6 +91,19 @@ Open **Share workspace access links** on an authenticated workspace or employer 
 | `GET /api/v1/platform/checks` | Platform administrator | Checks read-only transaction settings, runtime privileges, row security and ownership for ten named relations. Three history tables also get direct mutation privilege checks. It never opens emergency access. This sample cannot establish every policy's correctness. |
 
 Use `python -m pytest -q` in `backend` for the route tests. The browser suite uses a mock issuer, mocked responses and a page-local clipboard. Verify against actual OIDC accounts and restricted PostgreSQL before using with client data.
+
+## Student and university access
+
+The authenticated placement view uses `GET /api/v1/campus/overview` with the university workspace. Counts cover currently shared applications, distinct students, distinct employer workspaces and students with at least one current join. Drive assessments are separate. A 403 means the caller lacks access. An authorized report can have zero applications and still contain drives.
+
+With V027, `GET /api/v1/campus/me` returns the signed-in student's university links. For each mutation send the university ID in `X-Tenant-Id`. Keep the employer ID for job discovery and applications. Preserve the exact timestamp string from the permissions response, including fractional seconds.
+
+| Action | Endpoint | JSON fields |
+| --- | --- | --- |
+| Share one application | `POST /api/v1/campus/share/{application_id}` | `days` of 7, 30 or 90 plus `grant_id` and `granted_at` from the link. Send both grant fields as null for a new permission. |
+| End all placement sharing with this university | `POST /api/v1/campus/revoke/{grant_id}` | `granted_at` from that grant |
+
+Reload permissions after a 409. Require the student to review the new state before retrying. The controls return 503 when the migration is missing. The public walkthrough uses a separate in-memory sample.
 
 ## Hiring progression
 

@@ -66,8 +66,8 @@ def verify_hiring(driver):
 
             set_request_context(session, demo(7), demo(102))
             expect(not hiring.detail(key, session)["applied"])
-            app = hiring.apply(key, hiring.Submission(), session)
-            conflict(lambda: hiring.apply(key, hiring.Submission(), session))
+            app = hiring.apply(key, hiring.JobSubmission(), session)
+            conflict(lambda: hiring.apply(key, hiring.JobSubmission(), session))
             expect(any(r["id"] == app["id"] for r in hiring.my_applications(0, session)))
             expect(not hiring.queue(key, 0, session))
 

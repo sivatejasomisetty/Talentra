@@ -1,4 +1,5 @@
 """Narrow workspace operations. Identity is always resolved by the session dependency."""
+import json
 from typing import Literal
 from uuid import UUID
 
@@ -33,6 +34,16 @@ class Decision(Version):
 
 class Submission(Input):
     cover_note: str = Field(default="", max_length=3000)
+
+
+class Answer(Input):
+    question_id: UUID
+    value: str = Field(default="", max_length=3000)
+    options: list[UUID] = Field(default_factory=list, max_length=100)
+
+
+class JobSubmission(Submission):
+    answers: list[Answer] = Field(default_factory=list, max_length=100)
 
 
 def required(result, message="Record unavailable", code=404):
@@ -94,7 +105,94 @@ OPEN_JOB = """
           AND b.revoked_at IS NULL)
 """
 QUESTIONNAIRE = """EXISTS (SELECT FROM recruitment.job_questionnaire q
-    WHERE q.job_requirement_id=j.id AND q.is_required)"""
+    WHERE q.job_requirement_id=j.id AND (q.is_required OR EXISTS (
+        SELECT FROM recruitment.questionnaire_question qq WHERE qq.questionnaire_id=q.id AND qq.is_required)))"""
+
+
+def screening_forms(job_column):
+    # job_column is a fixed SQL identifier supplied by the two statements below.
+    return f"""coalesce((
+        SELECT jsonb_agg(jsonb_build_object('id',f.id,'title',f.title,'required',f.is_required,
+          'questions',coalesce((
+            SELECT jsonb_agg(jsonb_build_object('id',q.id,'prompt',q.question_text,
+              'required',q.is_required,'type',split_part(q.question_type_key,'.',2),
+              'options',coalesce((
+                SELECT jsonb_agg(jsonb_build_object('id',o.id,'label',o.option_text) ORDER BY o.display_order)
+                FROM recruitment.question_option o WHERE o.question_id=q.id
+              ),'[]'::jsonb)) ORDER BY q.display_order)
+            FROM recruitment.questionnaire_question q WHERE q.questionnaire_id=f.id
+          ),'[]'::jsonb)) ORDER BY f.created_at,f.id)
+        FROM recruitment.job_questionnaire f WHERE f.job_requirement_id={job_column}
+    ),'[]'::jsonb) AS forms"""
+
+
+def validate_answers(forms, answers):
+    def invalid():
+        raise AppError(422, "invalid_answers", "Check all required questions and selected options")
+
+    supplied = {str(a.question_id): a for a in answers}
+    if len(supplied) != len(answers):
+        invalid()
+    for form in forms:
+        answered = False
+        for question in form["questions"]:
+            answer = supplied.pop(question["id"], None)
+            if answer is None:
+                if question["required"]:
+                    invalid()
+                continue
+            kind = question["type"]
+            if kind in ("text", "boolean"):
+                if answer.options or not answer.value:
+                    invalid()
+                if kind == "boolean" and answer.value not in ("true", "false"):
+                    invalid()
+            elif kind in ("single_choice", "multiple_choice"):
+                ids = {str(key) for key in answer.options}
+                if answer.value or not ids or len(ids) != len(answer.options):
+                    invalid()
+                if kind == "single_choice" and len(ids) != 1:
+                    invalid()
+                if not ids.issubset({o["id"] for o in question["options"]}):
+                    invalid()
+            else:
+                invalid()
+            answered = True
+        if form["required"] and not answered:
+            invalid()
+    if supplied:
+        invalid()
+
+
+def save_answers(session, application, answers):
+    if not answers:
+        return
+    params = {"application": application,
+              "answers": json.dumps([a.model_dump(mode="json") for a in answers])}
+    saved = session.execute(text("""
+        INSERT INTO recruitment.application_answer(application_id,question_id,answer_text)
+        SELECT :application,r.question_id,nullif(r.value,'')
+        FROM jsonb_to_recordset(CAST(:answers AS jsonb)) AS r(question_id uuid,value text)
+        RETURNING question_id
+    """), params).all()
+    if len(saved) != len(answers):
+        raise AppError(409, "conflict", "Questionnaire changed")
+    options = sum(len(a.options) for a in answers)
+    if options:
+        # A separate statement lets the option RLS policy see the answer rows.
+        selected = session.execute(text("""
+            INSERT INTO recruitment.application_answer_option(application_answer_id,question_option_id,question_id)
+            SELECT a.id,picked.id,a.question_id
+            FROM jsonb_to_recordset(CAST(:answers AS jsonb)) AS r(question_id uuid,options uuid[])
+            JOIN recruitment.application_answer a ON a.question_id=r.question_id AND a.application_id=:application
+            CROSS JOIN LATERAL unnest(r.options) AS picked(id)
+            RETURNING question_option_id
+        """), params).all()
+        if len(selected) != options:
+            raise AppError(409, "conflict", "Question options changed")
+
+
+
 JOB = f"""SELECT j.id,j.title,j.city_name,j.employment_type_key,j.application_deadline,
     j.positions_available, {QUESTIONNAIRE} AS questionnaire,
     EXISTS(SELECT FROM recruitment.application a WHERE a.job_requirement_id=j.id
@@ -112,22 +210,25 @@ def jobs(q: str = Query("", max_length=100), offset: int = Query(0, ge=0),
 
 @router.get("/jobs/{job_id}")
 def detail(job_id: UUID, session: Session = Depends(get_candidate_session)):
-    return required(session.execute(text(JOB + ",j.description " + OPEN_JOB + " AND j.id=:job"),
+    return required(session.execute(text(JOB + ",j.description, " + screening_forms("j.id") + OPEN_JOB + " AND j.id=:job"),
                                     {"job": job_id}))
 
 
 @router.post("/jobs/{job_id}/applications", status_code=201)
-def apply(job_id: UUID, body: Submission, session: Session = Depends(get_candidate_session)):
+def apply(job_id: UUID, body: JobSubmission, session: Session = Depends(get_candidate_session)):
     # A concurrent submission is resolved by the unique application constraints.
-    # Do not silently bypass required screening or invent a reapplication cooldown.
+    # Read the form definition in the same statement snapshot as the application.
+    # A validation failure rolls back the application, its events and all answers.
     result = required(session.execute(text("""
         INSERT INTO recruitment.application
           (tenant_id,job_requirement_id,candidate_profile_id,cover_note,created_by,updated_by)
         SELECT j.tenant_id,j.id,p.id,nullif(:note,''),security.current_user_id(),security.current_user_id()
-    """ + OPEN_JOB + " AND j.id=:job AND NOT " + QUESTIONNAIRE + """
-        ON CONFLICT DO NOTHING RETURNING id,submitted_at,row_version
-    """), {"job": job_id, "note": body.cover_note}),
-        "Job unavailable, questionnaire required or already applied. Refresh your applications.", 409)
+    """ + OPEN_JOB + """ AND j.id=:job
+        ON CONFLICT DO NOTHING RETURNING id,submitted_at,row_version,
+    """ + screening_forms("application.job_requirement_id")), {"job": job_id, "note": body.cover_note}),
+        "Job unavailable or already applied. Refresh your applications.", 409)
+    validate_answers(result.pop("forms"), body.answers)
+    save_answers(session, result["id"], body.answers)
     audit(session, "application.submitted", "application", result["id"])
     return result
 

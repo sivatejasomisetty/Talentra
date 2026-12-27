@@ -24,6 +24,92 @@ const issue = (status) =>
   })[status] ||
   "Service unavailable. Refresh to check the latest status before retrying.";
 
+function Questionnaire({ form }) {
+  return (
+    <fieldset className="screening">
+      <legend>{form.title}</legend>
+      {form.required && <p>Answer at least one question in this section.</p>}
+      {form.questions.map((q) => {
+        const name = "q-" + q.id;
+        const prompt = q.prompt + (q.required ? " (required)" : " (optional)");
+        if (q.type === "text")
+          return (
+            <label key={name}>
+              {prompt}
+              <textarea name={name} required={q.required} maxLength={3000} />
+            </label>
+          );
+        if (q.type === "boolean" || q.type === "single_choice")
+          return (
+            <label key={name}>
+              {prompt}
+              <select name={name} required={q.required}>
+                <option value="">Choose an answer</option>
+                {q.type === "boolean" ? (
+                  <>
+                    <option value="true">Yes</option>
+                    <option value="false">No</option>
+                  </>
+                ) : (
+                  q.options.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))
+                )}
+              </select>
+            </label>
+          );
+        if (q.type === "multiple_choice")
+          return (
+            <fieldset key={name}>
+              <legend>{prompt} · Select all that apply</legend>
+              {q.options.map((o) => (
+                <label key={o.id}>
+                  <input name={name} type="checkbox" value={o.id} />
+                  {o.label}
+                </label>
+              ))}
+            </fieldset>
+          );
+        return (
+          <p key={name}>This question is unavailable. Contact the employer.</p>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+function responses(forms, data) {
+  const answers = [];
+  for (const section of forms) {
+    const before = answers.length;
+    for (const q of section.questions) {
+      const values = data
+        .getAll("q-" + q.id)
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (!values.length) {
+        if (q.required)
+          throw Error(
+            "Answer the required question in " +
+              section.title +
+              " · " +
+              q.prompt,
+          );
+        continue;
+      }
+      const selection = q.type.endsWith("_choice")
+        ? { options: values }
+        : { value: values[0] };
+      answers.push({ question_id: q.id, ...selection });
+    }
+    if (section.required && answers.length === before)
+      throw Error("Answer at least one question in " + section.title + ".");
+  }
+  return answers;
+}
+
 export default function Hiring({ user, recruiter, tenant, onChanged }) {
   const [page, setPage] = useState(recruiter ? "assigned" : "jobs"),
     [offset, skip] = useState(0);
@@ -100,7 +186,7 @@ export default function Hiring({ user, recruiter, tenant, onChanged }) {
       notify(success);
       onChanged();
     } catch (e) {
-      display(null);
+      if (e.message !== "422") display(null);
       warn(issue(e.message));
     } finally {
       save(false);
@@ -295,7 +381,7 @@ export default function Hiring({ user, recruiter, tenant, onChanged }) {
           <p>{result.description}</p>
           {result.applied ? (
             <p>You already applied. See My applications.</p>
-          ) : result.questionnaire ? (
+          ) : result.questionnaire && !result.forms?.length ? (
             <p>
               This job requires a questionnaire. Direct submission is
               unavailable.
@@ -304,15 +390,27 @@ export default function Hiring({ user, recruiter, tenant, onChanged }) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                const fields = new FormData(e.currentTarget);
+                const body = { cover_note: fields.get("note") };
+                try {
+                  if (result.forms?.length)
+                    body.answers = responses(result.forms, fields);
+                } catch (err) {
+                  warn(err.message);
+                  return;
+                }
                 write(
                   paths.detail + "/applications",
                   "POST",
-                  { cover_note: e.currentTarget.elements.note.value },
+                  body,
                   "Application submitted.",
                   "mine",
                 );
               }}
             >
+              {result.forms?.map((form) => (
+                <Questionnaire key={form.id} form={form} />
+              ))}
               <label>
                 Cover note (optional)
                 <textarea name="note" maxLength="3000" />

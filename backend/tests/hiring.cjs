@@ -39,6 +39,25 @@ const origin = "http://127.0.0.1:3184",
     p.on("dialog", (d) => d.accept());
     const tenant = previewData.tenant_id,
       member = randomUUID();
+    const choiceA = randomUUID(),
+      choiceB = randomUUID();
+    const questions = [
+      "text",
+      "boolean",
+      "single_choice",
+      "multiple_choice",
+    ].map((type, i) => ({
+      id: randomUUID(),
+      type,
+      prompt: ["Your experience", "Remote work", "Preferred shift", "Tools"][i],
+      required: true,
+      options:
+        i === 2
+          ? [{ id: choiceA, label: "Morning" }]
+          : i === 3
+            ? [{ id: choiceB, label: "PostgreSQL" }]
+            : [],
+    }));
     const job = {
       id: randomUUID(),
       title: "Data engineer",
@@ -333,9 +352,24 @@ const origin = "http://127.0.0.1:3184",
       }
       if (path === "/analytics/overview") return send(previewData);
       if (path === "/jobs" || path === "/recruiter/jobs") return send([job]);
-      if (path === "/jobs/" + job.id) return send(job);
+      if (path === "/jobs/" + job.id)
+        return send({
+          ...job,
+          questionnaire: true,
+          forms: [
+            { id: member, title: "Screening", required: true, questions },
+          ],
+        });
       if (path === "/jobs/" + job.id + "/applications") {
-        assert.deepEqual(req.postDataJSON(), { cover_note: "My portfolio" });
+        assert.deepEqual(req.postDataJSON(), {
+          cover_note: "My portfolio",
+          answers: [
+            { question_id: questions[0].id, value: "Data engineering" },
+            { question_id: questions[1].id, value: "false" },
+            { question_id: questions[2].id, options: [choiceA] },
+            { question_id: questions[3].id, options: [choiceB] },
+          ],
+        });
         sent = true;
         return send(record, 201);
       }
@@ -504,6 +538,13 @@ const origin = "http://127.0.0.1:3184",
     await p.getByLabel("Employer workspace ID").fill(tenant);
     await p.getByText("Open jobs", { exact: true }).click();
     await p.getByText(/View job/).click();
+    await p.getByLabel(/Your experience/).fill("Data engineering");
+    await p.getByLabel(/Remote work/).selectOption("false");
+    await p.getByLabel(/Preferred shift/).selectOption(choiceA);
+    await p.getByText("Submit application").click();
+    await p.getByText(/Answer the required question in Screening/).waitFor();
+    assert.ok(!sent);
+    await p.getByRole("checkbox", { name: "PostgreSQL" }).check();
     await p.getByLabel(/Cover note/).fill("My portfolio");
     await p.getByText("Submit application").click();
     await p.getByText("Application submitted.").waitFor();

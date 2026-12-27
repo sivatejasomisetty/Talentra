@@ -10,7 +10,7 @@ The API-backed website now has screens for the ten role selections. The student 
 - [x] Build the public and API-backed variants. Check the public build has no private API rewrites.
 - [ ] Run the V026 workflow verification on the original disposable QA machine. Verify access with actual provider identities, including a denied action for each role and role revocation during an active session.
 - [ ] Validate stage conversion against recorded events for a representative workspace. Benchmark the history query over each available window.
-- [ ] Finish application questionnaires, worker cancellation and external provider reconciliation. Confirm whether to instrument offer acceptance and employment retention separately before promising these metrics.
+- [ ] Verify questionnaire answers on a seeded QA form and implement employer form authoring, worker cancellation and external provider reconciliation. Confirm whether to instrument offer acceptance and employment retention separately before promising these metrics.
 
 ## Verification update · 26 December
 

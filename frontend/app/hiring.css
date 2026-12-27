@@ -116,3 +116,42 @@
   box-sizing: border-box;
   min-width: 0;
 }
+
+.screening {
+  margin: 24px 0;
+  padding: 18px;
+  border: 1px solid #bab5ac;
+  min-width: 0;
+}
+.screening > legend {
+  font: normal 22px Georgia;
+  padding: 0 8px;
+}
+.screening fieldset {
+  padding: 0;
+  margin: 20px 0;
+  border: 0;
+  min-width: 0;
+}
+.screening fieldset label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.workbench .screening input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #5146cf;
+  flex-shrink: 0;
+}
+.screening select {
+  display: block;
+  max-width: 100%;
+  margin: 6px 0;
+  padding: 10px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #bab5ac;
+  border-radius: 4px;
+}

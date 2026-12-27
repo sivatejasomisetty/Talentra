@@ -62,7 +62,7 @@ def test_submission_is_bound_to_person_and_workspace(client):
     assert http.post(path, json={"candidate_profile_id": str(uuid4())}).status_code == 422
     db.execute.assert_not_called()
     result = db.execute.return_value.mappings.return_value
-    result.one_or_none.return_value = {"id": str(uuid4()), "row_version": 1}
+    result.one_or_none.return_value = {"id": str(uuid4()), "row_version": 1, "forms": []}
     assert http.post(path, json={"cover_note": "Hello"}).status_code == 201
     sql, params = db.execute.call_args_list[-2].args
     assert "INSERT INTO security.audit_event" in str(db.execute.call_args.args[0])
@@ -150,3 +150,44 @@ def test_publication_is_atomic_and_scoped(client):
         assert guard in sql
     result.one_or_none.side_effect = [job, {"id": uuid4()}, {"id": uuid4()}, {"id": uuid4()}]
     assert http.post(path, json=invite).json()["invited"] is True
+
+
+def test_job_questions_are_validated_in_the_submission_transaction(client):
+    http, db = client
+    path = f"/api/v1/jobs/{uuid4()}/applications"
+    ids = [str(uuid4()) for _ in range(4)]
+    a, b, c = (str(uuid4()) for _ in range(3))
+    form = {"required": True, "questions": [
+        {"id": ids[0], "type": "text", "required": True, "options": []},
+        {"id": ids[1], "type": "boolean", "required": True, "options": []},
+        {"id": ids[2], "type": "single_choice", "required": True, "options": [{"id": a}]},
+        {"id": ids[3], "type": "multiple_choice", "required": True, "options": [{"id": b}, {"id": c}]},
+    ]}
+    db.execute.return_value.mappings.return_value.one_or_none.return_value = {
+        "id": str(uuid4()), "forms": [form], "row_version": 1
+    }
+    answers = [{"question_id": ids[0], "value": "Data engineering"},
+               {"question_id": ids[1], "value": "false"},
+               {"question_id": ids[2], "options": [a]},
+               {"question_id": ids[3], "options": [b, c]}]
+    for invalid in [[], answers[:3], answers + answers[:1],
+                    answers + [{"question_id": str(uuid4()), "value": "another job"}],
+                    [{**answers[0], "value": " "}, *answers[1:]],
+                    [answers[0], {**answers[1], "value": "sometimes"}, *answers[2:]],
+                    [*answers[:2], {**answers[2], "options": [b]}, answers[3]],
+                    [*answers[:3], {**answers[3], "options": [c, c]}]]:
+        db.reset_mock()
+        assert http.post(path, json={"answers": invalid}).status_code == 422
+        assert db.execute.call_count == 1
+        assert "f.job_requirement_id=application.job_requirement_id" in str(db.execute.call_args.args[0])
+
+    db.reset_mock()
+    db.execute.return_value.all.side_effect = [[1, 2, 3, 4], [1, 2, 3]]
+    response = http.post(path, json={"answers": answers})
+    assert response.status_code == 201 and "forms" not in response.json()
+    queries = [str(c.args[0]) for c in db.execute.call_args_list]
+    assert len(queries) == 4
+    assert "application_answer(" in queries[1] and "application_answer_option(" in queries[2]
+    assert "audit_event" in queries[3]
+    db.execute.return_value.all.side_effect = [[1, 2, 3, 4], [1, 2]]
+    assert http.post(path, json={"answers": answers}).status_code == 409

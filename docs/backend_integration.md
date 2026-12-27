@@ -102,3 +102,11 @@ In a signed-in hiring report, select **Progression** to load `GET /api/v1/analyt
 - These are observed outcomes as of the snapshot. Recently submitted applications may still advance. The data model records an offer and a join. It cannot establish offer acceptance or employee retention without additional events.
 
 The saved public benchmark contains current status counts. Reconstructing previous stages from those counts would be unreliable. The progression view is therefore only available on the API-backed site.
+
+## Screening answers
+
+Job details include the job's stored questionnaires in display order. Candidates and students can provide text, yes/no, single-choice and multiple-choice responses. The API uses the form definition read by the application insert statement. The application, status events, answers, options and submission audit share a transaction. Failure rolls them back together.
+
+The working interpretation of a required section is that it needs at least one answer. Individually required questions always need a response. A negative boolean is a valid response. Text is trimmed and limited to 3,000 characters. The API accepts up to 100 answered questions and 100 selections per question. It rejects unsupported types, duplicate submissions for one question, foreign question or option identifiers and mismatched input types. Answers are excluded from the submission receipt.
+
+The current runtime policies permit reading existing form definitions. Creating and editing forms from the employer dashboard remains pending. The browser tests use a simulated form. Verify the answer policies on a disposable fixture that contains actual questions before launch.

@@ -1,6 +1,6 @@
 # Talentra — PostgreSQL / Neon implementation starter
 
-This repository is a database-first implementation of the Talentra hackathon brief. It is designed for a **fresh PostgreSQL 18 database** and a small team building a modular monolith. It is not a finished production platform: real authentication, payment/KYC providers, external gig fulfilment, and a production-grade search service still need application code and provider credentials.
+Talentra is a database-first modular monolith for **PostgreSQL 18**. The public demo uses synthetic data. An [API-backed deployment](docs/vercel_deployment.md) supports OIDC sign-in, hiring, gig reservations, sourcing invitations, billing reports and runtime checks. See [role access and team links](docs/backend_integration.md#team-links-and-administrative-reports). Live identity mapping, database verification, provider integration and recovery testing remain release requirements.
 
 **Team handoff** · [Restore the 3.1M archive, resume ingestion and submit work](docs/team_runbook.md) · [Remaining tasks](docs/remaining_tasks.md)
 

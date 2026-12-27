@@ -1,0 +1,58 @@
+.operations .billingBreakdown {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 276px), 1fr));
+  gap: 30px;
+  margin: 32px 0;
+}
+.billingBreakdown section {
+  border-top: 1px solid #aaa69c;
+  padding: 18px 0;
+  min-width: 0;
+}
+.billingBreakdown h4 {
+  margin: 0;
+  font: normal 23px Georgia;
+}
+.operations .attention {
+  color: #a32b16;
+}
+.operations .billBar {
+  display: flex;
+  height: 17px;
+  margin: 22px 0;
+}
+.operations .billLine {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.6;
+  padding: 8px 0;
+  text-transform: capitalize;
+}
+.billLine strong {
+  font-variant-numeric: tabular-nums;
+}
+.billLine i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+}
+.operations article h3 {
+  margin-top: 8px;
+}
+.operations progress {
+  display: block;
+  width: 100%;
+  accent-color: #5146cf;
+  margin-top: 8px;
+}
+.operations .tools {
+  flex-wrap: wrap;
+}
+.operations article > * {
+  min-width: 0;
+}

@@ -76,7 +76,7 @@ export const roles = [
   [
     "platform_admin",
     "Platform admin",
-    "Review operational checks and audit activity.",
+    "Check runtime permissions and protected tables.",
     "Operations",
     ["Recovery drill", "Pending"],
     ["Evidence", "Review required"],

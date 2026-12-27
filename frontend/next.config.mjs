@@ -8,6 +8,8 @@ export default {
             "/auth/browser",
             "/api/v1/me",
             "/api/v1/tenants",
+            "/api/v1/billing",
+            "/api/v1/platform/checks",
             "/api/v1/gigs/:path*",
             "/api/v1/consulting/:path*",
             "/api/v1/employer/:path*",

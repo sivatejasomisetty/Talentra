@@ -56,3 +56,25 @@ def test_reject_market_disagreement():
         ({"jobs": {"Cloud": 1}, "rows": [["Cloud", "2026-12", "direct", 5, 0, 0, 0]]},)]
     with pytest.raises(ValueError, match="Counts disagree"):
         f.market(c, {})
+
+
+def test_quick_workflow_never_connects_to_benchmark_or_replaces_the_report(monkeypatch):
+    connect = MagicMock()
+    demo = connect.return_value.__enter__.return_value
+    demo.info.dbname = f.QA
+    demo.execute.return_value = [(f"V{i:03}",) for i in range(1, 27)]
+    run, save = MagicMock(), MagicMock()
+    monkeypatch.setattr(f, "connect", connect)
+    monkeypatch.setattr(f, "getpass", lambda _: None)
+    monkeypatch.setattr(f, "hiring_workflow", run)
+    monkeypatch.setattr(f, "save", save)
+    monkeypatch.setattr(f.os, "environ", {})
+    f.main(["--workflows-only"])
+    connect.assert_called_once_with(f.QA, None)
+    run.assert_called_once_with(None)
+    save.assert_not_called()
+    demo.execute.return_value[-1] = ("V027",)
+    with pytest.raises(ValueError):
+        f.main(["--workflows-only"])
+    run.assert_called_once_with(None)
+    save.assert_not_called()

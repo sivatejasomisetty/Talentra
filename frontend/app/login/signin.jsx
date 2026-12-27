@@ -15,7 +15,14 @@ export default function Login({ demo = false, start, ready, message }) {
     ([k]) => k === role,
   );
   useEffect(() => {
-    if (!demo) return;
+    if (!demo) {
+      if (location.hash.startsWith("#join?")) {
+        const role = new URLSearchParams(location.hash.slice(6)).get("role");
+        if (roles.some(([key]) => key === role && key !== "platform_admin"))
+          choose(role);
+      }
+      return;
+    }
     fetch("/login/test-session", { cache: "no-store" })
       .then((r) => r.json())
       .then((c) => lock(c.enabled === true))

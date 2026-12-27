@@ -79,3 +79,15 @@ Workspace and employer administrators open **Manage gigs and assignments** to po
 The worker sees amounts supplied by the external fulfilment provider. Missing totals remain absent, and an actual zero is shown. A filled request can be hidden by RLS, so the application reference and assigned times remain visible even if its title is unavailable. The UI does not send provider callbacks, cancel assignments or write payments.
 
 Run `node backend/tests/hiring.cjs` with the API-mode Next dev server listening on loopback port 3184 for simulated browser flows. The local field report's hiring check also calls the handlers under the runtime role on the disposable demo fixture and rolls back. A browser fixture pass alone does not verify PostgreSQL.
+
+## Team links and administrative reports
+
+Open **Share workspace access links** on an authenticated workspace or employer admin dashboard. Pick the recipient's role and copy the link. Its fragment contains a workspace identifier and a suggested view. The recipient signs in individually and the backend checks the actor again. A link cannot provision an account, add a member or change role grants. Platform checks require a separate platform administrator sign-in.
+
+| Report | Authorized actors | How to interpret it |
+|---|---|---|
+| `GET /api/v1/billing` | Workspace or billing administrator | Reconcile the current wallet balance with signed ledger amounts per currency. Bars show counts by status for each document type. Totals include all recorded dates. Never add invoices to payment orders or refunds. |
+| Licence usage in billing | Same as billing | Occupied seats include allocations at or before the snapshot whose release is absent or later. An active period includes its start and excludes its end. No period means that an active licence status alone cannot establish current coverage. |
+| `GET /api/v1/platform/checks` | Platform administrator | Checks read-only transaction settings, runtime privileges, row security and ownership for ten named relations. Three history tables also get direct mutation privilege checks. It never opens emergency access. This sample cannot establish every policy's correctness. |
+
+Use `python -m pytest -q` in `backend` for the route tests. The browser suite uses a mock issuer, mocked responses and a page-local clipboard. Verify against actual OIDC accounts and restricted PostgreSQL before using with client data.

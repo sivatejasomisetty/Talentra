@@ -8,7 +8,7 @@ from sqlalchemy.pool import NullPool
 
 
 def verify_hiring(driver):
-    from app.api.v1 import hiring, marketplace
+    from app.api.v1 import hiring, marketplace, operations
     from app.core.exceptions import AppError
     from app.db.context import set_request_context
 
@@ -49,6 +49,9 @@ def verify_hiring(driver):
                 FROM pg_roles WHERE rolname=current_user
             """)).scalar_one())
             set_request_context(session, demo(4), demo(102))
+            report = operations.billing(session)
+            expect(any(w["currency_code"] == "INR" and w["reconciled"] for w in report["wallets"]))
+            expect(any(l["id"] == demo(801) for l in report["licences"]))
             member = next(m for m in hiring.team(session) if m["recruiter_reference"] == "000000000005")
             key = uuid4()
             body = hiring.Vacancy(posting_id=key, membership_id=member["membership_id"],
@@ -124,7 +127,15 @@ def verify_hiring(driver):
             expect(any(r["id"] == application and r["assignment"] == "assigned"
                        for r in marketplace.mine(0, session)))
             session.rollback()
+            session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
             session.execute(text("SET LOCAL ROLE talentra_app"))
+            set_request_context(session, demo(1), None)
+            controls = operations.platform_checks(session)
+            expect(all(controls[k] for k in ("restricted", "read_only", "consistent", "ordinary_access")))
+            expect(len(controls["tables"]) == 10 and all(
+                t["present"] and t["rls_active"] and t["independent_owner"] and t["protected_history"] is not False
+                for t in controls["tables"]
+            ))
             set_request_context(session, demo(4), demo(102))
             expect(not session.execute(text("SELECT EXISTS(SELECT FROM recruitment.job_requirement WHERE id=:id)"),
                                        {"id": key}).scalar_one())

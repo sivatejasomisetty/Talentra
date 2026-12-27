@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_db_session
 from app.api.v1.analytics import router as analytics_router
+from app.api.v1.operations import router as operations_router
 from app.api.v1.marketplace import router as marketplace_router
 from app.api.v1.hiring import router as hiring_router
 
@@ -12,6 +13,7 @@ router = APIRouter(prefix="/api/v1")
 router.include_router(analytics_router)
 router.include_router(hiring_router)
 router.include_router(marketplace_router)
+router.include_router(operations_router)
 
 
 @router.get("/me", tags=["identity"])

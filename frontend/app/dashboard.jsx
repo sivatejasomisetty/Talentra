@@ -1,9 +1,10 @@
 "use client";
+import Operations from "./operations";
 import Marketplace from "./marketplace";
 import Hiring from "./hiring";
 import Publishing from "./publishing";
 import Login from "./login/signin";
-import { hiring } from "./login/roles";
+import { hiring, roles } from "./login/roles";
 import Categories from "./studio/categories";
 import { Mix, Share } from "./visuals";
 import { useState, useEffect } from "react";
@@ -390,6 +391,40 @@ const pages = {
   ],
   jobs: ["Top", "jobs.", "Search the most applied-to roles by title or city."],
 };
+function TeamLinks({ tenant }) {
+  const [role, choose] = useState("candidate");
+  return (
+    <details className="gigDesk">
+      <summary>Share workspace access links</summary>
+      <p>
+        Choose the recipient’s view. The link selects a workspace and role at
+        sign-in. It grants no permissions.
+      </p>
+      <div className="tools">
+        <select
+          aria-label="Recipient view"
+          value={role}
+          onChange={(event) => choose(event.target.value)}
+        >
+          {roles
+            .filter(([key]) => key !== "platform_admin")
+            .map(([key, title]) => (
+              <option key={key} value={key}>
+                {title}
+              </option>
+            ))}
+        </select>
+        <Share
+          key={role}
+          path={
+            "/login#join?" + new URLSearchParams({ workspace: tenant, role })
+          }
+        />
+      </div>
+    </details>
+  );
+}
+
 function Reports({ data }) {
   const [view, setView] = useState("overview");
   useEffect(() => {
@@ -487,13 +522,33 @@ export default function Dashboard({ authenticatedOnly = false }) {
         signIn(session);
         const { workspace: tenant, report } = session.state || {};
         if (
-          hiring.includes(session.state?.intent) &&
-          Object.hasOwn(pages, report) &&
-          /^[a-f0-9-]{36}$/i.test(tenant || "")
+          /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(tenant || "")
         ) {
-          history.replaceState(null, "", "/#" + report);
-          chooseWorkspace(tenant);
-          await fetchWorkspace(tenant, session);
+          const id = tenant.toLowerCase();
+          if (
+            hiring.includes(session.state?.intent) &&
+            (report === "join" || Object.hasOwn(pages, report))
+          ) {
+            history.replaceState(
+              null,
+              "",
+              "/#" + (report === "join" ? "overview" : report),
+            );
+            chooseWorkspace(id);
+            await fetchWorkspace(id, session);
+          } else if (
+            report === "join" &&
+            [
+              "candidate",
+              "student",
+              "consultant",
+              "gig_worker",
+              "billing_admin",
+            ].includes(session.state?.intent)
+          ) {
+            chooseWorkspace(id);
+            openScope(id);
+          }
         }
       }
     }
@@ -559,12 +614,14 @@ export default function Dashboard({ authenticatedOnly = false }) {
       />
     );
   const applicant = ["candidate", "student"].includes(intent);
+  const billing = intent === "billing_admin";
   const specialist = ["gig_worker", "consultant"].includes(intent);
   const workspaceLabel = {
     candidate: "Candidate",
     student: "Student",
     gig_worker: "Gig worker",
     consultant: "Consultant",
+    billing_admin: "Billing",
   }[intent];
   return (
     <main className="shell">
@@ -592,7 +649,7 @@ export default function Dashboard({ authenticatedOnly = false }) {
           </button>
         )}
       </header>
-      {user && (applicant || specialist) && (
+      {user && (applicant || specialist || billing) && (
         <>
           <div className="titleline">
             <h1>
@@ -600,11 +657,13 @@ export default function Dashboard({ authenticatedOnly = false }) {
             </h1>
           </div>
           <p className="caption">
-            {intent === "consultant"
-              ? "Use the workspace ID from your invitation to review sourcing briefs."
-              : intent === "gig_worker"
-                ? "Enter the employer’s workspace ID to see open gigs, applications and assignments."
-                : "Use the workspace ID from the employer’s invitation. Jobs and applications are scoped to that organisation."}
+            {billing
+              ? "Enter your workspace ID to review billing activity and licence usage."
+              : intent === "consultant"
+                ? "Use the workspace ID from your invitation to review sourcing briefs."
+                : intent === "gig_worker"
+                  ? "Enter the employer’s workspace ID to see open gigs, applications and assignments."
+                  : "Use the workspace ID from the employer’s invitation. Jobs and applications are scoped to that organisation."}
           </p>
           <form
             className="tools"
@@ -614,8 +673,12 @@ export default function Dashboard({ authenticatedOnly = false }) {
             }}
           >
             <input
-              aria-label="Employer workspace ID"
-              placeholder="Employer workspace ID"
+              aria-label={
+                billing ? "Billing workspace ID" : "Employer workspace ID"
+              }
+              placeholder={
+                billing ? "Billing workspace ID" : "Employer workspace ID"
+              }
               required
               pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
               value={workspace}
@@ -625,13 +688,22 @@ export default function Dashboard({ authenticatedOnly = false }) {
               }}
             />
             <button className="secondary">
-              {intent === "gig_worker"
-                ? "Open gigs"
-                : intent === "consultant"
-                  ? "Open briefs"
-                  : "Open jobs"}
+              {billing
+                ? "Open billing"
+                : intent === "gig_worker"
+                  ? "Open gigs"
+                  : intent === "consultant"
+                    ? "Open briefs"
+                    : "Open jobs"}
             </button>
           </form>
+          {candidateScope && billing && (
+            <Operations
+              key={candidateScope}
+              user={user}
+              tenant={candidateScope}
+            />
+          )}
           {candidateScope && specialist && (
             <Marketplace
               key={candidateScope}
@@ -650,15 +722,16 @@ export default function Dashboard({ authenticatedOnly = false }) {
           )}
         </>
       )}
-      {user &&
-        !applicant &&
-        !specialist &&
-        !hiring.includes(intent) &&
-        !data && (
-          <p role="status">
-            Signed in. This role does not have a dedicated live dashboard yet.
-          </p>
-        )}
+      {user && intent === "platform_admin" && (
+        <>
+          <div className="titleline">
+            <h1>
+              Platform <em>checks.</em>
+            </h1>
+          </div>
+          <Operations user={user} platform />
+        </>
+      )}
       {user && hiring.includes(intent) && !data && (
         <div className="titleline">
           <h1>
@@ -709,6 +782,15 @@ export default function Dashboard({ authenticatedOnly = false }) {
           <summary>Manage gigs and assignments</summary>
           <Marketplace user={user} tenant={data.tenant_id} role="employer" />
         </details>
+      )}
+      {user && data && intent === "tenant_admin" && (
+        <details className="gigDesk" key={"billing-" + data.tenant_id}>
+          <summary>Billing and licence usage</summary>
+          <Operations user={user} tenant={data.tenant_id} />
+        </details>
+      )}
+      {user && data && ["tenant_admin", "employer_admin"].includes(intent) && (
+        <TeamLinks key={"links-" + data.tenant_id} tenant={data.tenant_id} />
       )}
       {data && <Reports key={data.tenant_id} data={data} />}
       {data === previewData && (

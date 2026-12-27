@@ -145,8 +145,75 @@ const origin = "http://127.0.0.1:3184",
           summary: "",
         });
       }
+      if (u.pathname === "/api/v1/platform/checks") {
+        assert.equal(req.headers()["x-tenant-id"], undefined);
+        return send({
+          as_of: previewData.snapshot_at,
+          restricted: true,
+          read_only: true,
+          consistent: true,
+          ordinary_access: true,
+          tables: [
+            {
+              relation: "security.audit_event",
+              present: true,
+              rls_active: true,
+              independent_owner: true,
+              protected_history: false,
+            },
+            {
+              relation: "billing.wallet",
+              present: true,
+              rls_active: true,
+              independent_owner: true,
+              protected_history: null,
+            },
+          ],
+        });
+      }
       if (req.headers()["x-tenant-id"] !== tenant) return send({}, 403);
       const path = u.pathname.slice("/api/v1".length);
+      if (path === "/billing")
+        return send({
+          as_of: previewData.snapshot_at,
+          wallets: [
+            {
+              currency_code: "INR",
+              balance: "10000.00",
+              status: "active",
+              ledger_total: "9999.99",
+              entries: 2,
+              reconciled: false,
+            },
+          ],
+          activity: [
+            {
+              currency_code: "INR",
+              kind: "Invoices",
+              status: "overdue",
+              records: 2,
+              total: "3849.23",
+            },
+            {
+              currency_code: "USD",
+              kind: "Refunds",
+              status: "processed",
+              records: 1,
+              total: "1200.01",
+            },
+          ],
+          licences: [
+            {
+              id: member,
+              plan_name: "Team licence",
+              maximum_users: 10,
+              occupied: 10,
+              status: "active",
+              period_end: null,
+              maximum_devices_per_user: 2,
+            },
+          ],
+        });
       if (path === "/employer/gigs") {
         if (req.method() === "POST") {
           const payload = req.postDataJSON();
@@ -263,10 +330,13 @@ const origin = "http://127.0.0.1:3184",
       }
       return send({}, 404);
     });
-    async function login(role) {
+    async function login(role, link) {
       console.log("Testing", role);
-      await p.goto(origin + "/login", { timeout: 90000 });
-      await p.getByRole("button", { name: role, exact: true }).click();
+      await p.goto(link || origin + "/login", { timeout: 90000 });
+      const roleButton = p.getByRole("button", { name: role, exact: true });
+      if (link)
+        await roleButton.and(p.locator('[aria-pressed="true"]')).waitFor();
+      else await roleButton.click();
       await p.locator(".enter").click();
       await p.waitForURL((u) => u.origin === origin && u.pathname === "/");
       await p
@@ -279,6 +349,35 @@ const origin = "http://127.0.0.1:3184",
     await login("Workspace admin");
     await p.getByLabel("Workspace ID", { exact: true }).fill(tenant);
     await p.getByText("Load workspace", { exact: true }).click();
+    await p.getByText("Share workspace access links").click();
+    const links = p
+      .locator("details")
+      .filter({ has: p.getByLabel("Recipient view") });
+    await p.evaluate(() => {
+      let value;
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text) => {
+            value = text;
+          },
+          readText: async () => value,
+        },
+      });
+    });
+    const copyLink = async (role) => {
+      await p.getByLabel("Recipient view").selectOption(role);
+      await links.getByRole("button", { name: /Copy view link/ }).click();
+      await links.getByText(/Link copied/).waitFor();
+      const link = await p.evaluate(() => navigator.clipboard.readText());
+      assert.equal(
+        link,
+        origin + "/login#join?workspace=" + tenant + "&role=" + role,
+      );
+      return link;
+    };
+    const studentLink = await copyLink("student");
+    const employerLink = await copyLink("employer_admin");
+    const campusLink = await copyLink("placement_officer");
     await p.getByText("Publish a job and assign a recruiter").click();
     await p.getByLabel("Job title", { exact: true }).fill(job.title);
     await p.getByLabel("Job description").fill(job.description);
@@ -352,6 +451,26 @@ const origin = "http://127.0.0.1:3184",
     console.log(
       "Gig posting, schedule, application, conflict, assignment and brief response passed",
     );
+    await login("Billing admin");
+    await p.getByLabel("Billing workspace ID").fill(tenant);
+    await p.getByText("Open billing", { exact: true }).click();
+    await p.getByText("Review balance difference").waitFor();
+    await p.getByText("INR 3,849.23").waitFor();
+    await p.getByText(/10 of 10 seats|10 \/ 10 seats/).waitFor();
+    await p.getByText("USD", { exact: true }).click();
+    await p.getByText("USD 1,200.01").waitFor();
+    assert.equal(await p.getByText("INR 3,849.23").count(), 0);
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await login("Platform admin");
+    await p.getByText("History can be changed").waitFor();
+    await p.getByText("1 of 2 tables need review").waitFor();
+    console.log(
+      "Currency separation, balance mismatch, seat usage and runtime warning passed",
+    );
     await login("Candidate");
     await p.getByLabel("Employer workspace ID").fill(tenant);
     await p.getByText("Open jobs", { exact: true }).click();
@@ -384,6 +503,20 @@ const origin = "http://127.0.0.1:3184",
       .filter({ hasText: "screening" })
       .waitFor();
     assert.equal(record.row_version, 2);
+    await login("Student", studentLink);
+    await p.getByText("My profile", { exact: true }).waitFor();
+    assert.equal(
+      await p.getByLabel("Employer workspace ID").inputValue(),
+      tenant,
+    );
+    await login("Employer admin", employerLink);
+    await p.getByText("Manage gigs and assignments").waitFor();
+    await login("Placement officer", campusLink);
+    await p.getByRole("navigation", { name: "Hiring reports" }).waitFor();
+    assert.equal(await p.getByText("Manage gigs and assignments").count(), 0);
+    console.log(
+      "Copied role links and student, employer and placement views passed",
+    );
     assert.deepEqual(errors, []);
     console.log(
       "Mock identity, workspace selection, application, stale decision and stage update passed",

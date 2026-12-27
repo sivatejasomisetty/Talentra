@@ -1,4 +1,5 @@
 """Local operator checks. No web service receives the operator password."""
+import argparse
 from datetime import datetime, timezone
 from getpass import getpass, GetPassWarning
 import json
@@ -237,12 +238,36 @@ def plans(c, report):
         save(report)
 
 
-def main():
+def check_version(demo):
+    if demo.info.dbname != QA:
+        raise ValueError("Expected disposable QA database")
+    versions = [v for v, in demo.execute("SELECT version FROM public.tal_schema_migration ORDER BY version")]
+    if versions != [f"V{i:03}" for i in range(1, 27)]:
+        raise ValueError("Expected V001 through V026")
+
+
+def hiring_workflow(password):
+    from qa_hiring import verify_hiring
+    verify_hiring(lambda: connect(QA, password))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workflows-only", action="store_true",
+                        help="Check V026 role workflows with rollback on talentra_restore_qa only")
+    args = parser.parse_args(argv)
     for key in list(os.environ):
         if key.startswith("PG"):
             del os.environ[key]
     warnings.simplefilter("error", GetPassWarning)
     password = getpass("Local PostgreSQL password (hidden): ")
+    if args.workflows_only:
+        with connect(QA, password) as demo:
+            check_version(demo)
+        print("Testing talentra_restore_qa under talentra_app with rollback", flush=True)
+        hiring_workflow(password)
+        print("Hiring, sourcing, gigs, billing, runtime checks and rollback passed.")
+        return
     with connect(BENCH, password) as c:
         report = dict(run=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
                       version=c.info.server_version, checks={}, plans={}, cpus=os.cpu_count())
@@ -253,13 +278,8 @@ def main():
 
         def qa():
             with connect(QA, password) as demo:
-                versions = demo.execute("SELECT count(*) FROM public.tal_schema_migration").fetchone()[0]
-                if versions != 26:
-                    raise ValueError("Expected 26 migrations")
-                def hiring_workflow():
-                    from qa_hiring import verify_hiring
-                    verify_hiring(lambda: connect(QA, password))
-                check(report, "Hiring lifecycle", hiring_workflow)
+                check_version(demo)
+                check(report, "Hiring lifecycle", lambda: hiring_workflow(password))
                 def modules():
                     sql = (ROOT / "benchmarks/module_evidence.sql").read_text(encoding="utf8")
                     stats = demo.execute(sql).fetchone()[0]
@@ -289,4 +309,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as error:
-        sys.exit("Local check stopped: " + (getattr(error, "sqlstate", None) or type(error).__name__))
+        code = getattr(error, "sqlstate", None) or getattr(getattr(error, "orig", None), "sqlstate", None)
+        sys.exit("Local check stopped with " + (code or type(error).__name__))

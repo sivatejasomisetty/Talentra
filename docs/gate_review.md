@@ -2,6 +2,16 @@
 
 Gate 2 remains open. This review supersedes earlier milestone status estimates. Use the [acceptance matrix](acceptance_matrix.csv) for individual exceptions.
 
+## Quick role verification
+
+For the signed-in workflows alone, run this from PowerShell on the machine with the existing V026 demo database and backend dependencies.
+
+```powershell
+python D:/Downloads/Talentra/benchmarks/field_report.py --workflows-only
+```
+
+Enter the password at the hidden prompt. This mode uses only `talentra_restore_qa` on loopback port 5432. It verifies the migration list, switches to the restricted role inside the transaction, exercises hiring, sourcing, gig scheduling and billing, then rolls back and checks runtime controls and fixture removal. Sequence values may advance. It leaves the full report and benchmark untouched. A pass covers direct handler calls with demo actors. Verify the real identity provider separately.
+
 ## Local operator run
 
 From Windows PowerShell on the original machine, with backend dependencies installed, run once and enter the PostgreSQL password at the hidden prompt.

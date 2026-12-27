@@ -1,0 +1,3 @@
+[submodule "tools/sql_visualizer"]
+	path = tools/sql_visualizer
+	url = https://github.com/bsjaramillo/sql_visualizer.git

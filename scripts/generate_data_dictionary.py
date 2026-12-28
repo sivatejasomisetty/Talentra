@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Generate Talentra Markdown and Interactive HTML Data Dictionaries.
 
-Reads checked-in schema metadata from docs/erd/talentra_chartdb.json and supplements it
-with RLS / exclusion-constraint / comment details from docs/erd/talentra_schema.sql.
+Parses the ordered repository migrations and migration runner offline.
 Outputs:
   - docs/data_dictionary.md
   - docs/data_dictionary.html
@@ -10,6 +9,7 @@ Outputs:
 
 from __future__ import annotations
 
+import argparse
 import html
 import hashlib
 import json
@@ -18,12 +18,11 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from schema_catalog import build_metadata
+
 ROOT = Path(__file__).resolve().parent.parent
-CHARTDB_JSON = ROOT / "docs" / "erd" / "talentra_chartdb.json"
-SCHEMA_SQL = ROOT / "docs" / "erd" / "talentra_schema.sql"
 OUT_MD = ROOT / "docs" / "data_dictionary.md"
 OUT_HTML = ROOT / "docs" / "data_dictionary.html"
-MIGRATIONS_DIR = ROOT / "migrations"
 
 SCHEMA_DESCRIPTIONS: dict[str, str] = {
     "master": "Global reference catalogs: lookup values, translations, currencies, countries, and canonical skills.",
@@ -39,7 +38,9 @@ SCHEMA_DESCRIPTIONS: dict[str, str] = {
     "licensing": "Tenant feature entitlements, seat allocations, and registered device limits.",
     "communication": "Notification templates, user preferences, outbox messages, and delivery tracking.",
     "integration": "External webhook endpoints, inbound/outbound sync jobs, and API integration logs.",
-    "analytics": "Read-optimized reporting views and pre-aggregated pipeline/marketplace metrics.",
+    "analytics": "Reporting views and the restricted application mart, including its job versions and refresh ledger.",
+    "campus": "University departments, programmes, cohorts, placement drives and candidate eligibility decisions.",
+    "market": "Salary percentiles, company ratings and demand trends at the recorded observation grain.",
     "support": "Customer support tickets, messages, and escalation metadata.",
     "community": "Community forums, posts, reactions, and peer engagement.",
     "learning": "Learning courses, enrollments, assessments, and micro-credentials.",
@@ -61,6 +62,8 @@ SCHEMA_ORDER = [
     "communication",
     "integration",
     "analytics",
+    "campus",
+    "market",
     "support",
     "community",
     "learning",
@@ -125,15 +128,20 @@ DOMAIN_RULES: list[dict[str, str]] = [
     {
         "title": "India phone format",
         "rule": "For country code IN, phone values must use E.164 with the +91 dialing prefix. IN is the ISO country code, not the dialing prefix.",
-        "enforcement": "V030 adds checks for declared India numbers on accounts and candidate phone contacts. The earlier ERD snapshot predates this change.",
+        "enforcement": "V030 adds checks for declared India numbers on accounts and candidate phone contacts. Changes to a phone or country reset verification.",
         "evidence": "identity.user_account.phone_country_code, phone_e164; profile.candidate_contact.contact_value",
     },
 ]
 
 ANALYTICS_VIEWS: list[dict[str, str]] = [
     {
+        "name": "analytics.agg_job_source_day",
+        "purpose": "Restricted mart counts by tenant, job version, submission day, source and current status as of refresh.",
+        "measure": "applications",
+    },
+    {
         "name": "analytics.v_job_funnel",
-        "purpose": "Application volume and shortlist, interview, offer, and join counts by tenant and job.",
+        "purpose": "Current status counts by tenant and job. Each application occupies one status. Prior stages require history.",
         "measure": "total_applications, shortlisted, interviews, offers, joined",
     },
     {
@@ -150,8 +158,8 @@ ANALYTICS_VIEWS: list[dict[str, str]] = [
 
 ANALYTICS_QUERIES: list[dict[str, str]] = [
     {
-        "title": "Recruitment funnel by job",
-        "description": "Compare application volume and progression through shortlist, interview, offer, and joining.",
+        "title": "Current application statuses by job",
+        "description": "Compare application totals and current statuses. These counts cannot measure transitions between stages.",
         "sql": """SELECT tenant_id, job_requirement_id, total_applications, shortlisted,
        interviews, offers, joined
 FROM analytics.v_job_funnel
@@ -231,54 +239,6 @@ LIMIT 100;""",
 ]
 
 
-def migration_ranges() -> tuple[str, str]:
-    versions = sorted(
-        re.match(r"(V\d+)__", path.name).group(1)
-        for path in MIGRATIONS_DIR.glob("V[0-9][0-9][0-9]__*.sql")
-        if re.match(r"(V\d+)__", path.name)
-    )
-    repository_range = f"{versions[0]} to {versions[-1]}" if versions else "unknown"
-
-    schema_header = "\n".join(SCHEMA_SQL.read_text(encoding="utf-8").splitlines()[:3])
-    match = re.search(r"migrations/(V\d+)\.\.(V\d+)", schema_header)
-    snapshot_range = f"{match.group(1)} to {match.group(2)}" if match else "unknown"
-    return snapshot_range, repository_range
-
-
-def parse_schema_sql(sql_path: Path) -> tuple[dict[str, dict[str, bool]], dict[str, list[str]]]:
-    """Extract RLS status and GiST exclusion constraints from talenta_schema.sql."""
-    text = sql_path.read_text(encoding="utf-8")
-    rls: dict[str, dict[str, bool]] = defaultdict(lambda: {"enable": False, "force": False})
-    excl: dict[str, list[str]] = defaultdict(list)
-
-    for m in re.finditer(
-        r"ALTER\s+TABLE\s+([a-z_]+\.[a-z_]+)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY",
-        text,
-        re.IGNORECASE,
-    ):
-        rls[m.group(1).lower()]["enable"] = True
-
-    for m in re.finditer(
-        r"ALTER\s+TABLE\s+([a-z_]+\.[a-z_]+)\s+FORCE\s+ROW\s+LEVEL\s+SECURITY",
-        text,
-        re.IGNORECASE,
-    ):
-        rls[m.group(1).lower()]["force"] = True
-
-    # Find EXCLUDE USING gist blocks inside CREATE TABLE
-    for m in re.finditer(
-        r"CREATE\s+TABLE\s+([a-z_]+\.[a-z_]+)\s*\((.*?)\)\s*;",
-        text,
-        re.IGNORECASE | re.DOTALL,
-    ):
-        tbl = m.group(1).lower()
-        body = m.group(2)
-        for ex in re.finditer(r"EXCLUDE\s+USING\s+gist\s*\(([^;]+)\)", body, re.IGNORECASE):
-            excl[tbl].append(f"EXCLUDE USING gist ({' '.join(ex.group(1).split())})")
-
-    return rls, excl
-
-
 def format_data_type(col: dict[str, Any]) -> str:
     raw_type = col.get("type") or "text"
     t_map = {
@@ -317,6 +277,26 @@ def format_data_type(col: dict[str, Any]) -> str:
 
 
 SAMPLE_VALUES: dict[tuple[str, str, str], str] = {
+    ("campus", "placement_drive", "min_cgpa"): "7.50",
+    ("campus", "placement_drive", "max_active_backlogs"): "1",
+    ("campus", "placement_drive", "drive_status"): "open",
+    ("campus", "placement_drive", "title"): "Graduate hiring 2026",
+    ("campus", "placement_eligibility", "cgpa"): "8.20",
+    ("campus", "placement_eligibility", "active_backlogs"): "0",
+    ("campus", "placement_eligibility", "eligibility_status"): "eligible",
+    ("campus", "academic_program", "name"): "Computer Science",
+    ("campus", "academic_department", "name"): "Engineering",
+    ("campus", "academic_batch", "start_year"): "2022",
+    ("market", "company_rating", "overall_rating"): "4.10",
+    ("market", "company_rating", "culture_rating"): "4.25",
+    ("market", "company_rating", "compensation_rating"): "3.95",
+    ("market", "salary_benchmark", "p25_amount"): "650000.00",
+    ("market", "salary_benchmark", "p50_amount"): "750000.00",
+    ("market", "salary_benchmark", "p75_amount"): "920000.00",
+    ("market", "trending_snapshot", "entity_type"): "skill",
+    ("market", "trending_snapshot", "entity_key"): "PostgreSQL",
+    ("analytics", "dim_day", "month_start"): "2026-06-01",
+    ("integration", "gig_provider_binding", "worker_login"): "[restricted database role]",
     ("master", "country", "country_name"): "India",
     ("master", "currency", "currency_name"): "Indian Rupee",
     ("master", "lookup_translation", "lookup_key"): "application_status.applied",
@@ -602,6 +582,8 @@ def sample_data_for_column(
         return "candidate@example.invalid"
     if name in ("phone_e164", "phone_number", "phone"):
         return "+91XXXXXXXXXX (synthetic format)"
+    if col.get("type") in ("date", "integer", "bigint", "smallint") and name.endswith("_key"):
+        return "2026-06-15" if col["type"] == "date" else "1001"
     if name.endswith("_key"):
         default = str(col.get("default") or "")
         literal = re.search(r"'([^']+)'", default)
@@ -623,7 +605,7 @@ def sample_data_for_column(
         return "true"
     if col.get("type") == "jsonb":
         return '{"source":"synthetic-demo","purpose":"job_application"}'
-    if col.get("type") == "uuid":
+    if col.get("type") == "uuid" and not fk_target:
         return "00000000-0000-4000-8000-000000000001"
     if is_pk and col.get("type") in ("bigint", "integer", "smallint"):
         return "1001"
@@ -679,6 +661,15 @@ def classify_sensitivity(schema: str, table: str, col_name: str) -> str:
     s = schema.lower()
 
     if (s, t, c) == ("profile", "candidate_contact", "contact_value"):
+        return "Personal"
+    if (s, t, c) == ("integration", "gig_provider_binding", "worker_login"):
+        return "Sensitive"
+    if s == "campus" and t == "placement_eligibility" and c in (
+        "cgpa", "active_backlogs", "eligibility_status", "candidate_access_grant_id",
+        "candidate_tenant_affiliation_id",
+    ):
+        return "Sensitive"
+    if s == "analytics" and c == "application_id":
         return "Personal"
 
     # Explicitly Sensitive
@@ -784,17 +775,19 @@ def describe_nullability(col: dict[str, Any], is_pk: bool, fk_target: str | None
     c = col["name"].lower()
     default = col.get("default") or ""
 
+    if col["view"]:
+        return "YES — View output has no declared NOT NULL constraint."
+    if col["generated"]:
+        return "YES — PostgreSQL computes the value from the source date."
     if not nullable:
         if is_pk:
-            return "NO — Primary key; uniquely identifies every row."
+            return "NO — Part of the primary key."
         if fk_target:
             return f"NO — Required foreign key referencing `{fk_target}`."
-        if c in ("created_at", "updated_at", "occurred_at", "recorded_at", "joined_at", "granted_at"):
-            return "NO — Required system audit timestamp (defaults to `now()`)."
+        if default:
+            return f"NO — Defaults to `{default}`."
         if c.endswith("_key") or c.endswith("_code"):
             return "NO — Required controlled lookup/status code."
-        if default:
-            return f"NO — Required value (defaults to `{default}`)."
         return "NO — Mandatory business field."
 
     # Nullable reasons
@@ -813,6 +806,8 @@ def describe_nullability(col: dict[str, Any], is_pk: bool, fk_target: str | None
     if c.startswith("external_"):
         return "YES — Populated only when linked to an external IdP or third-party integration."
     if c in ("email", "phone_e164", "phone_country_code"):
+        if col["table"] == "candidate_contact":
+            return "YES — Omitted for non-phone contacts and legacy phones with no declared country."
         return "YES — Optional contact channel; user may authenticate with only one verified identifier."
     if c in ("description", "notes", "comment", "bio", "summary", "reason", "metadata", "address_line_2"):
         return "YES — Optional descriptive or supplemental detail."
@@ -829,6 +824,24 @@ def describe_column(schema: str, table: str, col: dict[str, Any], is_pk: bool, f
     c = col["name"].lower()
     t = table.lower()
     label = humanize_identifier(c)
+    if schema == "analytics" and c == "job_key":
+        return "Surrogate key for one observed job version in the application mart."
+    if schema == "analytics" and c == "application_id":
+        return "Canonical application identifier within the tenant. The mart stores one row per application."
+    if schema == "analytics" and c == "month_start":
+        return "First calendar day of the month containing day_key."
+    if schema == "analytics" and c in ("day_key", "submitted_day"):
+        return "Calendar date used to group applications by submission day."
+    if schema == "campus" and c == "job_owner_tenant_id":
+        return "Employer tenant paired with the requisition ID. The university owns the placement drive."
+    if table == "application_visibility_grant" and c == "tenant_id":
+        return "Workspace receiving visibility into the canonical application."
+    if table == "gig_provider_binding" and c == "worker_login":
+        return "Database login bound to a provider worker for this tenant."
+    if c == "cancellation_requested_at":
+        return "Time the worker requested cancellation. A dispatched assignment can still occupy capacity."
+    if c == "provider_observed_at":
+        return "Provider observation time used to reject stale fulfilment updates."
 
     exact: dict[str, str] = {
         "tenant_id": "Owning tenant workspace identifier for multi-tenant isolation and RLS scoping.",
@@ -889,11 +902,8 @@ def describe_column(schema: str, table: str, col: dict[str, Any], is_pk: bool, f
 
 
 def build_dictionary() -> tuple[dict[str, Any], str]:
-    raw = json.loads(CHARTDB_JSON.read_text(encoding="utf-8"))
-    meta = json.loads(raw[0]["metadata_json_to_import"])
-    rls_map, excl_map = parse_schema_sql(SCHEMA_SQL)
-    snapshot_range, repository_range = migration_ranges()
-
+    meta, rls_map, excl_map = build_metadata()
+    repository_range = f"V001 to {meta['version']}"
     view_names = {(v["schema"], v["view_name"]) for v in meta.get("views", [])}
 
     pk_map: dict[tuple[str, str], set[str]] = defaultdict(set)
@@ -902,7 +912,15 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
 
     fk_refs: dict[tuple[str, str, str], set[str]] = defaultdict(set)
     fk_deletes: dict[tuple[str, str, str], set[str]] = defaultdict(set)
+    fk_groups = defaultdict(dict)
     for fk in meta.get("fk_info", []):
+        grouped = fk_groups[fk["schema"], fk["table"]].setdefault(
+            fk["foreign_key_name"],
+            dict(name=fk["foreign_key_name"], target=f"{fk['reference_schema']}.{fk['reference_table']}",
+                 local=[], remote=[]),
+        )
+        grouped["local"].append(fk["column"])
+        grouped["remote"].append(fk["reference_column"])
         key = (fk["schema"], fk["table"], fk["column"])
         fk_refs[key].add(f"{fk['reference_schema']}.{fk['reference_table']}({fk['reference_column']})")
         delete_match = re.search(r"\bON\s+DELETE\s+(CASCADE|SET\s+NULL|SET\s+DEFAULT|RESTRICT|NO\s+ACTION)\b", fk.get("fk_def", ""), re.I)
@@ -910,21 +928,24 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
     fk_map = {key: "; ".join(sorted(refs)) for key, refs in fk_refs.items()}
     fk_delete_map = {key: "; ".join(sorted(actions)) for key, actions in fk_deletes.items()}
 
-    unique_indexes: dict[tuple[str, str, str], list[tuple[int, str]]] = defaultdict(list)
-    idx_by_table: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
-    for idx in meta.get("indexes", []):
-        key = (idx["schema"], idx["table"])
-        idx_by_table[key].append(idx)
-        if idx.get("unique") and not str(idx.get("name", "")).endswith("_pkey"):
-            unique_indexes[(idx["schema"], idx["table"], idx["name"])].append(
-                (int(idx.get("column_position", 0)), idx["column"])
-            )
-    unique_constraints: dict[tuple[str, str, str], list[str]] = defaultdict(list)
-    for (schema, table, index_name), index_columns in unique_indexes.items():
-        columns = [column for _, column in sorted(index_columns)]
-        label = "UNIQUE" if len(columns) == 1 else f"UNIQUE ({', '.join(columns)})"
-        for column in columns:
-            unique_constraints[(schema, table, column)].append(label)
+    idx_by_table = defaultdict(list)
+    unique_indexes = defaultdict(list)
+    for idx in meta["indexes"]:
+        idx_by_table[idx["schema"], idx["table"]].append(idx)
+        if idx["unique"] and not idx["primary"]:
+            unique_indexes[idx["schema"], idx["table"], idx["name"]].append(idx)
+    unique_constraints = defaultdict(list)
+    for (schema, table, _), parts in unique_indexes.items():
+        label = "UNIQUE"
+        if parts[0]["nulls_not_distinct"]:
+            label += " NULLS NOT DISTINCT"
+        if len(parts) > 1 or parts[0]["predicate"]:
+            label += " (" + ", ".join(part["display"] for part in parts) + ")"
+        if parts[0]["predicate"]:
+            label += " WHERE " + parts[0]["predicate"]
+        for part in parts:
+            if part["column"]:
+                unique_constraints[schema, table, part["column"]].append(label)
 
     chk_by_table: dict[tuple[str, str], list[str]] = defaultdict(list)
     for chk in meta.get("check_constraints", []):
@@ -949,14 +970,15 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
     total_tables = sum(1 for t in meta["tables"] if (t["schema"], t["table"]) not in view_names)
     total_views = len(view_names)
     total_cols = len(meta["columns"])
-    total_fks = len(meta["fk_info"])
+    total_fks = len({(k["schema"], k["table"], k["foreign_key_name"]) for k in meta["fk_info"]})
+    total_indexes = len({(i["schema"], i["name"]) for i in meta["indexes"]})
 
     structured_schemas: list[dict[str, Any]] = []
     md_lines: list[str] = [
         "# Talentra Database Data Dictionary",
         "",
-        f"> Generated from checked-in ERD metadata and schema SQL (schema bundle: {snapshot_range}; repository migrations: {repository_range}).",
-        "> This is a checked-in snapshot, not a live Neon introspection. Confirm the target branch migration ledger before relying on it.",
+        f"> Generated from the migration runner and {repository_range}. Counts include the ledger and view columns. Each foreign key and index counts once.",
+        "> Confirm the target database against the migration ledger and catalog before relying on this offline model.",
         "",
         "## Overview",
         "",
@@ -967,8 +989,10 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
         f"| Views | {total_views} |",
         f"| Columns | {total_cols} |",
         f"| Foreign Keys | {total_fks} |",
-        f"| Indexes | {len(meta['indexes'])} |",
+        f"| Indexes | {total_indexes} |",
         f"| Check Constraints | {len(meta.get('check_constraints', []))} |",
+        f"| Exclusion constraints | {sum(map(len, excl_map.values()))} |",
+        f"| Tables with row security enabled | {len(rls_map)} |",
         "",
         "### Sensitivity / PII Legend",
         "",
@@ -980,7 +1004,7 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
         "## Domain Rules and Review Notes",
         "",
         "- Phone numbers are stored as E.164 values, including the international dialing prefix. When `phone_country_code` is `IN` (ISO 3166-1 alpha-2), `phone_e164` must start with `+91`; store `IN` in the country field, not `91` or `+91`. Do not apply the India prefix rule to users whose country is not `IN`.",
-        "- V030 adds the India prefix check on accounts and candidate phone contacts. The historical column inventory predates `profile.candidate_contact.phone_country_code` and `row_version`. Verify the migration ledger before relying on those fields.",
+        "- V030 adds the India prefix check on accounts and candidate phone contacts. The personal contact row uses a version counter to reject stale edits.",
         "- Nullable reasons and sensitivity labels are generated using column metadata and naming heuristics. They are present for each documented column, but a domain owner must review their meaning; generated annotations are not proof of policy compliance.",
         "",
         "## Rules and Analytics",
@@ -1011,7 +1035,7 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
     md_lines.extend(
         [
             "",
-            f"> **Snapshot coverage:** column details come from schema bundle {snapshot_range}; repository migrations currently run through {repository_range}. Refresh the ERD snapshot before treating objects added after the bundle as covered.",
+            f"> **Snapshot coverage:** The migration model covers {repository_range}. A table can declare RLS without granting a runtime role permission to read it.",
             "",
         ]
     )
@@ -1070,10 +1094,14 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                     f"- **Security:** {rls_badge}",
                 ]
             )
+            foreign_keys = list(fk_groups[s, t_name].values())
+            for fk in foreign_keys:
+                md_lines.append(f"- `{fk['name']}` · ({', '.join(fk['local'])}) → "
+                                f"`{fk['target']}` ({', '.join(fk['remote'])})")
             if excls:
                 md_lines.append(f"- **Exclusion Constraints:** `{'`; `'.join(excls)}`")
             if chks:
-                md_lines.append(f"- **Table Checks ({len(chks)}):** `{'`; `'.join(chks[:4])}`" + (" ..." if len(chks) > 4 else ""))
+                md_lines.extend(f"- Check `{check}`" for check in chks)
             md_lines.extend(
                 [
                     "",
@@ -1110,6 +1138,8 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                     tags.extend(unique_keys)
                 if col.get("is_identity"):
                     tags.append("IDENTITY")
+                if col["generated"]:
+                    tags.append(col["generated"])
                 if col.get("default"):
                     tags.append(f"DEFAULT `{col['default']}`")
                 constraints_str = ", ".join(tags) if tags else "—"
@@ -1132,16 +1162,17 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                         "nullable": bool(col.get("nullable")),
                         "nullableReason": null_reason,
                         "insertRequired": (
-                            not bool(col.get("nullable"))
+                            not is_view and not col["generated"] and not bool(col.get("nullable"))
                             and not bool(col.get("default"))
                             and not bool(col.get("is_identity"))
                         ),
                         "nullReason": null_reason,
                         "isPk": is_pk,
                         "fkTarget": fk_target,
-                        "isUnique": is_uq,
+                        "isUnique": "UNIQUE" in unique_keys,
                         "uniqueConstraints": unique_keys,
                         "isIdentity": bool(col.get("is_identity")),
+                        "generated": col["generated"],
                         "default": col.get("default") or "",
                         "deleteRule": fk_delete_map.get((s, t_name, c_name), "") if fk_target else "",
                         "checkRule": check_rule,
@@ -1160,11 +1191,13 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                         "name": index["name"],
                         "type": index["index_type"],
                         "unique": bool(index["unique"]),
+                        "predicate": index["predicate"],
+                        "nullsNotDistinct": index["nulls_not_distinct"],
                         "columns": [],
                     },
                 )
                 group["columns"].append(
-                    (int(index.get("column_position", 0)), index["column"])
+                    (int(index.get("column_position", 0)), index["display"])
                 )
 
             table_indexes = [
@@ -1183,6 +1216,7 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
                     "fqName": fq,
                     "kind": kind,
                     "rls": rls_badge,
+                    "foreignKeys": foreign_keys,
                     "indexes": table_indexes,
                     "checks": chks,
                     "exclusions": excls,
@@ -1199,10 +1233,9 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
             "views": total_views,
             "columns": total_cols,
             "fks": total_fks,
-            "indexes": len(meta["indexes"]),
+            "indexes": total_indexes,
             "checks": len(meta.get("check_constraints", [])),
         },
-        "snapshotRange": snapshot_range,
         "repositoryRange": repository_range,
         "domainRules": DOMAIN_RULES,
         "analyticsViews": ANALYTICS_VIEWS,
@@ -1214,7 +1247,6 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
 
 def build_html(payload: dict[str, Any]) -> str:
     data_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
-    snapshot_range = html.escape(payload["snapshotRange"])
     repository_range = html.escape(payload["repositoryRange"])
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -1528,14 +1560,14 @@ def build_html(payload: dict[str, Any]) -> str:
   <div class="layout">
     <aside>
       <div style="font-weight:700; font-size:1.05rem; margin-bottom:4px;">Talentra Data Dictionary</div>
-      <div class="muted" style="font-size:0.8rem; margin-bottom:14px;">PostgreSQL 18 · schema {snapshot_range}</div>
+      <div class="muted" style="font-size:0.8rem; margin-bottom:14px;">PostgreSQL 18 · schema {repository_range}</div>
       <a class="schema-btn nav-link" href="#rules-analytics">Rules &amp; Analytics</a>
       <button class="schema-btn active" data-schema="ALL"><span>All Schemas</span><span id="cnt-all" class="muted"></span></button>
       <div id="schema-nav"></div>
     </aside>
     <main>
       <h1>Talentra Database Data Dictionary</h1>
-      <div class="subtitle">Plain-English catalog of checked-in schema metadata: {snapshot_range}; repository migrations: {repository_range}. This is not a live Neon snapshot.</div>
+      <div class="subtitle">Offline PostgreSQL design from {repository_range} and the migration ledger. Each index and foreign key counts once.</div>
       <div class="notice"><strong>Sample values:</strong> illustrative synthetic examples for onboarding and schema understanding, not production data or a seed script. Emails use the reserved <code>.invalid</code> domain; identifiers are illustrative references. The dictionary is static and does not display live database rows.</div>
       <div class="stats" id="stats"></div>
       <div class="controls">
@@ -1567,7 +1599,7 @@ def build_html(payload: dict[str, Any]) -> str:
         <summary>Rules &amp; Analytics</summary>
         <div class="analytic-content">
         <p class="section-intro">Business rules and read-only analytics for developers joining or changing project teams.</p>
-        <div class="notice"><strong>Static snapshot:</strong> the dictionary metadata covers {snapshot_range}, while repository migrations run through {repository_range}. Objects introduced after the snapshot may be missing below. Metadata analytics run locally in this page; business SQL examples are provided to copy and run against a database. This page does not connect to Neon and does not show live row counts.</div>
+        <div class="notice"><strong>Static snapshot:</strong> The dictionary covers {repository_range}. Confirm the deployed catalog separately. Metadata analytics run locally in this page; business SQL examples are provided to copy and run against a database. This page does not connect to Neon and does not show live row counts.</div>
         <h3>Schema analytics</h3>
         <div class="stats" id="schema-analytics"></div>
         <div id="sensitivity-chart" aria-label="Column sensitivity distribution"></div>
@@ -1604,6 +1636,10 @@ def build_html(payload: dict[str, Any]) -> str:
         </div>
       </section>
       <section class="detail-section">
+        <h3>Foreign keys in column order</h3>
+        <ul id="detail-foreign" class="detail-list"></ul>
+      </section>
+      <section class="detail-section">
         <h3>Indexes</h3>
         <ul id="detail-indexes" class="detail-list"></ul>
       </section>
@@ -1611,7 +1647,7 @@ def build_html(payload: dict[str, Any]) -> str:
         <h3>Checks and exclusions</h3>
         <ul id="detail-constraints" class="detail-list"></ul>
       </section>
-      <p class="detail-note">This is captured schema metadata ({snapshot_range}), not a live database connection. Record counts and disk size are unavailable here; use a read-only query on the intended database to obtain current values.</p>
+      <p class="detail-note">This is captured schema metadata ({repository_range}), not a live database connection. Record counts and disk size are unavailable here; use a read-only query on the intended database to obtain current values.</p>
     </div>
   </dialog>
   <script>
@@ -1747,7 +1783,8 @@ def build_html(payload: dict[str, Any]) -> str:
         const keys = [];
         if (column.isPk) keys.push('<span class="badge b-pk">PK</span>');
         if (column.fkTarget) keys.push('<span class="badge b-fk">FK</span>');
-        if (column.isUnique) keys.push('<span class="badge b-uq">UNIQUE</span>');
+        if (column.uniqueConstraints.length) keys.push('<span class="badge b-uq">' + (column.isUnique ? "UNIQUE" : "UQ part") + '</span>');
+        if (column.generated) keys.push(esc(column.generated));
         return `<tr>
           <td><code>${{esc(column.name)}}</code></td>
           <td><code>${{esc(column.type)}}</code></td>
@@ -1756,8 +1793,11 @@ def build_html(payload: dict[str, Any]) -> str:
           <td>${{column.fkTarget ? `<code>${{esc(column.fkTarget)}}</code>` : "—"}}</td>
         </tr>`;
       }}).join("");
+      document.getElementById("detail-foreign").innerHTML = table.foreignKeys.map(fk =>
+        `<li><code>${{esc(fk.name)}}</code> · (${{fk.local.map(esc).join(", ")}}) → <code>${{esc(fk.target)}}</code> (${{fk.remote.map(esc).join(", ")}})</li>`
+      ).join("") || "<li>No foreign keys declared.</li>";
       const indexes = table.indexes.map(index =>
-        `<li><code>${{esc(index.name)}}</code> · ${{esc(index.type)}}${{index.unique ? " · UNIQUE" : ""}} · (${{index.columns.map(esc).join(", ")}})</li>`
+        `<li><code>${{esc(index.name)}}</code> · ${{esc(index.type)}}${{index.unique ? " · UNIQUE" : ""}}${{index.nullsNotDistinct ? " NULLS NOT DISTINCT" : ""}} · (${{index.columns.map(esc).join(", ")}})${{index.predicate ? " WHERE " + esc(index.predicate) : ""}}</li>`
       );
       document.getElementById("detail-indexes").innerHTML = indexes.length ? indexes.join("") : "<li>No index metadata in this snapshot.</li>";
       const constraints = [
@@ -1832,7 +1872,8 @@ def build_html(payload: dict[str, Any]) -> str:
         const keyParts = [];
         if (c.isPk) keyParts.push('<span class="badge b-pk">PK</span>');
         if (c.fkTarget) keyParts.push('<span class="badge b-fk">FK</span>');
-        if (c.isUnique) keyParts.push(`<span class="badge b-uq" title="${{esc(c.uniqueConstraints.join("; "))}}">UNIQUE</span>`);
+        if (c.uniqueConstraints.length) keyParts.push(`<span class="badge b-uq" title="${{esc(c.uniqueConstraints.join("; "))}}">${{c.isUnique ? "UNIQUE" : "UQ part"}}</span>`);
+        if (c.generated) keyParts.push(esc(c.generated));
         if (c.isIdentity) keyParts.push('<span class="badge b-int">IDENTITY</span>');
         return `<tr>
           <td>${{index + 1}}</td>
@@ -1857,7 +1898,7 @@ def build_html(payload: dict[str, Any]) -> str:
       const list = getFiltered();
       const rows = [["schema", "table", "column", "data_type", "nullable", "default", "key", "references", "on_delete", "rule_check", "sample_data", "description", "sensitivity"]];
       for (const c of list) {{
-        const key = [c.isPk ? "PK" : "", c.fkTarget ? "FK" : "", c.isUnique ? "UNIQUE" : "", c.isIdentity ? "IDENTITY" : ""].filter(Boolean).join(" ");
+        const key = [c.isPk ? "PK" : "", c.fkTarget ? "FK" : "", ...c.uniqueConstraints, c.isIdentity ? "IDENTITY" : "", c.generated].filter(Boolean).join(" ");
         rows.push([c.schema, c.table, c.name, c.type, c.nullable ? "YES" : "NO", c.default,
           key, c.fkTarget || "", c.deleteRule || "", c.checkRule, c.sampleData, c.description, c.sensitivity]);
       }}
@@ -1877,7 +1918,15 @@ def build_html(payload: dict[str, Any]) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
     payload, md = build_dictionary()
+    if args.check:
+        for path, result in ((OUT_MD, md), (OUT_HTML, build_html(payload))):
+            if path.read_text(encoding="utf8") != result:
+                raise SystemExit(f"Stale {path.name}. Run python scripts/generate_data_dictionary.py")
+        return
     with OUT_MD.open("w", encoding="utf-8", newline="\r\n") as markdown_file:
         markdown_file.write(md)
     with OUT_HTML.open("w", encoding="utf-8", newline="\r\n") as html_file:

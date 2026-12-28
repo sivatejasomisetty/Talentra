@@ -24,6 +24,25 @@ Authentication tests verify signed tokens against a temporary local public-key e
 
 The [GitHub workflow](../.github/workflows/release-checks.yml) runs the same command for pushes and pull requests targeting `main`. Use the manual trigger to rerun a release candidate. It has read-only repository access and no deployment or PostgreSQL credentials. Check its run result for the exact commit before presenting that commit.
 
+## Browser to PostgreSQL
+
+Use the [browser runner](../scripts/verify_browser_qa.py) only with explicit approval for the isolated V031 demo on `127.0.0.1` port `55439`, database `talentra_restore_qa`. It temporarily writes identity mappings using `postgres`. The actual web server logs in separately as `talentra_app`. No migrations or role grants run here. Ordinary offline CI never starts this test.
+
+1. Prepare a fresh V031 demo with standard application grants, the eight unlinked demo accounts, two demo tenants and one application. Keep other writers off this target. The application login must have its own temporary credential. Both connections verify the PostgreSQL certificate against the supplied trusted root. The server certificate must cover the loopback address.
+2. Install Chrome, both sets of Node dependencies and the Python environment from the offline check above. Add the optional Python browser dependency with `python -m pip install "./backend[browser]"`.
+3. Set the following PowerShell variable to the path of the trusted public certificate and run the test from the repository root. Supply the two passwords only at the hidden prompts.
+
+```powershell
+$QaRootCert = Read-Host "QA root certificate path"
+python scripts/verify_browser_qa.py --root-cert "$QaRootCert"
+```
+
+4. The runner checks the server and fixture before linking the accounts. A temporary Next build routes to a loopback FastAPI process. Chrome handles the real website and redirects. The test identity service provides discovery, the authorization code and signed tokens. The code exchange checks the PKCE challenge and return address. FastAPI verifies the signature, audience and issuer, resolves each subject and sets transaction-local identity. PostgreSQL serves the reports under row security. One pooled database connection is reused across roles.
+5. Require ten permitted views, three specific denials, sign-out and identity cleanup. A failed run must never be counted as passing from a previous report. On interruption, inspect the fixture for leftover mappings and remove only confirmed test bindings through the approved setup process before reuse. Retire the temporary application credential after the exercise. The runner leaves operator-managed credentials unchanged.
+6. A successful run writes `benchmark-results/local-browser-qa.json` after cleanup. Inspect the timestamp, expected role labels, entry methods and outcomes. Only after review, copy that single file to `frontend/app/evidence/browser-qa.json`, run `python scripts/scorecard.py` and repeat the offline suite. The scorecard generator rejects extra fields and missing or unexpected scenarios. Never publish the full local results directory.
+
+See [the dated run and remaining gaps](qa_v031.md#browser-to-postgresql). A separate staging sign-in still needs an actual identity provider, dedicated business accounts and a representative workspace.
+
 ## Quick role verification
 
 For the signed-in workflows alone, run this from PowerShell on the machine with an approved V026, V027, V028, V029, V030 or V031 demo database and backend dependencies. V028 adds a four-question publication and a restricted review with negative checks for mismatched jobs, blocked access, placement visibility and revoked assignments.

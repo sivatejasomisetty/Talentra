@@ -16,6 +16,8 @@ Run `python scripts/scorecard.py` after updating the reviewed benchmark, schema 
 
 **Release checks** · Run `python scripts/verify_release.py` after [installing the test dependencies](docs/gate_review.md#offline-release-check). It tests both website modes on loopback and skips the live database check.
 
+**Browser to PostgreSQL** · The [isolated V031 exercise](docs/gate_review.md#browser-to-postgresql) verifies the private website through FastAPI with test identities and real database permissions. Open the [role results](https://talentraanalytics.vercel.app/evidence#role-access), [stakeholders](https://talentraanalytics.vercel.app/evidence#stakeholders) or [KPI register](https://talentraanalytics.vercel.app/evidence#kpi-register). The public link preserves only the selected section.
+
 **PostgreSQL evidence** · Open `/evidence` for the benchmark heatmap and see the [five-phase review and local verification command](docs/gate_review.md). The public site uses the saved synthetic release. Local evidence is opt-in and stays outside Git.
 
 ### Talentra Studio

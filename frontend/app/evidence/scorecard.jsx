@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { indicators, percent } from "./scorecard.mjs";
 import register from "./decisions.json";
+import browser from "./browser-qa.json";
 import "./scorecard.css";
 
 const { people, metrics } = register;
@@ -129,9 +130,54 @@ function Register() {
   );
 }
 
+const allowed = browser.scenarios.filter((s) => s.status === 200);
+const denied = browser.scenarios.filter((s) => s.status === 403);
+
+function BrowserResults() {
+  const [blocked, filter] = useState(false);
+  return (
+    <div className="browserResults">
+      <div role="group" aria-label="View access results">
+        <button
+          type="button"
+          aria-pressed={!blocked}
+          onClick={() => filter(false)}
+        >
+          Opened · {allowed.length}
+        </button>
+        <button
+          type="button"
+          aria-pressed={blocked}
+          onClick={() => filter(true)}
+        >
+          Denied · {denied.length}
+        </button>
+      </div>
+      <ul aria-live="polite">
+        {(blocked ? denied : allowed).map(({ scenario, entry, status }) => (
+          <li key={scenario}>
+            <span>
+              {scenario}
+              <small>
+                {entry === "home" ? "From homepage" : "Invitation link"}
+              </small>
+            </span>
+            <span>HTTP {status}</span>
+          </li>
+        ))}
+      </ul>
+      <p>
+        Checked {browser.checked_at.slice(0, 10)} at{" "}
+        {browser.checked_at.slice(11, 16)} UTC · {browser.schema}
+      </p>
+    </div>
+  );
+}
+
 const checks = [
   {
     title: "Access revoked",
+    slug: "access-checks",
     result: "Access closed",
     before:
       "The assigned recruiter could open one workspace and review its one application.",
@@ -141,6 +187,7 @@ const checks = [
   },
   {
     title: "Wrong workspace",
+    slug: "workspace-denial",
     result: "Report denied",
     before:
       "A recruiter had permission for one employer. A candidate had a personal account.",
@@ -150,6 +197,7 @@ const checks = [
   },
   {
     title: "Hiring totals",
+    slug: "hiring-totals",
     result: "8 of 8 agreed",
     before:
       "One job, one applicant, one submission and no joins in the demo workspace.",
@@ -159,6 +207,7 @@ const checks = [
   },
   {
     title: "Simultaneous requests",
+    slug: "concurrency",
     result: "7 of 7 waited",
     before:
       "Two independent database sessions competed for the same record in each test.",
@@ -166,11 +215,20 @@ const checks = [
       "The second request waited and recovered after rollback for wallet retries, gig acceptance, withdrawal during acceptance, subscription overlap, device registration, placement revocation and primary phone creation.",
     next: "Measure concurrent load and verify outcomes after commit as well as rollback.",
   },
+  {
+    title: "Sign-in by role",
+    slug: "role-access",
+    result: allowed.length + " views opened",
+    before:
+      "Chrome opened the private site with a test identity provider. Each view loaded through FastAPI and PostgreSQL using a restricted connection.",
+    after:
+      "Eight demo accounts exercised ten views. The billing check used the workspace administrator’s existing permission. Each denied link showed an access error and withheld the report.",
+    next: "Repeat with external identities and a dedicated billing administrator in staging.",
+    results: true,
+  },
 ];
 
-function AccessChecks() {
-  const [active, select] = useState(0);
-  const check = checks[active];
+function AccessChecks({ check, navigate }) {
   return (
     <div>
       <p className="caption">
@@ -179,12 +237,12 @@ function AccessChecks() {
       </p>
       <div className="measureGrid">
         <div>
-          {checks.map(({ title }, i) => (
+          {checks.map(({ title, slug }) => (
             <button
               type="button"
               key={title}
-              aria-pressed={active === i}
-              onClick={() => select(i)}
+              aria-pressed={check.slug === slug}
+              onClick={() => navigate(slug)}
             >
               {title} <span aria-hidden="true">→</span>
             </button>
@@ -195,6 +253,7 @@ function AccessChecks() {
           <strong className="checkResult">{check.result}</strong>
           <p>{check.before}</p>
           <p>{check.after}</p>
+          {check.results && <BrowserResults />}
           <div className="kicker">Before launch</div>
           <p>{check.next}</p>
         </article>
@@ -204,8 +263,30 @@ function AccessChecks() {
 }
 
 const tabs = ["Measures", "Stakeholders", "KPI register", "Access checks"];
+const sections = ["scorecard", "stakeholders", "kpi-register", checks[0].slug];
 export default function Scorecard({ report }) {
-  const [tab, set] = useState(0);
+  const [section, setSection] = useState("scorecard");
+  const check = checks.find((item) => item.slug === section);
+  const tab = check ? 3 : sections.indexOf(section);
+  useEffect(() => {
+    function readSection() {
+      const slug = location.hash.slice(1);
+      if (
+        !sections.includes(slug) &&
+        !checks.some((entry) => entry.slug === slug)
+      )
+        return;
+      setSection(slug);
+      document.getElementById("scorecard")?.scrollIntoView();
+    }
+    readSection();
+    window.addEventListener("hashchange", readSection);
+    return () => window.removeEventListener("hashchange", readSection);
+  }, []);
+  function navigate(slug) {
+    history.replaceState(null, "", "#" + slug);
+    setSection(slug);
+  }
   const [active, pick] = useState(0);
   const rows = indicators(report.audit, report.market);
   const metric = rows[active];
@@ -225,7 +306,7 @@ export default function Scorecard({ report }) {
               key={title}
               className="secondary"
               aria-pressed={i === tab}
-              onClick={() => set(i)}
+              onClick={() => navigate(sections[i])}
             >
               {title}
             </button>
@@ -268,7 +349,7 @@ export default function Scorecard({ report }) {
       ) : tab === 2 ? (
         <Register />
       ) : (
-        <AccessChecks />
+        <AccessChecks check={check} navigate={navigate} />
       )}
     </section>
   );

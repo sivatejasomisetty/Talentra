@@ -1,0 +1,71 @@
+{
+  "schema": "V031",
+  "checked_at": "2026-12-28T10:52:48+00:00",
+  "scenarios": [
+    {
+      "scenario": "Recruiter",
+      "status": 200,
+      "entry": "home"
+    },
+    {
+      "scenario": "Candidate",
+      "status": 200,
+      "entry": "invitation"
+    },
+    {
+      "scenario": "Employer admin",
+      "status": 200,
+      "entry": "home"
+    },
+    {
+      "scenario": "Student",
+      "status": 200,
+      "entry": "home"
+    },
+    {
+      "scenario": "Placement officer",
+      "status": 200,
+      "entry": "home"
+    },
+    {
+      "scenario": "Consultant",
+      "status": 200,
+      "entry": "home"
+    },
+    {
+      "scenario": "Gig worker",
+      "status": 200,
+      "entry": "invitation"
+    },
+    {
+      "scenario": "Billing admin",
+      "status": 200,
+      "entry": "invitation"
+    },
+    {
+      "scenario": "Workspace admin",
+      "status": 200,
+      "entry": "home"
+    },
+    {
+      "scenario": "Platform admin",
+      "status": 200,
+      "entry": "home"
+    },
+    {
+      "scenario": "Candidate opening recruiter analytics",
+      "status": 403,
+      "entry": "invitation"
+    },
+    {
+      "scenario": "Recruiter switching to another tenant",
+      "status": 403,
+      "entry": "invitation"
+    },
+    {
+      "scenario": "Recruiter opening billing",
+      "status": 403,
+      "entry": "invitation"
+    }
+  ]
+}

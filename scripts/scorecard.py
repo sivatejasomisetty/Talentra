@@ -127,7 +127,30 @@ def stakeholder_guide(data):
     return "\n".join(lines)+"\n"
 
 
+def browser_evidence(report):
+    """Only the intended public fields and exact reviewed cases can reach the site."""
+    from datetime import datetime, timedelta
+    if set(report) != {"checked_at", "schema", "scenarios"} or report["schema"] != "V031":
+        raise ValueError("Unexpected browser report")
+    stamp = datetime.fromisoformat(report["checked_at"])
+    if stamp.utcoffset() != timedelta(0) or stamp.isoformat(timespec="seconds") != report["checked_at"]:
+        raise ValueError("Browser report must use UTC")
+    invitations = {"Candidate", "Billing admin", "Gig worker"}
+    expected = {role: (200, "invitation" if role in invitations else "home") for role, *_ in ROLES}
+    for denial in ["Candidate opening recruiter analytics", "Recruiter switching to another tenant",
+                   "Recruiter opening billing"]:
+        expected[denial] = (403, "invitation")
+    for item in report["scenarios"]:
+        if (set(item) != {"scenario", "status", "entry"} or
+                expected.pop(item["scenario"], None) != (item["status"], item["entry"])):
+            raise ValueError("Unreviewed browser result")
+    if expected:
+        raise ValueError("Missing browser scenarios")
+    return stamp.strftime("%d %b %Y at %H:%M UTC")
+
+
 def scorecard(data):
+    browser_at = browser_evidence(json.loads((WEB / "browser-qa.json").read_text(encoding="utf8")))
     sectors = json.loads((ROOT / "frontend/app/market.json").read_text(encoding="utf8"))
     if len(sectors) != 8 or any(len(row) != 13 or any(type(n) is not int or n <= 0 for n in row)
                                 for row in sectors.values()):
@@ -173,6 +196,8 @@ def scorecard(data):
         "[Lifecycle plan](lifecycle_plan.md) · [Historical QA assessment](qa_evidence.md)",
         "",
         "**28 Dec 2026 · [Isolated V031 verification](qa_v031.md).** All 31 migrations applied and replayed cleanly. The demo passed 14 SQL scripts and seven two-session rollback cases. A restricted API login using locally signed test identities lost recruiter access on the first request after role revocation. The scale figures below come from a separate capture.",
+        "",
+        f"**[Browser access test](../frontend/app/evidence/browser-qa.json) · {browser_at}.** Ten role views opened and three unauthorized requests returned 403 through Next.js, FastAPI and PostgreSQL. Eight demo accounts used a simulated identity provider. External sign-in remains open.",
         "",
         "## Public market indicators",
         "",

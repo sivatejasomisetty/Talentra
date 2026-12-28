@@ -85,9 +85,35 @@ const assert = require("node:assert/strict");
       ["Wrong workspace", /expired credentials returned 401/],
       ["Hiring totals", /8 of 8 agreed/],
       ["Simultaneous requests", /7 of 7 waited/],
+      ["Sign-in by role", /10 views opened/],
     ]) {
       await score.getByRole("button", { name: scenario }).click();
       assert.match(await detail.innerText(), result);
+    }
+    assert.equal(
+      await detail.getByText("HTTP 200", { exact: true }).count(),
+      10,
+    );
+    assert.equal(new URL(p.url()).hash, "#role-access");
+    await p.reload({ waitUntil: "networkidle" });
+    await detail.getByText("10 views opened").waitFor();
+    await detail.getByRole("button", { name: /Denied/ }).click();
+    assert.equal(
+      await detail.getByText("HTTP 403", { exact: true }).count(),
+      3,
+    );
+    assert.match(await detail.innerText(), /Recruiter opening billing/);
+    for (const [fragment, active] of [
+      ["stakeholders", "Stakeholders"],
+      ["kpi-register", "KPI register"],
+      ["scorecard", "Measures"],
+    ]) {
+      await p.evaluate((part) => {
+        location.hash = part;
+      }, fragment);
+      await score
+        .getByRole("button", { name: active, exact: true, pressed: true })
+        .waitFor();
     }
     for (const width of [360, 390, 768, 1101, 1280, 1440]) {
       await p.setViewportSize({ width, height: 900 });

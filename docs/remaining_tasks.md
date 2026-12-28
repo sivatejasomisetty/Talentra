@@ -4,6 +4,8 @@ Reviewed 23 December 2026 against revision b582867, the team pending list, [acce
 
 ## Isolated V031 verification · 28 December
 
+- [x] Run the [browser-to-database workflow](qa_v031.md#browser-to-postgresql) with a simulated identity service, Next.js, FastAPI and restricted PostgreSQL. Verify ten role views, three denied requests, sign-out and fixture cleanup.
+
 - [x] Verify [first application and first join per posting](qa_v031.md#hiring-speed-follow-up--28-december) in the recruiter and employer fixture. Exercise the 7, 14, 30 and 60 day deadlines.
 - [ ] Review republication dates and historical stage coverage on a representative tenant. Define an opening identifier before reporting per-position fulfilment.
 

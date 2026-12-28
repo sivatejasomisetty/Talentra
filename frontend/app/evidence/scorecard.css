@@ -60,6 +60,41 @@
 .measureGrid article > strong.checkResult {
   font-size: clamp(32px, 4vw, 54px);
 }
+.browserResults [role="group"] {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.browserResults [role="group"] button {
+  border: 1px solid #908aae;
+  border-radius: 4px;
+  width: auto;
+  min-height: 44px;
+  font-size: 14px;
+}
+.browserResults ul {
+  padding: 0;
+  list-style: none;
+}
+.browserResults li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 0;
+  font-size: 15px;
+  gap: 8px;
+  border-top: 1px solid #c7c2de;
+}
+.browserResults small {
+  display: block;
+  margin-top: 4px;
+  color: #56506a;
+}
+.browserResults li > span + span {
+  white-space: nowrap;
+  font: 600 13px monospace;
+  color: #4339ba;
+}
 .scorecard :is(input, select) {
   padding: 11px 12px;
   max-width: 100%;

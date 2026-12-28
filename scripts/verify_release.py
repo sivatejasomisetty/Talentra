@@ -43,13 +43,13 @@ def run(*args, env, cwd=ROOT, timeout=300):
     subprocess.run(args, check=True, cwd=cwd, env=env, timeout=timeout)
 
 
-def verify_routes(build, private):
+def verify_routes(build, private, origin=FIXTURE_ORIGIN):
     rules = json.loads((build / ".next/routes-manifest.json").read_text(encoding="utf8"))["rewrites"]
     routes = rules["beforeFiles"]
     expected = PROXIES if private else set()
     if (rules["afterFiles"] or rules["fallback"] or len(routes) != len(expected)
             or {r["source"] for r in routes} != expected
-            or any(r["destination"] != FIXTURE_ORIGIN + r["source"] for r in routes)):
+            or any(r["destination"] != origin + r["source"] for r in routes)):
         raise RuntimeError("Unexpected API rewrite surface")
 
 
@@ -129,10 +129,9 @@ def verify_trial(build, env):
             raise RuntimeError("Hosted site must ignore the workstation timing capture")
 
 
-def build_and_test(env, private):
-    kind = "authenticated" if private else "public"
-    print(f"Checking {kind} site", flush=True)
-    config = {**env, "TALENTRA_API_ORIGIN": FIXTURE_ORIGIN if private else ""}
+@contextmanager
+def staged_site(env, origin=""):
+    config = {**env, "TALENTRA_API_ORIGIN": origin}
     # Nested staging lets Node find installed dependencies without using the
     # developer's .next directory, .env files, or local benchmark captures.
     with TemporaryDirectory(prefix=".release-", dir=SITE) as temporary:
@@ -144,7 +143,14 @@ def build_and_test(env, private):
             shutil.copyfile(SITE / name, build / name)
         run("node", "prepare-report.mjs", cwd=build, env=config)
         run("node", NEXT, "build", "--webpack", cwd=build, env=config)
-        verify_routes(build, private)
+        verify_routes(build, bool(origin), origin)
+        yield build, config
+
+
+def build_and_test(env, private):
+    kind = "authenticated" if private else "public"
+    print(f"Checking {kind} site", flush=True)
+    with staged_site(env, FIXTURE_ORIGIN if private else "") as (build, config):
         with serve(build, config) as port:
             run("node", API / "tests/home.cjs", env={**env, "TEST_ORIGIN": f"http://{HOST}:{port}",
                                                      "TEST_PRIVATE": "1" if private else "0"})

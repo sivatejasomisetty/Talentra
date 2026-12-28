@@ -1,4 +1,5 @@
 requirement,primary_actor,data_model_or_policy,proof_test_or_demo,status
+End-to-end browser role access,Ten role views,Test issuer plus V025 identity lookup and V031 tenant context,scripts/verify_browser_qa.py + docs/qa_v031.md,Ten permitted views and three denied links passed on isolated V031. External staging verification pending
 Personal workspace discovery,Staff with current role grants,security.my_workspaces with actor-only scope and current grant checks,tests/workspace_directory.sql,V031 directory and revocation passed on isolated PostgreSQL with signed test identities. External login pending
 Tenant-separated workspaces,Platform admin / tenant admin,tenant.tenant + tenant.tenant_membership + RLS,tests/rls_isolation.sql,V031 demo RLS counts verified and cross-tenant analytics denied
 Candidate owns one canonical profile,Candidate,profile.candidate_profile + profile child tables,tests/functional_smoke.sql,One profile for one account on V031. Duplicate account scenarios still need review

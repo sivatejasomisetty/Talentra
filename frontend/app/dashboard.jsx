@@ -229,7 +229,9 @@ function Details({ data, view }) {
     .sort((a, b) => b[rank] - a[rank]);
   const m = data.metrics;
   const metrics = [
-    ["Active affiliations", m.registered_candidates],
+    ...(m.registered_candidates === null
+      ? []
+      : [["Active affiliations", m.registered_candidates]]),
     ["Published jobs", m.published_jobs],
     ["Applications", m.applications],
     ["Unique applicants", m.unique_applicants],
@@ -254,7 +256,11 @@ function Details({ data, view }) {
   return (
     <>
       <section hidden={view !== "overview"}>
-        <h2>Workspace totals</h2>
+        <h2>
+          {data.report_role === "recruiter"
+            ? "Assigned job totals"
+            : "Workspace totals"}
+        </h2>
         <div className="grid metrics">
           {metrics.map(([label, value]) => (
             <div className="metric-card" key={label}>
@@ -292,6 +298,7 @@ function Details({ data, view }) {
         </div>
         <div className="grid charts">
           {series.map(([title, values], i) => {
+            if (i === 1 && m.registered_candidates === null) return null;
             if (i < 2 !== (view === "activity")) return null;
             const date = new Date(data.snapshot_at);
             const rows =
@@ -487,10 +494,20 @@ function Reports({ data, user, onDenied }) {
         </h1>
       </div>
       <div className="tools">
-        <p className="intro">{subtitle}</p>
+        <p className="intro">
+          {view === "activity" && data.report_role === "recruiter"
+            ? "Monthly submissions to your assigned jobs."
+            : subtitle}
+        </p>
         <Share
           path={
-            "/#" + view + "?workspace=" + encodeURIComponent(data.tenant_id)
+            "/login#" +
+            view +
+            "?" +
+            new URLSearchParams({
+              workspace: data.tenant_id,
+              role: data.report_role,
+            })
           }
         />
       </div>
@@ -534,6 +551,29 @@ export default function Dashboard() {
     [manager, configure] = useState(null),
     [user, signIn] = useState(null),
     [busy, loading] = useState(false);
+  // A history restore can resume a frozen document with an old in-memory
+  // identity. Never redisplay that document after the user navigates away.
+  useEffect(() => {
+    if (!user) return;
+    function hide(event) {
+      if (event.persisted) document.documentElement.hidden = true;
+    }
+    function resume(event) {
+      if (event.persisted || user.expired) location.replace("/login");
+    }
+    function visible() {
+      if (document.visibilityState === "visible" && user.expired)
+        location.replace("/login");
+    }
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [user]);
   useEffect(() => {
     let disposed = false;
     const callback = /[&#](code|error)=/.test(location.hash);
@@ -635,6 +675,7 @@ export default function Dashboard() {
       });
       if (!response.ok) throw Error();
       const items = directoryChoices(await response.json());
+      if (session.expired) throw Error();
       setDirectory(items === null ? null : { status: "ready", items });
       if (items?.length === 1) await openWorkspace(items[0].id, session);
     } catch {
@@ -663,9 +704,12 @@ export default function Dashboard() {
     say("Loading workspace…");
     try {
       if (user.expired) throw Error();
-      const placement = user.state?.intent === "placement_officer";
+      const role = user.state?.intent;
+      const placement = role === "placement_officer";
       const result = await fetch(
-        placement ? "/api/v1/campus/overview" : "/api/v1/analytics/overview",
+        placement
+          ? "/api/v1/campus/overview"
+          : "/api/v1/analytics/overview?" + new URLSearchParams({ role }),
         {
           headers: {
             Authorization: "Bearer " + user.access_token,
@@ -679,8 +723,8 @@ export default function Dashboard() {
       if (!result.ok) throw Error();
       const body = await result.json();
       if (placement) validateCampus(body);
-      else validateOverview(body);
-      if (body.tenant_id !== tenant) throw Error();
+      else validateOverview(body, role);
+      if (user.expired || body.tenant_id !== tenant) throw Error();
       show(body);
       say("");
     } catch {
@@ -745,7 +789,8 @@ export default function Dashboard() {
         </a>
         {data && (
           <span className="report-badge">
-            Workspace · {new Date(data.snapshot_at).toLocaleString()}
+            {intent === "recruiter" ? "Assigned jobs only" : "Workspace"} ·{" "}
+            {new Date(data.snapshot_at).toLocaleString()}
           </span>
         )}
         {user && (
@@ -886,6 +931,7 @@ export default function Dashboard() {
         <Hiring
           key={"queue-" + data.tenant_id}
           recruiter
+          onDenied={clearReport}
           user={user}
           tenant={data.tenant_id}
           onChanged={() =>

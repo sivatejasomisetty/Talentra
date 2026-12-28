@@ -59,11 +59,18 @@ For full integrity checks use the README benchmark validation workflow on a conf
 |---|---|---|
 | Student or candidate | Own candidate profile, campus affiliation where appropriate | Personal application count, no hiring access based on student status |
 | Gig worker | Own gig worker profile | Personal assignment count, no hiring access based on worker status |
-| Recruiter | Active membership, recruiter grant, active job team assignments | Assigned jobs only, including when also a candidate |
+| Recruiter | Active membership, recruiter grant, active job team assignments | Assigned jobs only, including when also a candidate or administrator. Verify that affiliation counts are absent. |
 | Hiring administrator | Active membership and employer_admin or tenant_admin | Authorized workspace aggregates only |
 | Placement officer | Active membership and placement_officer grant | Verify visibility with granted and ungranted records under RLS |
 
 Test a revoked member, an unlinked identity and a second tenant. Verify denied refresh clears old data. Revoke memberships, job assignments and provider access during offboarding. Personal counts reflect visible rows. Workspace registrations count active affiliations. The dashboard does not report global benchmark progress.
+
+### Check a shared hiring report
+
+1. On the connected site, use an approved test identity with an active recruiter grant, a separate administrator grant and one assigned job among several. Sign in as Recruiter. Verify the job count against the assignment list.
+2. Copy the Activity report link. Open it in another browser profile. The role and tab should be preselected. A recipient with only an administrator grant must be denied when requesting the recruiter view. They can explicitly choose their own authorised role.
+3. Revoke the test recruiter's grant while retaining the administrator grant. Refresh the report and attempt a progression export in another open session. Verify the recruiter requests return 403, no file downloads and previous analytics disappear. Record the time of each request. An already displayed snapshot may remain until the next check.
+4. Sign in explicitly as an administrator. Verify workspace-wide totals and active affiliations. Use the [role contract](backend_integration.md#hiring-report-access) to investigate discrepancies.
 
 ## Checks without a database
 

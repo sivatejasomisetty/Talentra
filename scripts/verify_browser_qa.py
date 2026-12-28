@@ -205,9 +205,10 @@ def identity_route(issuer, origin, key, actor):
 
 def check_progression_download(page):
     with page.expect_download() as download:
-        with page.expect_response("**/api/v1/analytics/progression?days=90") as refreshed:
+        with page.expect_response("**/api/v1/analytics/progression?days=90&role=recruiter") as refreshed:
             page.get_by_role("button", name="Refresh and export CSV").click()
     report = refreshed.value.json()
+    require(report["report_role"] == "recruiter", "Export crossed role scope")
     with download.value.path().open(encoding="utf8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     by_metric = {row["Metric"]: row for row in rows}
@@ -302,14 +303,20 @@ def journeys(browser, origin, issuer, key):
             else:
                 page.locator(selector).first.wait_for()
                 if endpoint == "analytics/overview":
+                    role = {"Employer admin": "employer_admin", "Workspace admin": "tenant_admin",
+                            "Recruiter": "recruiter"}[label]
+                    require(response.json()["report_role"] == role, "Unexpected report role")
                     require(response.json()["metrics"]["applications"] == 1, "Unexpected application count")
                     require(page.locator("#headline").inner_text() == "1", "Rendered count differs")
                 if label == "Recruiter":
+                    require(response.json()["metrics"]["registered_candidates"] is None
+                            and not response.json()["registrations_by_month"],
+                            "Recruiter received tenant-wide affiliations")
                     page.get_by_text("Nila Analytics", exact=True).first.wait_for()
                     page.get_by_text("Graduate Software Engineer", exact=False).first.wait_for()
                     page.get_by_text("Review applications", exact=False).first.click()
                     page.get_by_role("region", name="Visible applications by current stage").wait_for()
-                    with page.expect_response("**/api/v1/analytics/progression?days=90") as report:
+                    with page.expect_response("**/api/v1/analytics/progression?days=90&role=recruiter") as report:
                         page.get_by_role("link", name="Progression", exact=True).click()
                     require(report.value.json()["submitted"] == 1, "Progression total differs")
                     page.get_by_role("region", name="Hiring speed").wait_for()

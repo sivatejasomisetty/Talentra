@@ -26,7 +26,7 @@ class FakeResult:
 
 
 class FakeSession:
-    def __init__(self, analytics_role=True, median_days=12.5):
+    def __init__(self, analytics_role="employer_admin", median_days=12.5):
         self.analytics_role = analytics_role
         self.median_days = median_days
 
@@ -38,8 +38,12 @@ class FakeSession:
             assert "e.changed_at BETWEEN a.submitted_at AND now()" in sql
         if "profile.candidate_tenant_affiliation" in sql:
             assert "created_at <= now()" in sql
+            assert self.analytics_role != "recruiter"
         if "has_tenant_role" in sql and "WITH visible_jobs" not in sql:
-            return FakeResult(self.analytics_role)
+            return FakeResult(self.analytics_role if _params["role"] in (None, self.analytics_role) else None)
+        assert _params["assigned_only"] is (self.analytics_role == "recruiter")
+        if "recruitment.job_requirement" in sql:
+            assert "security.is_assigned_job_member" in sql and ":assigned_only" in sql
         if "WITH visible_jobs" in sql:
             return FakeResult(
                 {
@@ -167,13 +171,31 @@ def test_analytics_overview_returns_workspace_aggregates_only():
 
 
 def test_analytics_overview_denies_non_analytics_workspace_roles():
-    with _client(FakeSession(analytics_role=False)) as client:
+    with _client(FakeSession(analytics_role=None)) as client:
         response = client.get(
             "/api/v1/analytics/overview",
             headers={"X-Tenant-Id": "00000000-0000-4000-8000-000000000102"},
         )
 
     assert response.status_code == 403
+
+
+def test_hiring_reports_cannot_fall_back_to_a_different_grant():
+    headers = {"X-Tenant-Id": "00000000-0000-4000-8000-000000000102"}
+    session = FakeSession(analytics_role="recruiter")
+    with _client(session) as client:
+        url = "/api/v1/analytics/overview"
+        report = client.get(url, params={"role": "recruiter"}, headers=headers).json()
+        assert report["report_role"] == "recruiter"
+        assert report["metrics"]["registered_candidates"] is None
+        assert report["registrations_by_month"] == []
+        for route in (url, "/api/v1/analytics/progression"):
+            session.analytics_role = "recruiter"
+            assert client.get(route, params={"role": "tenant_admin"}, headers=headers).status_code == 403
+            session.analytics_role = "tenant_admin"
+            assert client.get(route, params={"role": "recruiter"}, headers=headers).status_code == 403
+            for role in ("placement_officer", "platform_admin", "unknown"):
+                assert client.get(route, params={"role": role}, headers=headers).status_code == 422
 
 
 def test_analytics_overview_allows_missing_join_timing_data():
@@ -209,10 +231,10 @@ def test_progression_scope_and_cutoff():
         for window in ["0", "366", "year"]:
             assert client.get(path + "?days=" + window, headers=headers).status_code == 422
         session.execute.assert_not_called()
-        session.execute.return_value.scalar_one.return_value = False
+        session.execute.return_value.scalar_one.return_value = None
         assert client.get(path, headers=headers).status_code == 403
         session.execute.assert_called_once()
-        session.execute.return_value.scalar_one.return_value = True
+        session.execute.return_value.scalar_one.return_value = "recruiter"
         record = dict(as_of="2026-04-01", since="2026-01-01", submitted=0, missing=0,
                       changed=0, waiting=0, overdue=0, median_hours=None, oldest_hours=None,
                       posted_jobs=2, post_applications=0, jobs_with_applications=0,
@@ -225,6 +247,7 @@ def test_progression_scope_and_cutoff():
         session.execute.return_value.mappings.return_value.one.return_value = record
         response = client.get(path, headers=headers)
         assert response.status_code == 200
+        assert response.json()["report_role"] == "recruiter"
         assert len(response.json()["stages"]) == len(STAGES)
         assert response.json()["speed"] == record["speed"]
         assert response.json()["response"] == dict(changed=0, waiting=0, overdue=0,

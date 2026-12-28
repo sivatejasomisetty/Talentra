@@ -120,6 +120,20 @@ On an API-backed deployment the identity callback first resolves the signed-in p
 
 The response is uncached and projects only `available` and a sorted `workspaces` array of `id` and `tenant_name`. Invalid role values return 422. Missing credentials return 401. A selected tenant context cannot list personal memberships. The directory uses exact role matches. A tenant admin using a delegated view may still use the original authorized invitation. A listed workspace does not grant job visibility or campus consent. Each follow-up request independently checks the active account, workspace, permissions and resource policies.
 
+## Hiring report access
+
+Deploy the API before the connected website. The website sends the selected role on every hiring overview, progression and export refresh. It checks both the returned tenant and `report_role` before rendering. A missing or mismatched role fails the check, including during a rolling upgrade from an older API.
+
+| Selected role | Allowed report |
+| --- | --- |
+| `recruiter` | Assigned jobs only. The API skips tenant affiliation queries, sets `metrics.registered_candidates` to null and returns an empty `registrations_by_month`. Hide both measures. |
+| `employer_admin` or `tenant_admin` | Jobs in the selected workspace under its existing policies. The requested grant must be active. |
+| `placement_officer` | Use the separately authorised campus overview. A placement grant alone cannot open a hiring report. |
+
+Request `GET /api/v1/analytics/overview?role=recruiter` or `GET /api/v1/analytics/progression?days=90&role=recruiter` using the existing authentication and tenant headers. An unsupported value returns 422. A missing grant returns 403 even when the same person has a different active grant. Older callers that omit the parameter select the first active hiring role in this order — recruiter, employer admin, tenant admin. The legacy dashboard uses this default.
+
+If a pipeline disappears or a recruiter request returns 401 or 403, discard the job queue, analytics and workspace choices. A persisted browser history restore returns to sign-in. A loaded snapshot can remain visible until another access check or expiry. Revocation does not retract files already downloaded. Repeat the checks with a multi-role account in two staging sessions before sign-off.
+
 ## Open job age
 
 Signed-in recruiters and employer or tenant administrators open **Demand**. The existing `GET /api/v1/analytics/overview` includes `open_job_age` alongside the all-time metrics. It uses the overview cutoff, tenant and job assignments. The response contains counts only. A placement-only role lacks this measure. An older API or a null field displays an unavailable message.
@@ -144,7 +158,7 @@ Run `node backend/tests/open-jobs-sql.cjs` for five read-only inline scopes and 
 
 The export contains aggregate counts, rates, elapsed hours, inclusion rules and denominators. It excludes tenant identifiers, account data and individual applications. Treat the downloaded aggregate as workspace data. The file includes all stages and deadlines regardless of which chart bar is selected. A blank value has a reason in the Note column. An observed zero stays numeric. When every submission lacks recorded history, the report withholds arrival rates and still displays current status. With partial history, arrival percentages use all submissions and represent recorded minima.
 
-In a signed-in hiring report, select **Progression** to load `GET /api/v1/analytics/progression?days=90`. The report reads only the selected workspace's visible jobs and applications. The same assignment restrictions apply as on the overview. The clock is the PostgreSQL transaction timestamp. Each day spans 24 hours. The default view covers 90 days, with 10, 30 and 365 day alternatives.
+In a signed-in hiring report, select **Progression** to request a window for the [selected role](#hiring-report-access). The report reads only the selected workspace's visible jobs and applications. The same assignment restrictions apply as on the overview. The clock is the PostgreSQL transaction timestamp. Each day spans 24 hours. The default view covers 90 days, with 10, 30 and 365 day alternatives.
 
 - The denominator is submissions in the selected window. A person who applied to two jobs contributes two applications.
 - Each submission contributes one current status. Each recorded stage counts at most once per application from submission through the snapshot. Stage totals can overlap. Overview and progression both exclude future submissions and history outside the submission-to-snapshot interval.

@@ -596,7 +596,7 @@
         throw new Error('The analytics API returned an invalid workspace response.');
       }
       const countFields = [
-        'registered_candidates', 'total_jobs', 'published_jobs',
+        ...(data.report_role==='recruiter' ? [] : ['registered_candidates']), 'total_jobs', 'published_jobs',
         'applications', 'unique_applicants', 'joined', 'applications_last_30_days',
       ];
       for (const field of countFields) {
@@ -604,6 +604,8 @@
           throw new Error(`Analytics field "${field}" is missing or invalid.`);
         }
       }
+      if (data.report_role==='recruiter' && (data.metrics.registered_candidates!==null || data.registrations_by_month?.length!==0))
+        throw Error('Unexpected workspace affiliations');
       if (!Number.isFinite(data.metrics.applications_per_job) || data.metrics.applications_per_job < 0
         || (data.metrics.median_days_to_join !== null
           && (!Number.isFinite(data.metrics.median_days_to_join) || data.metrics.median_days_to_join < 0))
@@ -700,6 +702,11 @@
       const end = new Date(current.snapshot_at);
       for (const [id,rows,name] of [['monthly-chart',current.applications_by_month,'applications'],
           ['registrations-chart',current.registrations_by_month,'registrations']]) {
+        if (id==='registrations-chart') {
+          const card=document.getElementById(id).closest('article');
+          card.hidden=current.report_role==='recruiter';
+          if (card.hidden) { setHtml(id,''); continue; }
+        }
         const points = Array.from({length:n}, (_,i) => {
           const date = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth()-n+i+1, 1));
           const label = date.toISOString().slice(0,7);
@@ -921,11 +928,11 @@
       current = data;
       const m = data.metrics;
       const cards = [
-        ['Candidates registered', m.registered_candidates, 'Active workspace affiliations', 'CR', ''],
+        ...(data.report_role==='recruiter' ? [] : [['Candidates registered', m.registered_candidates, 'Active workspace affiliations', 'CR', '']]),
         ['Published jobs', m.published_jobs, `${format(m.published_jobs)} published of ${format(m.total_jobs)} total roles`, 'JB', 'blue'],
         ['Applications', m.applications, 'Across visible jobs', 'AP', 'violet'],
         ['Unique applicants', m.unique_applicants, 'Candidates with an application', 'UA', 'amber'],
-        ['Applications / job', m.applications_per_job, 'Average across all workspace roles', 'AVG', ''],
+        ['Applications / job', m.total_jobs ? m.applications_per_job : null, data.report_role==='recruiter' ? 'Assigned jobs only' : 'Average across visible jobs', 'AVG', ''],
         ['Joined', m.joined, 'Applications at joined status', '✓', ''],
         ['Applications · 30 days', m.applications_last_30_days, 'Submitted in the last 30 days', '30D', 'blue'],
         ['Median days to join', m.median_days_to_join, 'From submission to first joined event', 'TTH', 'violet'],

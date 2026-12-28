@@ -73,9 +73,19 @@ def verify_hiring(driver, *, port=5432):
                 expect(hiring.private_phone(session)["phone"] is None)
             set_request_context(session, demo(4), demo(102))
             admin = Principal("fixture", "admin", internal_user_id=demo(4))
-            baseline = analytics.progression(90, session, admin, demo(102))
+            baseline = analytics.progression(90, session, admin, demo(102), role="employer_admin")
+            expect(baseline["report_role"] == "employer_admin")
+            # This admin also holds a tenant grant, but has no recruiter grant.
+            try:
+                analytics.progression(90, session, admin, demo(102), role="recruiter")
+            except AppError as exc:
+                expect(exc.status_code == 403)
+            else:
+                raise ValueError("An unrelated grant opened recruiter progression")
+
             def employer_age():
-                report = analytics.get_analytics_overview(session, admin, demo(102))
+                report = analytics.get_analytics_overview(session, admin, demo(102), role="employer_admin")
+                expect(report["report_role"] == "employer_admin")
                 return report["open_job_age"]
 
             age_before = employer_age()
@@ -185,7 +195,7 @@ def verify_hiring(driver, *, port=5432):
             expect(events == 6)
             # Filling this one-position posting removes it from open inventory.
             expect(employer_age() == {**age_before, "at_capacity": age_before["at_capacity"] + 1})
-            progression = analytics.progression(90, session, admin, demo(102))
+            progression = analytics.progression(90, session, admin, demo(102), role="employer_admin")
             expect(progression["submitted"] == baseline["submitted"] + 1)
             expect(progression["missing"] == baseline["missing"])
             expect(progression["response"]["changed"] == baseline["response"]["changed"] + 1)

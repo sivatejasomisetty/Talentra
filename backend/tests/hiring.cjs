@@ -130,6 +130,10 @@ const origin = "http://127.0.0.1:" + port,
     let phone = null,
       phoneWrites = 0;
     let corruptQueue = false;
+    let expectedReportRole,
+      wrongRole = false,
+      interruptOverview = false,
+      missingAssignment = false;
     let directoryCalls = 0,
       deniedDirectory = false,
       revokeAccess = false;
@@ -539,6 +543,7 @@ const origin = "http://127.0.0.1:" + port,
       }
       if (path === "/analytics/progression") {
         progressionRequests++;
+        assert.equal(u.searchParams.get("role"), expectedReportRole);
         if (blockHistory) return send({}, 403);
         const days = Number(u.searchParams.get("days"));
         const as_of = new Date("2026-04-01T00:00:00Z");
@@ -546,6 +551,7 @@ const origin = "http://127.0.0.1:" + port,
         const unknown = days === 10;
         return send({
           tenant_id: corruptHistory ? otherTenant : tenant,
+          report_role: wrongRole ? "employer_admin" : expectedReportRole,
           as_of,
           since: new Date(+as_of - days * 86400000),
           submitted: full ? 100 : Number(unknown),
@@ -637,8 +643,19 @@ const origin = "http://127.0.0.1:" + port,
             },
           ],
         });
-      if (path === "/analytics/overview")
-        return revokeAccess ? send({}, 403) : send(previewData);
+      if (path === "/analytics/overview") {
+        assert.ok(expectedReportRole);
+        assert.equal(u.searchParams.get("role"), expectedReportRole);
+        if (interruptOverview) return route.abort("connectionreset");
+        if (revokeAccess) return send({}, 403);
+        const body = structuredClone(previewData);
+        body.report_role = wrongRole ? "employer_admin" : expectedReportRole;
+        if (body.report_role === "recruiter") {
+          body.metrics.registered_candidates = null;
+          body.registrations_by_month = [];
+        }
+        return send(body);
+      }
       if (path === "/jobs" || path === "/recruiter/jobs") return send([job]);
       if (path === "/jobs/" + job.id)
         return send({
@@ -687,6 +704,7 @@ const origin = "http://127.0.0.1:" + port,
       }
       if (path === "/applications/me") return send(sent ? [record] : []);
       if (path === "/recruiter/jobs/" + job.id + "/pipeline") {
+        if (missingAssignment) return send({}, 404);
         const focus = u.searchParams.get("focus");
         const aged = record.stage === "applied";
         const matches =
@@ -724,6 +742,11 @@ const origin = "http://127.0.0.1:" + port,
       return send({}, 404);
     });
     async function login(role, link) {
+      expectedReportRole = {
+        "Workspace admin": "tenant_admin",
+        "Employer admin": "employer_admin",
+        Recruiter: "recruiter",
+      }[role];
       console.log("Testing", role);
       await p.goto(link || origin + "/login", { timeout: 90000 });
       const roleButton = p.getByRole("button", { name: role, exact: true });
@@ -780,6 +803,20 @@ const origin = "http://127.0.0.1:" + port,
     const studentLink = await copyLink("student");
     const employerLink = await copyLink("employer_admin");
     const campusLink = await copyLink("placement_officer");
+    await p.getByRole("link", { name: "Activity", exact: true }).click();
+    const copyReport = p.locator(".tools").filter({
+      has: p.getByText(
+        "Compare submissions with new active workspace affiliations.",
+        { exact: true },
+      ),
+    });
+    await copyReport.getByRole("button", { name: /Copy view link/ }).click();
+    await copyReport.getByText(/Link copied/).waitFor();
+    const reportLink = await p.evaluate(() => navigator.clipboard.readText());
+    assert.equal(
+      reportLink,
+      origin + "/login#activity?workspace=" + tenant + "&role=tenant_admin",
+    );
     await p.getByText("Publish a job and assign a recruiter").click();
     await p.getByLabel("Job title", { exact: true }).fill(job.title);
     await p.getByLabel("Job description").fill(job.description);
@@ -997,6 +1034,17 @@ const origin = "http://127.0.0.1:" + port,
     );
     await login("Recruiter");
     await p.getByText("Nila Analytics", { exact: true }).first().waitFor();
+    await p.getByText(/Assigned jobs only/).waitFor();
+    assert.equal(
+      await p.getByText("Active affiliations", { exact: true }).count(),
+      0,
+    );
+    await p.getByRole("link", { name: "Activity", exact: true }).click();
+    await p.getByText("Monthly submissions to your assigned jobs.").waitFor();
+    assert.equal(
+      await p.getByText("New active affiliations", { exact: true }).count(),
+      0,
+    );
     corruptQueue = true;
     await p.getByText(/Review applications/).click();
     await p.getByText(/Application totals could not be verified/).waitFor();
@@ -1111,6 +1159,21 @@ const origin = "http://127.0.0.1:" + port,
     );
     assert.equal(csv.includes(tenant), false);
     assert.equal(exports.length, 1);
+    wrongRole = true;
+    await exportReport.click();
+    await p.getByText("Could not verify this report.").waitFor();
+    assert.equal(exports.length, 1);
+    wrongRole = false;
+    await p
+      .locator(".progression")
+      .getByText("30 days", { exact: true })
+      .click();
+    await p.getByText("No submissions in this period.").waitFor();
+    await p
+      .locator(".progression")
+      .getByText("90 days", { exact: true })
+      .click();
+    await p.getByText("62.5%", { exact: true }).waitFor();
     corruptHistory = true;
     await exportReport.click();
     await p.getByText("Could not verify this report.").waitFor();
@@ -1161,6 +1224,35 @@ const origin = "http://127.0.0.1:" + port,
       0,
     );
     revokeAccess = false;
+    wrongRole = true;
+    await p.getByRole("button", { name: "Check access again" }).click();
+    await p.getByText(/Could not open this workspace/).waitFor();
+    assert.equal(
+      await p.locator(".feature, .progression, .workbench").count(),
+      0,
+    );
+    wrongRole = false;
+    await p.getByRole("button", { name: "Check access again" }).click();
+    await p.getByText(/Assigned jobs only/).waitFor();
+    missingAssignment = true;
+    await p.getByText(/Review applications/).click();
+    await p.getByText(/Could not open this workspace/).waitFor();
+    assert.equal(await p.locator(".workbench, .feature").count(), 0);
+    missingAssignment = false;
+    await p.getByRole("button", { name: "Check access again" }).click();
+    await p.getByText(/Assigned jobs only/).waitFor();
+    interruptOverview = true;
+    await p.getByRole("button", { name: "Refresh data", exact: true }).click();
+    await p.getByText(/Could not open this workspace/).waitFor();
+    assert.equal(
+      await p.locator(".feature,.workbench,.metric-card").count(),
+      0,
+    );
+    assert.doesNotMatch(
+      await p.locator("main").innerText(),
+      /Synthetic example|Nila Analytics/,
+    );
+    interruptOverview = false;
     await login("Workspace admin");
     await picker.selectOption(tenant);
     await p.getByRole("link", { name: "Progression", exact: true }).click();
@@ -1187,6 +1279,9 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByRole("button", { name: "Retry lookup" }).click();
     await p.getByText("Nila Analytics", { exact: true }).first().waitFor();
     const beforeLinks = directoryCalls;
+    await login("Workspace admin", reportLink);
+    await p.getByText("New active affiliations", { exact: true }).waitFor();
+    assert.equal(new URL(p.url()).hash, "#activity");
     await login("Student", studentLink);
     await p.getByText("My profile", { exact: true }).waitFor();
     assert.equal(
@@ -1228,6 +1323,27 @@ const origin = "http://127.0.0.1:" + port,
     assert.equal(await p.getByText("Manage gigs and assignments").count(), 0);
     console.log(
       "Copied role links and student, employer and placement views passed",
+    );
+    await p.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      );
+      if (!document.documentElement.hidden)
+        throw Error("History snapshot remained visible");
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      );
+    });
+    await p.waitForURL(origin + "/login");
+    await p.locator(".entryForm").waitFor();
+    await p.goto(reportLink);
+    await p
+      .getByRole("button", { name: "Workspace admin", exact: true })
+      .and(p.locator('[aria-pressed="true"]'))
+      .waitFor();
+    assert.equal(
+      await p.getByRole("region", { name: "Placement report" }).count(),
+      0,
     );
     assert.deepEqual(errors, []);
     console.log(

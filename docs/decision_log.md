@@ -161,3 +161,9 @@ The change adds lookups to authorization paths. Compare latency and query plans 
 The partial V024 export contains five repeated titles, three staffing categories and three employment types. Its generator couples title, channel and status. On 28 December 2026 two offline scans reproduced the same monthly extract. All 1,752 daily source and status counts agreed with the published snapshot. See the [handoff check](database_handoff.md#offline-category-check).
 
 Use the verified aggregates in Studio and the evidence page. Withhold the breakdown if capture time, job inventory totals or monthly counts disagree. Preserve empty source cells for comparison. Keep Hardware and other illustrative categories in the simulation. Release reviewers must verify any new title mapping against the next approved export. A restore drill and tenant-level checks remain separate decisions.
+
+## ADR-025 — Keep the selected hiring role on each request
+
+An account can hold both a recruiter grant and an administrator grant. The previous overview chose the broadest grant, so assigning that person to a single job could still show totals for every job in the workspace. The same fallback could conceal a revocation.
+
+For each hiring report the API verifies the selected role with the existing transaction-local identity and workspace. A recruiter view always filters by assignment and omits tenant affiliation measures. An administrator must select an authorised administrator view to see its totals. The [API contract](backend_integration.md#hiring-report-access) describes the compatibility rule and rollout order. Existing row policies and grants are unchanged.

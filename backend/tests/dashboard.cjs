@@ -104,6 +104,13 @@ const { pathToFileURL } = require('node:url');
     await page.goto(origin + '/analytics');
     await page.locator('#dashboard').waitFor();
     assert.equal(await page.locator('.metric-value').last().textContent(),'\u2014');
+    data.report_role = 'recruiter';
+    data.metrics.registered_candidates = null;
+    data.registrations_by_month = [];
+    await page.click('#refresh-analytics');
+    await page.getByText('Assigned jobs only', {exact:true}).waitFor();
+    assert.equal(await page.locator('#registrations-chart').isHidden(),true);
+    assert.equal(await page.getByText('Candidates registered',{exact:true}).count(),0);
     for (const code of [403,200]) {
       status = code;
       data.tenant_id = '00000000-0000-4000-8000-000000000103';

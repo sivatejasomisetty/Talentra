@@ -23,15 +23,28 @@ export default function Login({ demo = false, start, ready, message }) {
     ([k]) => k === role,
   );
   useEffect(() => {
-    if (location.hash.startsWith("#join?")) {
-      const params = new URLSearchParams(location.hash.slice(6));
-      const role = params.get("role");
-      if (
-        roles.some(([key]) => key === role) &&
-        !(role === "platform_admin" && params.has("workspace"))
-      )
-        choose(role);
+    function selectRoleFromLink() {
+      const invitation = location.hash.startsWith("#join?");
+      const report = !demo && /^#[a-z]+\?workspace=/.test(location.hash);
+      if (invitation || report) {
+        const params = new URLSearchParams(location.hash.split("?")[1]);
+        const role = params.get("role");
+        if (
+          roles.some(([key]) => key === role) &&
+          (invitation ||
+            ["recruiter", "employer_admin", "tenant_admin"].includes(role)) &&
+          !(role === "platform_admin" && params.has("workspace"))
+        )
+          choose(role);
+      }
     }
+    selectRoleFromLink();
+    if (!demo) {
+      window.addEventListener("hashchange", selectRoleFromLink);
+      return () => window.removeEventListener("hashchange", selectRoleFromLink);
+    }
+  }, [demo]);
+  useEffect(() => {
     if (!demo) return;
     fetch("/login/test-session", { cache: "no-store" })
       .then((r) => r.json())

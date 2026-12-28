@@ -104,7 +104,7 @@
       "owner": "Recruiter",
       "expected": "The API rechecks current authorization and denies access.",
       "coverage": "Assigned recruiter loses access after removal",
-      "remaining": "Check revocation across two open sessions on staging."
+      "remaining": "Verify revocation while retaining an admin grant in two staging sessions."
     },
     {
       "id": "AC-005",
@@ -128,8 +128,8 @@
       ],
       "owner": "Recruiter",
       "expected": "The UI shows an explicit unavailable/error state and does not substitute synthetic values.",
-      "coverage": "Denied requests and malformed reports in the browser fixture",
-      "remaining": "Repeat with an interrupted API response and an expired external identity."
+      "coverage": "Denied requests and interrupted refreshes plus tenant and role mismatches in the browser fixture",
+      "remaining": "Repeat with a revoked assignment and an expired external identity."
     },
     {
       "id": "AC-007",

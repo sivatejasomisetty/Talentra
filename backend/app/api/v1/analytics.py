@@ -15,6 +15,9 @@ from app.auth.principal import Principal
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 
+HiringRole = Literal["recruiter", "employer_admin", "tenant_admin"]
+
+
 class ChartPoint(BaseModel):
     label: str
     value: int
@@ -42,7 +45,7 @@ class TopJob(BaseModel):
 
 
 class AnalyticsMetrics(BaseModel):
-    registered_candidates: int
+    registered_candidates: int | None
     total_jobs: int
     published_jobs: int
     applications: int
@@ -75,6 +78,7 @@ class OpenJobAge(BaseModel):
 
 class AnalyticsOverview(BaseModel):
     scope: Literal["tenant"]
+    report_role: HiringRole
     tenant_id: UUID
     snapshot_at: datetime
     metrics: AnalyticsMetrics
@@ -97,33 +101,30 @@ def _chart_rows(rows: Sequence[Mapping[str, object]]) -> list[dict[str, str | in
     return [{"label": str(row["label"]), "value": int(row["value"] or 0)} for row in rows]
 
 
-def _analytics_scope(session: Session, principal: Principal, requested_tenant_id: UUID | None):
+# The UI requests one role per report. Never fall back to another grant
+# if that specific role has been revoked. Legacy clients without a role
+# default to assignments first, including on multi-role accounts.
+REPORT_ACCESS = text("""
+    SELECT CASE
+        WHEN (CAST(:role AS text) IS NULL OR CAST(:role AS text) = 'recruiter')
+         AND security.has_tenant_role(:tenant_id, 'recruiter') THEN 'recruiter'
+        WHEN (CAST(:role AS text) IS NULL OR CAST(:role AS text) = 'employer_admin')
+         AND security.has_tenant_role(:tenant_id, 'employer_admin') THEN 'employer_admin'
+        WHEN (CAST(:role AS text) IS NULL OR CAST(:role AS text) = 'tenant_admin')
+         AND security.has_tenant_role(:tenant_id, 'tenant_admin') THEN 'tenant_admin'
+    END
+""")
+
+
+def _analytics_scope(session: Session, principal: Principal, requested_tenant_id: UUID | None,
+                     role: HiringRole | None):
     tenant_id = requested_tenant_id or principal.tenant_id
     if tenant_id is None:
         raise AuthorizationError("A tenant workspace is required for analytics")
-
-    role_check = session.execute(
-        text(
-            """
-            SELECT
-                security.has_tenant_role(:tenant_id, 'tenant_admin')
-                OR security.has_tenant_role(:tenant_id, 'employer_admin')
-                OR security.has_tenant_role(:tenant_id, 'recruiter')
-                OR security.has_tenant_role(:tenant_id, 'placement_officer')
-            """
-        ),
-        {"tenant_id": tenant_id},
-    ).scalar_one()
-    if not role_check:
+    granted = session.execute(REPORT_ACCESS, {"tenant_id": tenant_id, "role": role}).scalar_one()
+    if granted is None:
         raise AuthorizationError("Your workspace role does not allow analytics access")
-
-    # Public job discovery policies can also apply to a recruiter with a candidate profile.
-    assigned_only = session.execute(text("""
-        SELECT security.has_tenant_role(:tenant_id, 'recruiter')
-           AND NOT (security.has_tenant_role(:tenant_id, 'tenant_admin')
-                 OR security.has_tenant_role(:tenant_id, 'employer_admin'))
-    """), {"tenant_id": tenant_id}).scalar_one()
-    return tenant_id, assigned_only
+    return tenant_id, granted
 
 
 STAGES = ("applied", "screening", "shortlisted", "interview", "offered", "joined", "rejected", "withdrawn")
@@ -232,13 +233,15 @@ def progression(
     session: Session = STAFF_SESSION,
     principal: Principal = Depends(get_current_principal),
     requested_tenant_id: UUID | None = Depends(get_requested_tenant_id),
+    role: HiringRole | None = None,
 ):
-    tenant, assigned = _analytics_scope(session, principal, requested_tenant_id)
+    tenant, granted = _analytics_scope(session, principal, requested_tenant_id, role)
     record = session.execute(
-        PROGRESSION, {"tenant_id": tenant, "assigned_only": assigned, "days": days}
+        PROGRESSION, {"tenant_id": tenant, "assigned_only": granted == "recruiter", "days": days}
     ).mappings().one()
     return {
         "tenant_id": tenant,
+        "report_role": granted,
         "response": {key: record[key] for key in
                      ("changed", "median_hours", "waiting", "overdue", "oldest_hours")},
         "postings": {key: record[key] for key in
@@ -320,14 +323,17 @@ def get_analytics_overview(
     session: Session = STAFF_SESSION,
     principal: Principal = Depends(get_current_principal),
     requested_tenant_id: UUID | None = Depends(get_requested_tenant_id),
+    role: HiringRole | None = None,
 ) -> dict[str, object]:
-    tenant_id, assigned_only = _analytics_scope(session, principal, requested_tenant_id)
+    tenant_id, granted = _analytics_scope(session, principal, requested_tenant_id, role)
+    assigned_only = granted == "recruiter"
     params = {"tenant_id": tenant_id, "assigned_only": assigned_only}
     metrics_row = session.execute(OVERVIEW_TOTALS, params).mappings().one()
     metrics = {key: int(value or 0) for key, value in metrics_row.items()
                if key not in ("snapshot_at", "open_job_age")}
 
-    metrics["registered_candidates"] = int(
+    # Affiliations are tenant-wide and cannot be attributed to assigned jobs.
+    metrics["registered_candidates"] = None if assigned_only else int(
         session.execute(
             text(
                 """
@@ -406,7 +412,7 @@ def get_analytics_overview(
         ),
         params,
     ).mappings().all()
-    registrations_by_month = session.execute(
+    registrations_by_month = [] if assigned_only else session.execute(
         text(
             """
             SELECT to_char(date_trunc('month', created_at AT TIME ZONE 'UTC'), 'Mon YYYY') AS label,
@@ -599,6 +605,7 @@ def get_analytics_overview(
 
     return {
         "scope": "tenant",
+        "report_role": granted,
         "tenant_id": str(tenant_id),
         "snapshot_at": metrics_row["snapshot_at"],
         "metrics": metrics,

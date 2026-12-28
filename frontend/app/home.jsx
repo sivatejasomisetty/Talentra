@@ -228,6 +228,17 @@ export default function Home({ connected }) {
     pick(12);
   }
   useEffect(() => {
+    // Older report links target /#report?workspace=... . A fragment change
+    // alone would retain the already mounted workspace in this tab.
+    if (!connected) return;
+    function openSharedReport() {
+      if (/^#[a-z]+\?workspace=/.test(location.hash))
+        location.replace("/login" + location.hash);
+    }
+    window.addEventListener("hashchange", openSharedReport);
+    return () => window.removeEventListener("hashchange", openSharedReport);
+  }, [connected]);
+  useEffect(() => {
     // Existing provider return URLs and shared report links both use the root.
     // Stay mounted when the provider callback clears its fragment.
     if (

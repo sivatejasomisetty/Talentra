@@ -5,14 +5,30 @@ const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 const { PGlite } = require("@electric-sql/pglite");
 
-const query = execFileSync(
-  process.argv[2] || "python",
-  [
-    "-c",
-    "from app.api.v1.analytics import OVERVIEW_TOTALS; print(OVERVIEW_TOTALS)",
-  ],
-  { cwd: path.resolve(__dirname, ".."), encoding: "utf8" },
+const [query, guard] = JSON.parse(
+  execFileSync(
+    process.argv[2] || "python",
+    [
+      "-c",
+      "import json; from app.api.v1.analytics import OVERVIEW_TOTALS, REPORT_ACCESS; print(json.dumps([str(OVERVIEW_TOTALS), str(REPORT_ACCESS)]))",
+    ],
+    { cwd: path.resolve(__dirname, ".."), encoding: "utf8" },
+  ),
 );
+const accessSql = guard
+  .replaceAll(":role", "$1")
+  .replaceAll(
+    "security.has_tenant_role(:tenant_id, 'recruiter')",
+    "$2::boolean",
+  )
+  .replaceAll(
+    "security.has_tenant_role(:tenant_id, 'employer_admin')",
+    "$3::boolean",
+  )
+  .replaceAll(
+    "security.has_tenant_role(:tenant_id, 'tenant_admin')",
+    "$4::boolean",
+  );
 const fixtures = `
 WITH job_fixture AS (
   SELECT id, tenant_id, assigned, 'job_status.'||status AS job_status_key,
@@ -57,6 +73,22 @@ async function main() {
   const db = new PGlite();
   try {
     await db.exec("BEGIN READ ONLY");
+    const roles = ["recruiter", "employer_admin", "tenant_admin"];
+    for (let mask = 0; mask < 8; mask++) {
+      const flags = roles.map((_, i) => Boolean(mask & (1 << i)));
+      const active = roles.filter((_, i) => flags[i]);
+      for (const role of [null, ...roles, "placement_officer", "unknown"]) {
+        const expected =
+          role === null
+            ? (active[0] ?? null)
+            : active.includes(role)
+              ? role
+              : null;
+        const { rows } = await db.query(accessSql, [role, ...flags]);
+        assert.deepEqual(Object.values(rows[0]), [expected]);
+      }
+    }
+    console.log("48 role and grant combinations passed.");
     async function report(...params) {
       const {
         rows: [record],

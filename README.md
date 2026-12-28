@@ -243,7 +243,9 @@ Start at `/` for the role directory and published Indian hiring trends. `/login`
 
 See the [analytics research and metric definitions](docs/analytics_product_research.md), [local import monitoring guide](docs/team_access.md) and [reusable website design prompt](docs/website_design_prompt.md). The source comparison uses the current joined status in each submission cohort. The scale generator correlates status with source, so its source rankings are unsuitable as business evidence.
 
-The dashboard is served by the private FastAPI backend at `/analytics`; it calls `GET /api/v1/analytics/overview` and does not ask users to export or upload files. The browser never receives `DATABASE_URL`. For individual sign-in, follow the [team handoff guide](docs/team_access.md). An embedded host can also supply the session before the dashboard runs.
+The connected Next.js website requests the [selected hiring role](docs/backend_integration.md#hiring-report-access) on every overview, progression and CSV refresh. Deploy the API first. Recruiter reports show assigned jobs only, including for users who also hold administrator grants. Placement officers use the separate campus report.
+
+The private FastAPI backend also serves a legacy dashboard at `/analytics`. It calls `GET /api/v1/analytics/overview` with the default role selection and does not ask users to export or upload files. The browser never receives `DATABASE_URL`. For individual sign-in, follow the [team handoff guide](docs/team_access.md). An embedded host can also supply the session before the dashboard runs.
 
 ```javascript
 window.TALENTRA_AUTH = {

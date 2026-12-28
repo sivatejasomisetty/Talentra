@@ -34,6 +34,10 @@ The [homepage extract](../frontend/app/market.json) contains monthly index point
 
 Across [the 63 location pairs](../frontend/app/cities.json), hiring activity rose in 31 and fell in 32 from October–November 2025 to October–November 2026. Each location counts once. The [city tables on pages 10–11](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=10) include a separate November column that the comparison excludes. These index changes cannot establish a national hiring rate or a count of Talentra applications.
 
+## Hiring role checks
+
+The [selection query](../backend/tests/open-jobs-sql.cjs) passed 48 combinations of role requests and simulated grant flags. A recruiter view excludes workspace-wide affiliation measures. Repeat the [two-session check](team_access.md#check-a-shared-hiring-report) with current PostgreSQL grants and an external identity provider before accepting AC-004.
+
 ## Open job age · KPI 11
 
 The [Demand report](backend_integration.md#open-job-age) counts eligible open jobs older than 30 days. The [inline SQL checks](../backend/tests/open-jobs-sql.cjs) cover five scopes. The public illustration matches the daily closing inventory across 365 simulated snapshots. Runtime permissions and scale remain unverified for this measure.

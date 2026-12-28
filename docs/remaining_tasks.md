@@ -2,6 +2,11 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Hiring report scope · 29 December
+
+- [x] Verify the selection query against 48 combinations of role hints and grant flags. Check the overview and progression API with mocked sessions. Confirm the legacy dashboard omits recruiter affiliation measures.
+- [ ] Deploy the [role-aware API](backend_integration.md#hiring-report-access) on approved staging before connecting the UI. Repeat [shared-link and revocation checks](team_access.md#check-a-shared-hiring-report) with real identities and record the result independently.
+
 ## Open jobs · 29 December
 
 - [x] Reconcile [open job ages](backend_integration.md#open-job-age) and overview totals across five in-memory SQL scopes, including exact boundaries, reposts, expired jobs and over-capacity postings. Check the simulated period-end measure on all 365 days.

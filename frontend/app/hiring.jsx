@@ -194,7 +194,14 @@ function responses(forms, data) {
   return answers;
 }
 
-export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
+export default function Hiring({
+  user,
+  recruiter,
+  tenant,
+  onChanged,
+  share,
+  onDenied,
+}) {
   const [page, setPage] = useState(recruiter ? "assigned" : "jobs"),
     [offset, skip] = useState(0);
   const [job, pick] = useState(null),
@@ -244,7 +251,18 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
       signal,
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (!response.ok) throw Error(String(response.status));
+    if (!response.ok) {
+      // The overview and queue share a recruiter grant. A missing pipeline
+      // can also mean the selected job is no longer assigned.
+      if (
+        recruiter &&
+        !signal?.aborted &&
+        ([401, 403].includes(response.status) ||
+          (response.status === 404 && url.includes("/pipeline?")))
+      )
+        onDenied();
+      throw Error(String(response.status));
+    }
     return response.json();
   }
   useEffect(() => {

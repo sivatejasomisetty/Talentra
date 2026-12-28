@@ -176,7 +176,7 @@ results = []
 for item in json.load(sys.stdin):
     tenant, assigned, days = item["params"]
     session = MagicMock()
-    session.execute.return_value.scalar_one.side_effect = [True, assigned]
+    session.execute.return_value.scalar_one.return_value = "recruiter" if assigned else "tenant_admin"
     session.execute.return_value.mappings.return_value.one.return_value = item["record"]
     results.append(progression(days,session,None,str(tenant)))
 print(json.dumps(results))

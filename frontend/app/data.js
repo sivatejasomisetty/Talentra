@@ -1,5 +1,5 @@
 import { checkAge } from "./job-age.mjs";
-export const validateOverview = (data) => {
+export const validateOverview = (data, expectedRole) => {
   if (
     !data ||
     data.scope !== "tenant" ||
@@ -16,8 +16,17 @@ export const validateOverview = (data) => {
       "The analytics API returned an invalid workspace response.",
     );
   }
+  if (expectedRole !== undefined && data.report_role !== expectedRole)
+    throw Error("Unexpected report role");
+  const assigned = data.report_role === "recruiter";
+  if (
+    assigned &&
+    (data.metrics.registered_candidates !== null ||
+      data.registrations_by_month?.length !== 0)
+  )
+    throw Error("Unexpected workspace affiliation data");
   const countFields = [
-    "registered_candidates",
+    ...(assigned ? [] : ["registered_candidates"]),
     "total_jobs",
     "published_jobs",
     "applications",

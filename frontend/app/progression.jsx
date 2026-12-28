@@ -134,15 +134,19 @@ export default function Progression({ tenant, user, onDenied }) {
       onDenied();
       return;
     }
-    fetch("/api/v1/analytics/progression?days=" + days, {
-      headers: {
-        "X-Tenant-Id": tenant,
-        Authorization: "Bearer " + user.access_token,
+    const role = user.state.intent;
+    fetch(
+      "/api/v1/analytics/progression?" + new URLSearchParams({ days, role }),
+      {
+        headers: {
+          "X-Tenant-Id": tenant,
+          Authorization: "Bearer " + user.access_token,
+        },
+        cache: "no-store",
+        redirect: "error",
+        signal,
       },
-      cache: "no-store",
-      redirect: "error",
-      signal,
-    })
+    )
       .then(async (r) => {
         if (stop.signal.aborted) return;
         if ([401, 403].includes(r.status)) {
@@ -151,6 +155,7 @@ export default function Progression({ tenant, user, onDenied }) {
         }
         if (!r.ok) throw Error();
         const data = await r.json();
+        if (data.report_role !== role) throw Error("Unexpected report role");
         const pairs = rates(data, tenant, days);
         signal.throwIfAborted();
         if (user.expired) {

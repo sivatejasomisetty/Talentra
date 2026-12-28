@@ -5,6 +5,7 @@ production Next build, FastAPI and the actual restricted PostgreSQL login.
 """
 import argparse
 import base64
+import csv
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from getpass import getpass, GetPassWarning
@@ -202,6 +203,31 @@ def identity_route(issuer, origin, key, actor):
     return handler
 
 
+def check_progression_download(page):
+    with page.expect_download() as download:
+        with page.expect_response("**/api/v1/analytics/progression?days=90") as refreshed:
+            page.get_by_role("button", name="Refresh and export CSV").click()
+    report = refreshed.value.json()
+    with download.value.path().open(encoding="utf8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    by_metric = {row["Metric"]: row for row in rows}
+    require(len(rows) == len(by_metric), "Repeated progression metric")
+    require(report["submitted"] == int(by_metric["Submitted"]["Value"]) == 1, "CSV count differs")
+    cutoff = datetime.fromisoformat(report["as_of"])
+    require(all(datetime.fromisoformat(row["Through UTC inclusive"]) == cutoff and
+                datetime.fromisoformat(row["From UTC inclusive"]) == datetime.fromisoformat(report["since"])
+                for row in rows), "CSV cutoff differs")
+    for stage in report["stages"]:
+        for label, field in (("Reached ", "reached"), ("Current ", "current")):
+            require(int(by_metric[label + stage["key"]]["Numerator"]) == stage[field],
+                    "CSV stage count differs")
+    for point in report["speed"]["milestones"]:
+        row = by_metric[f"Join by day {point['day']}"]
+        require(int(row["Numerator"]) == point["joined"] and int(row["Denominator"]) == point["eligible"],
+                "CSV deadline cohort differs")
+    print("Progression export matched the refreshed API window, eight stages and four deadlines", flush=True)
+
+
 def journeys(browser, origin, issuer, key):
     # Billing uses the seeded tenant administrator's existing entitlement.
     # Neither the issuer nor the browser assigns a membership or a role.
@@ -288,6 +314,7 @@ def journeys(browser, origin, issuer, key):
                     require(report.value.json()["submitted"] == 1, "Progression total differs")
                     page.get_by_role("region", name="Hiring speed").wait_for()
                     page.get_by_text("0 h", exact=True).first.wait_for()
+                    check_progression_download(page)
                 if label == "Platform admin":
                     page.get_by_text("Restricted database role", exact=True).wait_for()
                     require(response.json()["restricted"], "Unexpected runtime role")

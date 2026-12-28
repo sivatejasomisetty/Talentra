@@ -138,10 +138,10 @@
       "rules": [
         "BR-003"
       ],
-      "owner": "Placement officer",
+      "owner": "Recruiter",
       "expected": "The result is unavailable and the reason is visible; no zero or invented observation is emitted.",
-      "coverage": "No percentage for an empty scorecard denominator",
-      "remaining": "Verify unavailable reasons in each report and export."
+      "coverage": "Progression distinguishes unavailable observations from measured zero",
+      "remaining": "Verify unavailable reasons in all remaining reports and exports."
     },
     {
       "id": "AC-008",
@@ -152,8 +152,8 @@
       ],
       "owner": "Database operator",
       "expected": "Counts match and cohort, timezone, window, and exclusions are recorded.",
-      "coverage": "Selected synthetic cohort agrees with its CSV",
-      "remaining": "Reconcile every authorised export with scoped SQL at the same cutoff."
+      "coverage": "Five SQL cohorts match the progression response and CSV counts",
+      "remaining": "Reconcile every authorised export with representative tenant data at the same cutoff."
     },
     {
       "id": "AC-009",

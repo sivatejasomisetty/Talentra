@@ -1,11 +1,13 @@
 "use client";
 import { useState, useEffect } from "react";
 import { rates, percent } from "./progression.mjs";
+import { progressionCsv } from "./progression-export.mjs";
 import PostingSpeed from "./posting-speed";
 import "./progression.css";
 
 const number = (n) => n.toLocaleString("en-US");
-const date = (value) => new Date(value).toLocaleString();
+const date = (value) =>
+  new Date(value).toISOString().slice(0, 19).replace("T", " ");
 const hours = (n) =>
   n === null
     ? "Unavailable"
@@ -100,14 +102,38 @@ function CohortSummary({ data }) {
   );
 }
 
-export default function Progression({ tenant, user }) {
-  const [days, period] = useState(90),
-    [request, reload] = useState(0),
+function downloadReport(data, tenant, days) {
+  const file = new Blob([progressionCsv(data, tenant, days)], {
+    type: "text/csv;charset=utf-8",
+  });
+  const anchor = document.createElement("a");
+  anchor.href = URL.createObjectURL(file);
+  anchor.download =
+    "talentra-progression-" +
+    days +
+    "d-" +
+    date(data.as_of).slice(0, 10) +
+    ".csv";
+  try {
+    anchor.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+  }
+}
+
+export default function Progression({ tenant, user, onDenied }) {
+  const [request, reload] = useState({ days: 90 }),
     [result, show] = useState(null);
+  const { days } = request;
   const [selected, choose] = useState(2);
   useEffect(() => {
     const stop = new AbortController();
+    const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(30000)]);
     show(null);
+    if (user.expired) {
+      onDenied();
+      return;
+    }
     fetch("/api/v1/analytics/progression?days=" + days, {
       headers: {
         "X-Tenant-Id": tenant,
@@ -115,21 +141,36 @@ export default function Progression({ tenant, user }) {
       },
       cache: "no-store",
       redirect: "error",
-      signal: stop.signal,
+      signal,
     })
       .then(async (r) => {
+        if (stop.signal.aborted) return;
+        if ([401, 403].includes(r.status)) {
+          onDenied();
+          return;
+        }
         if (!r.ok) throw Error();
         const data = await r.json();
         const pairs = rates(data, tenant, days);
-        if (!stop.signal.aborted)
-          show({ data, pairs, days, tenant, user, request });
+        signal.throwIfAborted();
+        if (user.expired) {
+          onDenied();
+          return;
+        }
+        if (
+          request.exportCsv &&
+          request.tenant === tenant &&
+          request.user === user
+        )
+          downloadReport(data, tenant, days);
+        show({ data, pairs, days, tenant, user, request });
       })
       .catch(() => {
         if (!stop.signal.aborted)
           show({ error: true, days, tenant, user, request });
       });
     return () => stop.abort();
-  }, [tenant, user, days, request]);
+  }, [tenant, user, days, request, onDenied]);
   const current =
     result?.days === days &&
     result.tenant === tenant &&
@@ -137,6 +178,7 @@ export default function Progression({ tenant, user }) {
     result.request === request;
   const data = current && result.data;
   const stage = data && data.stages[selected];
+  const historyAvailable = data && data.submitted > data.missing;
   return (
     <section
       className="workbench progression"
@@ -148,27 +190,41 @@ export default function Progression({ tenant, user }) {
             key={d}
             className="secondary"
             aria-pressed={days === d}
-            onClick={() => period(d)}
+            onClick={() => reload({ days: d })}
           >
             {d} days
           </button>
         ))}
-        <button className="secondary" onClick={() => reload((n) => n + 1)}>
+        <button className="secondary" onClick={() => reload({ days })}>
           Refresh history
         </button>
+        <button
+          className="secondary"
+          disabled={!data}
+          onClick={() => reload({ days, exportCsv: true, tenant, user })}
+        >
+          Refresh and export CSV
+        </button>
       </div>
+      <p className="caption">
+        Export checks access again and updates this view to the same snapshot.
+        The file includes aggregate measures for all stages and posting
+        deadlines.
+      </p>
       {current && result.error ? (
         <p role="alert">
           Could not verify this report. Check your access and try a shorter
           period.
         </p>
       ) : !data ? (
-        <p role="status">Reading status history…</p>
+        <p role="status">
+          {request.exportCsv ? "Verifying export…" : "Reading status history…"}
+        </p>
       ) : (
         <>
           <p>
             {number(data.submitted)} submissions · {date(data.since)} –{" "}
-            {date(data.as_of)}
+            {date(data.as_of)} UTC
           </p>
           <CohortSummary data={data} />
           <PostingSpeed speed={data.speed} postings={data.postings} />
@@ -178,8 +234,11 @@ export default function Progression({ tenant, user }) {
             <>
               {data.missing > 0 && (
                 <p role="status" className="stageWarning">
-                  {number(data.missing)} applications have no events in their
-                  submission window. Stage history may be incomplete.
+                  {number(data.submitted - data.missing)} of{" "}
+                  {number(data.submitted)} submissions have recorded events.
+                  {historyAvailable
+                    ? " Stage arrivals are a recorded minimum. Missing history can affect conversions."
+                    : " Stage arrivals and conversions are unavailable. Current status is still known."}
                 </p>
               )}
               <div className="stageCompare">
@@ -209,7 +268,9 @@ export default function Progression({ tenant, user }) {
                         />
                       </span>
                       <strong>
-                        <span aria-label="Reached">{number(reached)}</span>
+                        <span aria-label="Reached">
+                          {historyAvailable ? number(reached) : "—"}
+                        </span>
                         <span aria-label="Current">{number(current)}</span>
                       </strong>
                     </button>
@@ -217,16 +278,22 @@ export default function Progression({ tenant, user }) {
                 </div>
                 <div className="stageFocus" aria-live="polite">
                   <h3>{stage.key}</h3>
-                  <strong>{percent(stage.reached, data.submitted)}</strong>
-                  <p>
-                    {number(stage.reached)} of {number(data.submitted)}{" "}
-                    applications reached this stage.
-                  </p>
+                  <strong>
+                    {historyAvailable
+                      ? percent(stage.reached, data.submitted)
+                      : "Unavailable"}
+                  </strong>
+                  {historyAvailable && (
+                    <p>
+                      {number(stage.reached)} of {number(data.submitted)}{" "}
+                      applications reached this stage.
+                    </p>
+                  )}
                   <p>
                     {number(stage.current)} currently here ·{" "}
                     {percent(stage.current, data.submitted)}
                   </p>
-                  {stage.current > stage.reached && (
+                  {historyAvailable && stage.current > stage.reached && (
                     <p className="stageWarning">
                       Current count exceeds recorded arrivals. Check event
                       coverage.
@@ -244,7 +311,12 @@ export default function Progression({ tenant, user }) {
                     <h3>{label}</h3>
                     <strong>{percent(numerator, base)}</strong>
                     <p>
-                      {number(numerator)} of {number(base)} progressed
+                      {base
+                        ? number(numerator) +
+                          " of " +
+                          number(base) +
+                          " progressed"
+                        : "No recorded starting stage."}
                     </p>
                     {unpaired > 0 && (
                       <p className="stageWarning">

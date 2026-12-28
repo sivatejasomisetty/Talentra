@@ -12,7 +12,7 @@ import { directoryChoices } from "./directory.mjs";
 import { hiring, roles } from "./login/roles";
 import Categories from "./studio/categories";
 import { Mix, Share } from "./visuals";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { validateOverview } from "./data";
 const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const staffViews = [...hiring, "consultant", "billing_admin"];
@@ -439,7 +439,7 @@ function TeamLinks({ tenant }) {
   );
 }
 
-function Reports({ data, user }) {
+function Reports({ data, user, onDenied }) {
   const [view, setView] = useState("overview");
   useEffect(() => {
     const change = () => {
@@ -501,7 +501,7 @@ function Reports({ data, user }) {
         <Categories key={data.snapshot_at} rows={data.category_months} />
       )}
       {view === "progression" && user ? (
-        <Progression user={user} tenant={data.tenant_id} />
+        <Progression user={user} tenant={data.tenant_id} onDenied={onDenied} />
       ) : (
         <Details data={data} view={view} />
       )}
@@ -634,6 +634,13 @@ export default function Dashboard() {
       .toLowerCase();
     await fetchWorkspace(tenant, user);
   }
+  const clearReport = useCallback(() => {
+    show(null);
+    setDirectory((previous) =>
+      previous ? { status: "denied", items: [] } : null,
+    );
+    say("Could not open this workspace. Check membership and sign-in.");
+  }, []);
   async function fetchWorkspace(tenant, user) {
     show(null);
     loading(true);
@@ -661,10 +668,7 @@ export default function Dashboard() {
       show(body);
       say("");
     } catch {
-      setDirectory((previous) =>
-        previous ? { status: "denied", items: [] } : null,
-      );
-      say("Could not open this workspace. Check membership and sign-in.");
+      clearReport();
     } finally {
       loading(false);
     }
@@ -899,7 +903,12 @@ export default function Dashboard() {
         (intent === "placement_officer" ? (
           <CampusReport key={data.tenant_id} data={data} />
         ) : (
-          <Reports key={data.tenant_id} data={data} user={user} />
+          <Reports
+            key={data.tenant_id}
+            data={data}
+            user={user}
+            onDenied={clearReport}
+          />
         ))}
     </main>
   );

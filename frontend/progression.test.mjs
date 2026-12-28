@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { rates, percent } from "./app/progression.mjs";
+import { progressionCsv } from "./app/progression-export.mjs";
 
 const cohort = () => ({
   tenant_id: "workspace",
@@ -45,6 +46,22 @@ const cohort = () => ({
     ["rejected", 0, 0],
     ["withdrawn", 0, 0],
   ].map(([key, current, reached]) => ({ key, current, reached })),
+});
+
+test("CSV preserves UTC cutoffs and distinguishes missing values from zero", () => {
+  const data = cohort();
+  data.as_of = "2026-04-01T05:30:00.012345+05:30";
+  data.since = "2026-01-01T05:30:00.012345+05:30";
+  data.extra = "private-field";
+  const csv = progressionCsv(data, "workspace", 90);
+  assert.doesNotMatch(csv, /private-field|workspace|undefined|NaN|Infinity/);
+  assert.match(csv, /2026-01-01T00:00:00.012345Z,2026-04-01T00:00:00.012345Z/);
+  assert.match(csv, /Join by day 7,0,percent,0,7,/);
+  assert.match(csv, /Offer to join,62.5,percent,5,8,/);
+  assert.throws(() => progressionCsv(data, "other", 90));
+  assert.throws(() => progressionCsv(data, "workspace", 30));
+  data.offer_to_join = 6;
+  assert.throws(() => progressionCsv(data, "workspace", 90));
 });
 
 test("current status is exclusive and progression uses event denominators", () => {
@@ -136,6 +153,10 @@ test("publication milestones reconcile before display, even when older cohorts s
   rates(report, "workspace", 90);
   report.since = "2026-03-02T00:00:00Z";
   assert.throws(() => rates(report, "workspace", 30));
-  Object.assign(report.speed.milestones[3], { eligible: 0, applied: 0, joined: 0 });
+  Object.assign(report.speed.milestones[3], {
+    eligible: 0,
+    applied: 0,
+    joined: 0,
+  });
   rates(report, "workspace", 30);
 });

@@ -4,6 +4,9 @@ Reviewed 23 December 2026 against revision b582867, the team pending list, [acce
 
 ## Isolated V031 verification · 28 December
 
+- [x] Compare the [signed-in progression export](qa_v031.md#progression-export) to the fresh restricted API report. Cover five inline SQL cohorts and exercise blocked and mismatched downloads using browser fixtures.
+- [ ] Repeat the export on an approved staging tenant after revoking an active assignment. Reconcile each remaining export against authorised SQL with the same cutoff.
+
 - [x] Run the [browser-to-database workflow](qa_v031.md#browser-to-postgresql) with a simulated identity service, Next.js, FastAPI and restricted PostgreSQL. Verify ten role views, three denied requests, sign-out and fixture cleanup.
 
 - [x] Verify [first application and first join per posting](qa_v031.md#hiring-speed-follow-up--28-december) in the recruiter and employer fixture. Exercise the 7, 14, 30 and 60 day deadlines.

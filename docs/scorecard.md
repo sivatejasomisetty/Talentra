@@ -13,7 +13,7 @@ These are evidence-based working artifacts, not independent jury sign-off.
 
 **28 Dec 2026 · [Isolated V031 verification](qa_v031.md).** All 31 migrations applied and replayed cleanly. The demo passed 14 SQL scripts and seven two-session rollback cases. A restricted API login using locally signed test identities lost recruiter access on the first request after role revocation. The scale figures below come from a separate capture.
 
-**[Browser access test](../frontend/app/evidence/browser-qa.json) · 28 Dec 2026 at 10:52 UTC.** Ten role views opened and three unauthorized requests returned 403 through Next.js, FastAPI and PostgreSQL. Eight demo accounts used a simulated identity provider. External sign-in remains open.
+**[Browser access test](../frontend/app/evidence/browser-qa.json) · 28 Dec 2026 at 18:08 UTC.** Ten role views opened and three unauthorized requests returned 403 through Next.js, FastAPI and PostgreSQL. Eight demo accounts used a simulated identity provider. External sign-in remains open.
 
 **[Offline archive check](database_handoff.md#offline-category-check) · V024.** All 1,752 daily source and status counts matched. The dump contained 99 table data blocks. The [category extract](../frontend/app/studio/archive.json) reconciles by month, source and status. Restore time and restored permissions remain unverified.
 

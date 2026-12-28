@@ -70,12 +70,16 @@ const sql = query
   .replaceAll(":days", "$3::int");
 
 async function main() {
+  const { progressionCsv } =
+    await import("../../frontend/app/progression-export.mjs");
+  const records = [];
   const db = new PGlite();
   try {
     await db.exec("BEGIN READ ONLY");
     const check = async (params, expected) => {
       const { rows } = await db.query(sql, params);
       assert.equal(rows.length, 1);
+      records.push({ params, record: rows[0] });
       for (const [key, value] of Object.entries(expected))
         assert.deepEqual(rows[0][key], value, key);
     };
@@ -157,6 +161,79 @@ async function main() {
       },
     });
     await db.exec("ROLLBACK");
+    // Exercise the application's actual projection with the SQL result rows.
+    // The session supplies fixture authorization only, never a database URL.
+    const reports = JSON.parse(
+      execFileSync(
+        process.argv[2] || "python",
+        [
+          "-c",
+          `
+import json, sys
+from unittest.mock import MagicMock
+from app.api.v1.analytics import progression
+results = []
+for item in json.load(sys.stdin):
+    tenant, assigned, days = item["params"]
+    session = MagicMock()
+    session.execute.return_value.scalar_one.side_effect = [True, assigned]
+    session.execute.return_value.mappings.return_value.one.return_value = item["record"]
+    results.append(progression(days,session,None,str(tenant)))
+print(json.dumps(results))
+`,
+        ],
+        {
+          input: JSON.stringify(records),
+          cwd: path.resolve(__dirname, ".."),
+          encoding: "utf8",
+        },
+      ),
+    );
+    for (const [index, report] of reports.entries()) {
+      const {
+        params: [tenant, , days],
+        record,
+      } = records[index];
+      const lines = progressionCsv(report, String(tenant), days)
+        .trimEnd()
+        .split("\r\n")
+        .slice(1);
+      const values = new Map(
+        lines.map((line) => {
+          const fields = line.split(",");
+          assert.equal(fields.length, 9);
+          return [fields[3], fields];
+        }),
+      );
+      assert.equal(values.size, lines.length);
+      assert.equal(+values.get("Submitted")[4], record.submitted);
+      assert.equal(+values.get("Current joined")[6], record.current_joined);
+      assert.equal(+values.get("Reached joined")[6], record.reached_joined);
+      assert.equal(+values.get("Offer to join")[6], record.offer_to_join);
+      assert.equal(+values.get("Offer to join")[7], record.reached_offered);
+      assert.equal(
+        values.get("Median to first change")[4],
+        String(record.median_hours ?? ""),
+      );
+      assert.equal(
+        values.get("Reached joined")[4] === "",
+        record.missing === record.submitted,
+      );
+      for (const { day, eligible, joined } of record.speed.milestones) {
+        const fields = values.get("Join by day " + day);
+        assert.equal(
+          fields[4],
+          eligible ? String((100 * joined) / eligible) : "",
+        );
+        assert.deepEqual(fields.slice(6, 8), [
+          String(joined),
+          String(eligible),
+        ]);
+      }
+    }
+    console.log(
+      "Five SQL cohorts matched the API projection and aggregate CSV.",
+    );
     console.log("Progression SQL passed 5 read-only inline cohorts in PGlite.");
   } finally {
     await db.close();

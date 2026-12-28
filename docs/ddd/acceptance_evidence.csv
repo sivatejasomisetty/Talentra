@@ -5,8 +5,8 @@ AC-003,FR-002,G3,STK-013,scripts/verify_browser_qa.py,Three denied requests thro
 AC-004,FR-002,G3,STK-004,tests/assignment_revocation.sql,Assigned recruiter loses access after removal,Check revocation across two open sessions on staging.
 AC-005,FR-003,G5,STK-005,benchmarks/qa_hiring.py,Isolated demo comparisons for recruiter and employer measures,Reconcile all drill-downs with two active tenants.
 AC-006,FR-003,G5,STK-004,backend/tests/hiring.cjs,Denied requests and malformed reports in the browser fixture,Repeat with an interrupted API response and an expired external identity.
-AC-007,FR-004,G5,STK-006,frontend/scorecard.test.mjs,No percentage for an empty scorecard denominator,Verify unavailable reasons in each report and export.
-AC-008,FR-004,G5,STK-014,backend/tests/studio.cjs,Selected synthetic cohort agrees with its CSV,Reconcile every authorised export with scoped SQL at the same cutoff.
+AC-007,FR-004,G5,STK-004,frontend/progression.test.mjs,Progression distinguishes unavailable observations from measured zero,Verify unavailable reasons in all remaining reports and exports.
+AC-008,FR-004,G5,STK-014,backend/tests/progression-sql.cjs,Five SQL cohorts match the progression response and CSV counts,Reconcile every authorised export with representative tenant data at the same cutoff.
 AC-009,FR-005,G1,STK-001,backend/tests/home.cjs,Homepage separates dated index observations from benchmark counts,Obtain editorial review for the next dated edition.
 AC-010,FR-006,G4,STK-013,docs/ddd/competitor_coverage.csv,Only public research references are documented,Review field rights and test refusal before enabling a provider adapter.
 AC-011,FR-006,G4,STK-012,,No authorised external batch fixture,Prove rejection reasons and duplicate-free replay on an approved sandbox.

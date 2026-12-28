@@ -37,6 +37,11 @@ const origin = "http://127.0.0.1:" + port,
     const p = await b.newPage({ viewport: { width: 390, height: 890 } });
     p.setDefaultTimeout(15000);
     const errors = [];
+    let progressionRequests = 0,
+      blockHistory = false,
+      corruptHistory = false;
+    const exports = [];
+    p.on("download", (file) => exports.push(file.suggestedFilename()));
     p.on("pageerror", (e) => errors.push(e.name));
     p.on("dialog", (d) => d.accept());
     const tenant = previewData.tenant_id,
@@ -533,12 +538,14 @@ const origin = "http://127.0.0.1:" + port,
         );
       }
       if (path === "/analytics/progression") {
+        progressionRequests++;
+        if (blockHistory) return send({}, 403);
         const days = Number(u.searchParams.get("days"));
         const as_of = new Date("2026-04-01T00:00:00Z");
         const full = days === 90;
         const unknown = days === 10;
         return send({
-          tenant_id: tenant,
+          tenant_id: corruptHistory ? otherTenant : tenant,
           as_of,
           since: new Date(+as_of - days * 86400000),
           submitted: full ? 100 : Number(unknown),
@@ -1076,6 +1083,32 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByText("20 currently here · 20%").waitFor();
     await p.locator(".stageRow").filter({ hasText: "offered" }).click();
     await p.getByText("8 of 100 applications reached this stage.").waitFor();
+    const exportReport = p.getByRole("button", {
+      name: "Refresh and export CSV",
+    });
+    const priorRequests = progressionRequests;
+    const download = p.waitForEvent("download");
+    await exportReport.click();
+    const file = await download;
+    assert.equal(progressionRequests, priorRequests + 1);
+    const csv = await require("node:fs/promises").readFile(
+      await file.path(),
+      "utf8",
+    );
+    assert.match(csv, /Offer to join,62.5,percent,5,8,/);
+    assert.match(csv, /Join by day 14,16\.66\d+,percent,1,6,/);
+    assert.match(
+      csv,
+      /Applications per posting,8.75,applications per job,70,8,/,
+    );
+    assert.equal(csv.includes(tenant), false);
+    assert.equal(exports.length, 1);
+    corruptHistory = true;
+    await exportReport.click();
+    await p.getByText("Could not verify this report.").waitFor();
+    assert.equal(await exportReport.isDisabled(), true);
+    assert.equal(await p.locator(".cohortSummary").count(), 0);
+    corruptHistory = false;
     assert.ok(
       await p.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -1096,6 +1129,13 @@ const origin = "http://127.0.0.1:" + port,
       .click();
     await p.getByText("First change unknown for 1").waitFor();
     await p
+      .getByText(/Stage arrivals and conversions are unavailable/)
+      .waitFor();
+    assert.equal(
+      await p.locator(".stageFocus strong").textContent(),
+      "Unavailable",
+    );
+    await p
       .locator(".progression")
       .getByText("365 days", { exact: true })
       .click();
@@ -1113,6 +1153,23 @@ const origin = "http://127.0.0.1:" + port,
       0,
     );
     revokeAccess = false;
+    await login("Workspace admin");
+    await picker.selectOption(tenant);
+    await p.getByRole("link", { name: "Progression", exact: true }).click();
+    await p.getByText("62.5%", { exact: true }).waitFor();
+    blockHistory = true;
+    await exportReport.click();
+    await p.getByText(/Could not open this workspace/).waitFor();
+    assert.equal(await p.locator(".progression, .feature").count(), 0);
+    assert.equal(
+      await p.getByText("Nila Analytics", { exact: true }).count(),
+      0,
+    );
+    assert.equal(exports.length, 1);
+    blockHistory = false;
+    console.log(
+      "Progression export reconciled. Denied and mismatched reports produced no download.",
+    );
     await login("Placement officer");
     await p.getByText(/No active workspace for this role/).waitFor();
     deniedDirectory = true;

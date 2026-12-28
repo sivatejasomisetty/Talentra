@@ -122,6 +122,10 @@ The response is uncached and projects only `available` and a sorted `workspaces`
 
 ## Hiring progression
 
+**Refresh and export CSV** requests a new authorised snapshot for the selected period. The chart and download use the same response. A missing permission clears the workspace report. An invalid tenant, inconsistent counts, a timeout or an interrupted request produces no file. Refetching can change a rolling cohort, so compare values at the exact UTC cutoff in the file.
+
+The export contains aggregate counts, rates, elapsed hours, inclusion rules and denominators. It excludes tenant identifiers, account data and individual applications. Treat the downloaded aggregate as workspace data. The file includes all stages and deadlines regardless of which chart bar is selected. A blank value has a reason in the Note column. An observed zero stays numeric. When every submission lacks recorded history, the report withholds arrival rates and still displays current status. With partial history, arrival percentages use all submissions and represent recorded minima.
+
 In a signed-in hiring report, select **Progression** to load `GET /api/v1/analytics/progression?days=90`. The report reads only the selected workspace's visible jobs and applications. The same assignment restrictions apply as on the overview. The clock is the PostgreSQL transaction timestamp. Each day spans 24 hours. The default view covers 90 days, with 10, 30 and 365 day alternatives.
 
 - The denominator is submissions in the selected window. A person who applied to two jobs contributes two applications.

@@ -18,6 +18,12 @@ The API-backed website has ten role selections. Students can use candidate workf
 - [x] Implement the gig decision views, capacity and currency reports, provider queue and reconciliation functions. Browser verification uses simulated responses.
 - [ ] Confirm whether to instrument offer acceptance and employment retention separately before promising these metrics.
 
+## Role demonstrations · 28 December
+
+- [x] Link worker and employer samples. Verify schedule conflicts, cancellation, provider amounts, capacity and reset. [Release run for a1840a0](https://github.com/sivatejasomisetty/Talentra/actions/runs/52214496703).
+- [x] Add current-stage counts and a seven-day filter to the assigned-job queue. Test invalid totals, stale decisions, stage updates and filtered pages with simulated traffic.
+- [ ] Run the pipeline against a large authorized job. Check the same applicant under assigned, blocked and revoked recruiter access. Measure statement time, temporary disk usage and page latency under RLS.
+
 ## Verification update · 26 December
 
 Use the [local operator command](gate_review.md) to collect evidence. The two-session rollback checks, licence limits, mart reconciliation, query plan comparison, storage sizes and scale checks are implemented. Live execution remains pending until a dated local report is available. The historical load is partial. Leave the benchmark read-only until the owner approves resumption.
@@ -45,7 +51,8 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 
 ### Documentation and judging
 
-- [ ] Reconcile stale statuses in the README, compliance report and matrix. Repair CSV rows with unquoted commas. Link each result to a test or artifact with database, revision and date.
+- [x] Separate current release evidence from the historical compliance report. The acceptance matrix parses as five fields per row and the presentation KPI register as eleven fields per row.
+- [ ] Link live results to the exact database, revision and date. Keep those results separate from simulated release checks.
 - [ ] Audit V001–V029 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.
 - [ ] Confirm missing KPI and recovery targets, the meaning of “minimum 7”, and outstanding policy decisions with organisers. Rehearse the 5–7 minute demo.
 

@@ -5,12 +5,15 @@ import { Wordmark } from "../report-header";
 import PlacementDemo from "./placement-demo.jsx";
 import GigDemo from "./gig-demo.jsx";
 import { changeSchedule, initialSchedule } from "./gig-demo.mjs";
+import HiringDemo from "./hiring-demo.jsx";
+import { changeHiring, initialHiring } from "./hiring-demo.mjs";
 import "./signin.css";
 
 export default function Login({ demo = false, start, ready, message }) {
   const [role, choose] = useState("recruiter"),
     [active, open] = useState(false);
   const [touch, feedback] = useState(false);
+  const [jobs, review] = useReducer(changeHiring, initialHiring);
   const [sharing, change] = useState(false);
   const [schedule, dispatch] = useReducer(changeSchedule, initialSchedule);
   const [locked, lock] = useState(null),
@@ -91,6 +94,7 @@ export default function Login({ demo = false, start, ready, message }) {
             className="secondary"
             onClick={() => {
               change(false);
+              review({ type: "reset" });
               dispatch({ action: "reset" });
               switchTo(role);
             }}
@@ -122,7 +126,15 @@ export default function Login({ demo = false, start, ready, message }) {
               switchTo={switchTo}
             />
           )}
-          {role !== "gig_worker" && (
+          {demo && ["candidate", "recruiter"].includes(role) && (
+            <HiringDemo
+              candidate={role === "candidate"}
+              jobs={jobs}
+              dispatch={review}
+              switchTo={switchTo}
+            />
+          )}
+          {!["gig_worker", "recruiter"].includes(role) && (
             <div className="deskBody">
               <div>
                 <h2>{title}</h2>
@@ -137,9 +149,6 @@ export default function Login({ demo = false, start, ready, message }) {
                 ))}
                 {role === "platform_admin" && (
                   <a href="/benchmark">Open benchmark checks →</a>
-                )}
-                {role === "recruiter" && (
-                  <a href="/studio">Explore simulated applications →</a>
                 )}
               </div>
             </div>

@@ -1,4 +1,4 @@
-# Talentra delivery review · 26 December 2026
+# Talentra delivery review · 28 December 2026
 
 Gate 2 remains open. This review supersedes earlier milestone status estimates. Use the [acceptance matrix](acceptance_matrix.csv) for individual exceptions.
 
@@ -18,7 +18,7 @@ Run the release check from the project root.
 python scripts/verify_release.py
 ```
 
-The runner exercises the repository, backend and frontend tests. It checks the reviewed aggregate file, builds the public and authenticated sites in separate temporary directories, verifies the exact API rewrite list, opens the public routes and runs all ten role views at mobile size. The public checks include an in-memory campus consent walkthrough and a separate password-protected run with a temporary random value. The temporary Next servers use loopback and stop after each check. The runner leaves the developer's active build and local benchmark captures alone.
+The runner exercises the repository, backend and frontend tests. It checks the reviewed aggregate file, builds the public and authenticated sites in separate temporary directories, verifies the exact API rewrite list, opens the public routes and runs all ten role views at mobile size. The public checks include in-memory placement, shift and hiring walkthroughs and a separate password-protected run with a temporary random value. The temporary Next servers use loopback and stop after each check. The runner leaves the developer's active build and local benchmark captures alone.
 
 Authentication tests verify signed tokens against a temporary local public-key endpoint. They simulate database results. Browser tests simulate the identity provider and application API. The live database readiness test is deliberately skipped in this command. Use the separate QA checks below and a staging login for integration evidence.
 
@@ -78,7 +78,7 @@ On the disposable QA fixture, [two-session checks](../benchmarks/qa_contention.p
 
 | Phase and backlog | Implementation | Evidence still needed |
 | --- | --- | --- |
-| 1 · B1–B23 | PostgreSQL, canonical candidate, jobs and applications in V001–V003. [Architecture](architecture.md), [dictionary](data_dictionary.md) and [decisions](decision_log.md) | Team review of entity coverage, identifiers, nullability and PII. Reconcile historical ChartDB export with V026. |
+| 1 · B1–B23 | PostgreSQL, canonical candidate, jobs and applications in V001–V003. [Architecture](architecture.md), [dictionary](data_dictionary.md) and [decisions](decision_log.md) | Team review of entity coverage, identifiers, nullability and PII. Reconcile the historical ChartDB export with the current approved schema. |
 | 2 · B24–B35 | Tenant and organisation membership, assignment policy, gig exclusions and acceptance workflows. [Overlap test](../tests/gig_overlap_test.sql) | Independent simultaneous capacity and conflict attempts. Review revocation evidence. |
 | 3 · B36–B47 | Sourcing V003, licensing and billing V005, subsequent security and workflow fixes. [Integrity checks](../tests/concurrency_and_integrity.sql) | Concurrent seat, device, wallet and period tests. Consultant denial and consent evidence. |
 | 4 · B48–B59 | V006 notifications, V025 identity, V026 private application mart with observed job versions. [Analytics walkthrough](analytics_showcase.md) | Confirm omitted Section 8 list. Verify live event facts and scheduled refresh, document omissions and obtain Gate 1 review. |

@@ -1,6 +1,17 @@
 # Docket Rule Compliance and Milestone Evidence
 
-See the [26 December review](gate_review.md) for the latest evidence and open gates. This earlier register is historical.
+## Current evidence on 28 December 2026
+
+Gate 2 remains open. Use the [delivery review](gate_review.md) and [acceptance matrix](acceptance_matrix.csv) for current status. The original 21 December review below preserves the team's earlier assessment.
+
+| Area | Superseding evidence | Verification still needed |
+| --- | --- | --- |
+| Schema and currency | The repository reaches V029. V024 added a required wallet ledger currency and a composite wallet and currency foreign key. The historical ERD ends at V019. | Compare the intended database ledger with the ordered migrations. Refresh the ERD and field classifications from an approved target. |
+| Reporting | V026 defines the private application mart. The operational dashboard queries tenant-scoped aggregates. | Run current mart reconciliation and validate the refresh schedule and late changes. |
+| Workflow and access | [Release 86f5703](https://github.com/sivatejasomisetty/Talentra/actions/runs/52143685086) exercises placement sharing and screening. [Release 40fa078](https://github.com/sivatejasomisetty/Talentra/actions/runs/52145865376) adds gig decisions and [a1840a0](https://github.com/sivatejasomisetty/Talentra/actions/runs/52214496703) covers the linked public gig samples. These checks use simulated identities and API responses. | Run the rollback and contention suite on the matching approved PostgreSQL version. Verify external identity and provider delivery independently. |
+| Scale and recovery | The [saved partial benchmark](benchmark_results.md#december-22-2026-partial-laptop-benchmark) reports 3.1 million applications and 12 query distributions. The team produced a partial transfer archive. | Verify the restored counts and access rules, full scale, final grants, representative plans and recovery time. |
+
+## Historical baseline on 21 December 2026
 
 Status reviewed against the checked-in source on 2026-12-21. This is a static repository review only: no live Neon branch, verified local migration ledger, runtime grants, database tests, large seed, or backup/restore run was inspected or executed. A script or test existing in Git is not a passing result.
 

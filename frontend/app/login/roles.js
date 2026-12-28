@@ -4,8 +4,7 @@ export const roles = [
     "candidate",
     "Candidate",
     "Review applications and upcoming interviews.",
-    "Applications",
-    ["Frontend engineer", "Interview"],
+    "Other applications",
     ["Product analyst", "Screening"],
     ["UX researcher", "Applied"],
   ],
@@ -22,8 +21,6 @@ export const roles = [
     "Recruiter",
     "Follow applications for your assigned jobs.",
     "Assigned jobs",
-    ["Frontend engineer", "128 applications"],
-    ["Data analyst", "86 applications"],
   ],
   [
     "gig_worker",

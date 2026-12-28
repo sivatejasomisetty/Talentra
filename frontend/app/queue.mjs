@@ -1,3 +1,11 @@
+export const actions = {
+  applied: ["screening", "shortlisted", "rejected"],
+  screening: ["shortlisted", "interview", "rejected"],
+  shortlisted: ["interview", "rejected"],
+  interview: ["offered", "rejected"],
+  offered: ["joined", "rejected"],
+};
+
 export const stages = [
   "applied",
   "screening",

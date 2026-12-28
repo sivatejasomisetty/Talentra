@@ -98,10 +98,56 @@ const assert = require("node:assert/strict");
     await open();
     await page.getByText("4 hours reserved.", { exact: true }).waitFor();
     await click("Sign out");
+    page.on("dialog", (dialog) => dialog.accept());
+    await click("Recruiter");
+    await open();
+    await page.getByText("128 visible applications").waitFor();
+    await click("Next");
+    await page.getByText(/Page 2 of 6/).waitFor();
+    await click("Data analyst");
+    await page.getByText("86 visible applications").waitFor();
+    await click("Frontend engineer");
+    const queue = page.getByRole("region", {
+      name: "Visible applications by current stage",
+    });
+    await queue.getByRole("button", { name: /interview.*9/i }).click();
+    await page.getByLabel("Next stage for FE-001").selectOption("offered");
+    await page
+      .getByRole("article", { name: "FE-001" })
+      .getByText("Update")
+      .click();
+    await page.getByText("FE-001 moved to offered.").waitFor();
+    await queue.getByText(/8 matching.*interview/i).waitFor();
+    await click("Switch to Candidate sample →");
+    await open();
+    await page
+      .getByRole("article", { name: "My Frontend engineer application" })
+      .getByText("offered")
+      .waitFor();
+    assert.equal(
+      await page.getByLabel("Sample hiring").locator("select").count(),
+      0,
+    );
+    await click("Withdraw application");
+    await click("Switch to Recruiter sample →");
+    await open();
+    await queue.getByRole("button", { name: /withdrawn.*6/i }).click();
+    const withdrawn = page.getByRole("article", { name: "FE-001" });
+    await withdrawn.getByText("withdrawn").waitFor();
+    assert.equal(await withdrawn.locator("select").count(), 0);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await click("Sign out");
+    await open();
+    await queue.getByRole("button", { name: /interview.*9/i }).waitFor();
+    await click("Sign out");
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, []);
     console.log(
-      "Placement sharing, gig reservations, cancellation, conflict and reset passed without API traffic",
+      "Placement consent, gig scheduling and linked recruiter and candidate samples passed without API traffic",
     );
   } finally {
     await browser.close();

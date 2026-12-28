@@ -10,6 +10,15 @@ Open **Analytics** at `/insights`. The 50 IDs follow the [presentation register]
 4. Choose Financial, then Net collections. Reconcile gross payments less refunds and export the filtered CSV. The amount measures cash flow. Revenue recognition needs separate accounting rules.
 5. Open calculation notes to review the proposed source and outstanding evidence for any KPI. Use the benchmark link for the separate measured synthetic database capture.
 
+## Follow a hiring decision across two public samples
+
+Open **Recruiter** at `/login` on the public build. The two synthetic jobs have 128 and 86 applications. These records live only in the tab.
+
+1. Choose **Frontend engineer** and filter to **Interview**. Move application FE-001 to Offered. Interview drops from nine to eight. Offered rises from five to six. The total stays at 128.
+2. Switch to **Candidate** and open the sample. FE-001 now shows Offered. Withdraw the application.
+3. Switch back to **Recruiter**. Choose Withdrawn and find FE-001. There is no further stage action. Sign out to reset the sample.
+4. In a fresh sample, choose Offered and move one record to Joined. The last open position fills and Joined becomes unavailable on the remaining offers.
+
 ## Review a recruiter's live queue
 
 In the API-backed site, open **Recruiter**, load an authorized workspace and choose **Review applications** on an assigned job. Select a stage bar to see its applications. **Applied 7+ days ago** focuses on records still in Applied at least 168 hours after submission. A record that moves into Screening leaves that group. **All stages** restores the full visible job queue. Refresh checks access again.

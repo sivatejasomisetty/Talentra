@@ -132,6 +132,12 @@ The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migration
 
 [Gig decisions and provider earnings](docs/backend_integration.md#gig-decisions-and-provider-earnings) describes which actions require V029 and how a pending cancellation affects capacity. A separate provider adapter and approved database verification are still required.
 
+### Interactive role walkthrough
+
+On the public build, open `/login` and start with **Recruiter** or **Gig worker**. Use the in-page role switch to follow an application to the candidate or a shift to the employer. The examples are synthetic, run in one tab and reset on sign-out. The [walkthrough](docs/analytics_showcase.md) lists the expected counts and blocked actions.
+
+On the API-backed build, the assigned recruiter can filter the current queue by stage or find applications still in Applied after seven days. The [pipeline endpoint](docs/backend_integration.md#recruiter-pipeline) returns job-scoped counts and the selected page together. Deploy the matching API before the frontend.
+
 ### Screening workflow
 
 In the authenticated hiring desk, a workspace administrator with a verified employer and mapped recruiter can add, reorder and preview questions before publishing. A job can have up to 20 new questions in this editor. Candidates answer in the application form. An assigned recruiter can use **Review responses** to see the cover note and answers after a fresh permission check. Reviews are audited. The screen closes after two minutes.

@@ -2,15 +2,8 @@
 import { useEffect, useState } from "react";
 import "./hiring.css";
 import { QueueBreakdown } from "./queue.jsx";
-import { validateQueue } from "./queue.mjs";
+import { actions, validateQueue } from "./queue.mjs";
 
-const actions = {
-  applied: ["screening", "shortlisted", "rejected"],
-  screening: ["shortlisted", "interview", "rejected"],
-  shortlisted: ["interview", "rejected"],
-  interview: ["offered", "rejected"],
-  offered: ["joined", "rejected"],
-};
 const day = (value) =>
   new Date(value).toLocaleDateString("en-GB", {
     dateStyle: "medium",

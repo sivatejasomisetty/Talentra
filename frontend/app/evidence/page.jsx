@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import snapshot from "../benchmark/results.json";
+import archive from "../studio/archive.json";
 import { project } from "./data.mjs";
 import { comparison, historical } from "./trial.mjs";
 import Review from "./review";
@@ -34,10 +35,10 @@ export default async function Evidence() {
   }
   try {
     if (enabled) raw = await local("field.json");
-    report = project(raw, snapshot);
+    report = project(raw, snapshot, archive);
   } catch {
     warning = true;
-    report = project(null, snapshot);
+    report = project(null, snapshot, archive);
   }
   return (
     <Review

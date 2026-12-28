@@ -5,6 +5,27 @@ import { project } from "./app/evidence/data.mjs";
 const snapshot = JSON.parse(
   readFileSync(new URL("./app/benchmark/results.json", import.meta.url)),
 );
+test("only matching category data enables family comparisons", () => {
+  const archive = JSON.parse(
+    readFileSync(new URL("./app/studio/archive.json", import.meta.url)),
+  );
+  const market = project(null, snapshot, archive).market;
+  assert.equal(market.jobs.Software, 20000);
+  assert.equal(
+    market.rows
+      .filter((r) => r[0] === "Software")
+      .reduce((n, r) => n + r[4], 0),
+    10000,
+  );
+  const fallback = { "All jobs": snapshot.jobs };
+  assert.deepEqual(
+    project(null, snapshot, { ...archive, at: "stale" }).market.jobs,
+    fallback,
+  );
+  archive.rows[0][6]++;
+  archive.rows[1][6]--;
+  assert.deepEqual(project(null, snapshot, archive).market.jobs, fallback);
+});
 function capture() {
   return {
     run: "20261226T120000Z",

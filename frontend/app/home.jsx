@@ -322,11 +322,12 @@ export default function Home({ connected }) {
         <div>
           <h3>Sample analytics</h3>
           <a href="/simulation">Hiring overview</a>
-          <a href="/studio">Job categories</a>
+          <a href="/studio?view=simulation">Job categories</a>
           <a href="/insights">KPI explorer</a>
         </div>
         <div>
           <h3>Engineering</h3>
+          <a href="/studio">Job families by source</a>
           <a href="/benchmark">Synthetic benchmark</a>
           <a href="/evidence">Evidence &amp; scorecard</a>
           <a href="/studio?view=schema">Schema explorer</a>

@@ -44,6 +44,7 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 
 ### Scale and recovery
 
+- [x] [Reconcile the partial archive offline](database_handoff.md#offline-category-check). All 1,752 UTC counts matched the dashboard. The website separates measured synthetic job families, staffing categories and employment types from the seven-category simulation.
 - [ ] Have one maintainer follow the [handoff guide](database_handoff.md) on an approved fresh destination. Record restore time, count checks, schema version, roles, RLS and API smoke results. The 3.1M archive passed digest and listing checks. It has zero final benchmark visibility grants.
 - [ ] When approved, resume the original local benchmark after prefix verification. The last snapshot has 1M profiles, 100k jobs and 3.1M applications. Finish 1.9M applications and verify 1,000 grants. Regenerate all reports and take a new full backup.
 - [x] Add a [paired Q05 comparison](gate_review.md#recruiter-job-counts) with result reconciliation, alternating runs and buffer summaries. Test the reporting logic with synthetic fixtures.

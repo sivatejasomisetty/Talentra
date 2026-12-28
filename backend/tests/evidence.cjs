@@ -21,7 +21,11 @@ const assert = require("node:assert/strict");
       ),
     });
     await p.getByLabel("Heatmap measure").selectOption("4");
-    await p.locator("td button").first().click();
+    await p.getByLabel("Job family").selectOption("Software");
+    await p.getByText("Software applications", { exact: true }).waitFor();
+    const sources = p.getByRole("table", { name: "Application sources by month" });
+    assert.equal(await sources.locator("tbody tr").count(), 5);
+    await sources.locator("td button").first().click();
     assert.match(
       await p.locator(".scaleCaption strong").textContent(),
       /joined/,

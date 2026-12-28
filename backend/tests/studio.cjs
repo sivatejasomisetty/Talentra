@@ -32,6 +32,44 @@ const fs = require("node:fs/promises");
     await sharedHeader("Job categories");
     if (process.env.STUDIO_PATH)
       await p.screenshot({ path: process.env.STUDIO_PATH });
+    const count = p.locator(".archiveCount");
+    assert.equal(await count.textContent(), "3,100,000");
+    assert.equal(await p.locator(".archiveLine button").count(), 25);
+    const software = p.getByRole("button", { name: /Software · campus/ });
+    await software.press("Enter");
+    assert.equal(await count.textContent(), "200,000");
+    await p.getByLabel("Compare counts").selectOption("joined");
+    assert.equal(await count.textContent(), "10,000");
+    await p.getByRole("combobox", { name: "Submission month" }).selectOption("2026-02");
+    assert.equal(await count.textContent(), "685");
+    const csv = p.waitForEvent("download");
+    await p.getByText("Export CSV", { exact: false }).click();
+    const file = await fs.readFile(await (await csv).path(), "utf8");
+    assert.match(file, /V024,2026-02,Software,campus,\d+,685$/);
+    await p.getByLabel("Group jobs by").selectOption("1");
+    assert.equal(await p.locator(".archiveLine button").count(), 15);
+    assert.equal(
+      await p.locator(".archiveLine button[aria-pressed=true]").count(),
+      0,
+    );
+    await p.getByLabel("Group jobs by").selectOption("2");
+    await p.getByRole("button", { name: /Temporary · direct/ }).click();
+    assert.equal(await count.textContent(), "0");
+    await p.getByRole("button", { name: "Reset", exact: true }).click();
+    assert.equal(await count.textContent(), "3,100,000");
+    await p.setViewportSize({ width: 390, height: 820 });
+    assert.equal(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+      390,
+    );
+    if (process.env.STUDIO_MOBILE_PATH)
+      await p.screenshot({
+        path: process.env.STUDIO_MOBILE_PATH,
+        fullPage: true,
+      });
+    await p.getByRole("link", { name: /seven-category simulation/ }).click();
+    await p.locator(".catStats").waitFor();
+    await p.setViewportSize({ width: 1400, height: 900 });
     const totals = () =>
       p
         .locator(".catStats strong")

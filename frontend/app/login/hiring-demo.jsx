@@ -178,7 +178,7 @@ export default function HiringDemo({ candidate, jobs, dispatch, switchTo }) {
                   </button>
                 </div>
               )}
-              <a href="/studio">Explore simulated applications →</a>
+              <a href="/studio?view=simulation">Explore simulated applications →</a>
             </>
           )}
         </>

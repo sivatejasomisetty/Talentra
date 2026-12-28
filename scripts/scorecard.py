@@ -149,6 +149,33 @@ def browser_evidence(report):
     return stamp.strftime("%d %b %Y at %H:%M UTC")
 
 
+def archive_evidence(release, archive):
+    from collections import Counter
+    monthly, expected = Counter(), Counter()
+    for day, source, status, count in release["cells"]:
+        expected[day[:7], source, status] += count
+    jobs = {tuple(row[:3]): row[3] for row in archive["jobs"]}
+    if (archive["at"] != release["at"] or archive["checkedCells"] != len(release["cells"])
+            or len(jobs) != len(archive["jobs"]) or sum(jobs.values()) != release["jobs"]
+            or any(type(n) is not int or n <= 0 for n in jobs.values())):
+        raise ValueError("Archive and benchmark captures differ")
+    seen = set()
+    for month, family, staffing, employment, source, status, count in archive["rows"]:
+        key = month, family, staffing, employment, source, status
+        if (key in seen or (family, staffing, employment) not in jobs
+                or type(count) is not int or count <= 0):
+            raise ValueError("Invalid category aggregate")
+        seen.add(key)
+        monthly[month, source, status] += count
+    if monthly != expected:
+        raise ValueError("Category source and status counts differ from benchmark")
+    return (f"**[Offline archive check](database_handoff.md#offline-category-check) · {archive['version']}.** "
+            f"All {archive['checkedCells']:,} daily source and status counts matched. "
+            f"The dump contained {archive['tables']} table data blocks. "
+            "The [category extract](../frontend/app/studio/archive.json) reconciles by month, source and status. "
+            "Restore time and restored permissions remain unverified.")
+
+
 def scorecard(data):
     browser_at = browser_evidence(json.loads((WEB / "browser-qa.json").read_text(encoding="utf8")))
     sectors = json.loads((ROOT / "frontend/app/market.json").read_text(encoding="utf8"))
@@ -160,6 +187,7 @@ def scorecard(data):
     from math import isfinite
 
     release = json.loads((ROOT / "frontend/app/benchmark/results.json").read_text(encoding="utf8"))
+    archive = json.loads((ROOT / "frontend/app/studio/archive.json").read_bytes())
     model = json.loads((ROOT / "frontend/app/studio/map.json").read_text(encoding="utf8"))
     statuses = Counter()
     for _, _, status, count in release["cells"]:
@@ -198,6 +226,8 @@ def scorecard(data):
         "**28 Dec 2026 · [Isolated V031 verification](qa_v031.md).** All 31 migrations applied and replayed cleanly. The demo passed 14 SQL scripts and seven two-session rollback cases. A restricted API login using locally signed test identities lost recruiter access on the first request after role revocation. The scale figures below come from a separate capture.",
         "",
         f"**[Browser access test](../frontend/app/evidence/browser-qa.json) · {browser_at}.** Ten role views opened and three unauthorized requests returned 403 through Next.js, FastAPI and PostgreSQL. Eight demo accounts used a simulated identity provider. External sign-in remains open.",
+        "",
+        archive_evidence(release, archive),
         "",
         "## Public market indicators",
         "",

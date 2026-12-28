@@ -1,0 +1,218 @@
+.archive .tools {
+  flex-wrap: wrap;
+  margin: 24px 0;
+}
+.archive .tools button:last-child {
+  margin-left: auto;
+}
+.archivePlot,
+.archiveNotes {
+  display: grid;
+  grid-template-columns: minmax(0, 2.45fr) minmax(0, 1fr);
+  gap: 4%;
+  padding: 32px 0;
+  border-top: 1px solid #252321;
+}
+.archive h2 {
+  font:
+    normal clamp(26px, 2.6vw, 42px)/1.12 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.archive p {
+  color: #595650;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 8px 0 16px;
+}
+.archiveMatrix {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(12px, 1vw, 15px);
+}
+.archiveLine {
+  display: grid;
+  grid-template-columns: 1.28fr repeat(5, minmax(0, 1fr)) 1.05fr;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  margin: 4px 0;
+}
+.archiveLine strong {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.archiveLine > :first-child {
+  text-align: left;
+  min-width: 0;
+}
+.archiveLine > :last-child {
+  text-align: right;
+}
+.archiveLine:first-child {
+  font-size: clamp(12px, 0.97vw, 14px);
+  margin-bottom: 12px;
+  text-transform: capitalize;
+}
+.archiveLine button {
+  font: inherit;
+  font-weight: 550;
+  padding: 0;
+  height: 51px;
+  border: 0;
+  cursor: pointer;
+}
+.archiveLine small {
+  display: none;
+  font: inherit;
+}
+.archiveLine button[aria-pressed="true"],
+.archiveLine button:hover,
+.archiveLine button:focus-visible {
+  outline: 3px solid #e74f1b;
+  outline-offset: -2px;
+}
+.archivePlot aside {
+  border-left: 1px solid #c7c3b8;
+  padding-left: 9%;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+.archiveCount {
+  display: block;
+  font:
+    normal clamp(36px, 5vw, 76px)/1.1 Arial,
+    sans-serif;
+  letter-spacing: -0.065em;
+  margin: 14px 0 4px;
+}
+.archivePlot .archiveRate {
+  color: #322993;
+  font-weight: 600;
+  padding: 12px 0;
+  border-top: 1px solid #c7c3b8;
+}
+.archiveTrend {
+  display: flex;
+  gap: 3px;
+  align-items: stretch;
+  height: 112px;
+  margin-top: auto;
+  border-bottom: 1px solid #242320;
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0 27px,
+    #e5e1d7 27px 28px
+  );
+}
+.archiveTrend button {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.archiveTrend button:hover,
+.archiveTrend button[aria-pressed="true"] {
+  background: #f8dfcb;
+}
+.archiveTrend i {
+  width: 100%;
+  background: #5146cf;
+}
+.archiveTrend button:is(:hover, [aria-pressed="true"]) i {
+  background: #ec5528;
+}
+.archiveEnds {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 9px;
+  font-size: 12px;
+}
+.archiveNotes {
+  grid-template-columns: 1fr 1fr;
+  border-color: #c7c3b8;
+}
+.archiveNotes h3 {
+  font-size: 18px;
+  margin: 0;
+}
+.archiveNotes a {
+  color: #4538bb;
+}
+@media (max-width: 1120px) {
+  .archivePlot {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .archivePlot aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 5%;
+    border-left: 0;
+    padding: 0;
+  }
+  .archivePlot aside > :first-child {
+    grid-row: span 2;
+  }
+  .archiveLine:first-child {
+    font-size: 12px;
+  }
+}
+@media (max-width: 740px) {
+  .archiveLine {
+    grid-template-columns: 1.6fr repeat(5, minmax(0, 1fr)) 1.1fr;
+    gap: 2px;
+  }
+  .archiveLine:first-child {
+    align-items: end;
+  }
+  .archiveLine:first-child > span:not(:first-child) {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    justify-self: center;
+  }
+  .archiveLine:first-child > span:last-child {
+    justify-self: end;
+  }
+  .archiveLine .kicker {
+    letter-spacing: 0;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+  .archiveLine button > span,
+  .archiveLine strong > span {
+    display: none;
+  }
+  .archiveLine small {
+    display: inline;
+  }
+  .archiveMatrix {
+    font-size: clamp(10px, 2.75vw, 13px);
+  }
+  .archivePlot aside,
+  .archiveNotes {
+    display: block;
+  }
+  .archive .tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .archive .tools :is(select, button) {
+    width: 100%;
+    font-size: 13px;
+    padding: 8px;
+    min-height: 42px;
+  }
+  .archive .tools button:last-child {
+    grid-column: 1/-1;
+  }
+  .archivePlot,
+  .archiveNotes {
+    padding: 22px 0;
+  }
+}

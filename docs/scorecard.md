@@ -10,6 +10,8 @@
 
 **[Browser access test](../frontend/app/evidence/browser-qa.json) · 28 Dec 2026 at 10:52 UTC.** Ten role views opened and three unauthorized requests returned 403 through Next.js, FastAPI and PostgreSQL. Eight demo accounts used a simulated identity provider. External sign-in remains open.
 
+**[Offline archive check](database_handoff.md#offline-category-check) · V024.** All 1,752 daily source and status counts matched. The dump contained 99 table data blocks. The [category extract](../frontend/app/studio/archive.json) reconciles by month, source and status. Restore time and restored permissions remain unverified.
+
 ## Public market indicators
 
 The [homepage extract](../frontend/app/market.json) contains monthly index points from [Naukri JobSpeak, November 2026, page 8](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Compare each industry with itself. The publisher's combined October–November headline has a different denominator.

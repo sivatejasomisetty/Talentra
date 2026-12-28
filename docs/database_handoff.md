@@ -37,6 +37,27 @@ python scripts/team_snapshot.py restore D:/Talentra-transfer/partial01 --bin D:/
 
 This mode checks the exact count and records the observed grants. Final university visibility grants may be missing. Keep this copy labelled partial.
 
+## Offline category check
+
+The 28 December review of `partial01` matched all 1,752 UTC day, source and current status counts in the [22 December report](../frontend/app/benchmark/results.json). Two scans produced the same [aggregate extract](../frontend/app/studio/archive.json). The archive contained 99 table data blocks and a migration ledger through V024. It predates the V031 demo. The scan used no database connection.
+
+1. Have the receiving maintainer obtain the folder and verify the digest through a separate channel. Keep the archive, manifest and digest outside Git.
+2. In a checkout with the corresponding benchmark report, run the command below. It streams the archive with `pg_restore` to a parser. It never executes the dump. Only use the team's trusted synthetic benchmark.
+
+~~~powershell
+$digest = Read-Host 'SHA-256 supplied by sender'
+python scripts/audit_archive.py D:/Talentra-transfer/partial01 --bin D:/Downloads/postgres/bin --sha256 $digest
+if ($LASTEXITCODE) { throw 'Archive verification failed. Ignore any earlier output.' }
+$local = Get-Content -Raw benchmark-results/local-archive-qa.json | ConvertFrom-Json
+$saved = Get-Content -Raw frontend/app/studio/archive.json | ConvertFrom-Json
+if (($local | ConvertTo-Json -Depth 8 -Compress) -cne ($saved | ConvertTo-Json -Depth 8 -Compress)) { throw 'Category extract differs' }
+~~~
+
+3. On the published site, open **Job categories**. Choose **Job family**, **Marked joined**, **Feb 2026**, then **Software** and **Campus**. The selection and CSV should both show 685. Reset to see 3,100,000 applications from 1,000,000 distinct applicants across 100,000 jobs. All 31,000 joined statuses come from campus by construction. Never use this distribution to allocate a recruiting budget.
+4. Restore on a separate approved destination to prove recoverability. Record elapsed time, integrity, runtime role restrictions and grant coverage. The offline check counts distinct applicants, verifies scale job ownership and compares table names and migration checksums. It does not test foreign keys, history completeness, restored RLS or API access. Keep the V024 archive separate from the V031 application until a migration plan has been reviewed and tested.
+
+For a replacement benchmark, generate the matching `results.json` first. Review the new local aggregate, category mappings, seed assumptions and browser fixtures before replacing the published extract. Run `python scripts/scorecard.py` and `python scripts/verify_release.py`. The website withholds the category chart if the capture timestamps differ. Never publish an archive or row-level fields.
+
 ## Resume on the original laptop later
 
 Only after approval to write, confirm the original local talentra_bench on port 5432 is idle, disk space is available, and the private DATABASE_URL is already set in Git Bash. Use a single loader. The preflight checks the earlier IDs and job and profile mappings. It may take several minutes and does not lock out other writers.

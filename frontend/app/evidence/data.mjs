@@ -1,10 +1,27 @@
+import { matchesArchive } from "../studio/aggregate.mjs";
+
 const count = (n) => Number.isSafeInteger(n) && n >= 0;
-export function saved(snapshot) {
+export function saved(snapshot, archive) {
+  const matched = matchesArchive(snapshot, archive);
+  const jobs = {};
+  if (matched) {
+    for (const [family, , , n] of archive.jobs)
+      jobs[family] = (jobs[family] || 0) + n;
+  } else jobs["All jobs"] = snapshot.jobs;
+  const cells = matched
+    ? archive.rows.map(([month, family, , , source, status, n]) => [
+        month,
+        source,
+        status,
+        n,
+        family,
+      ])
+    : snapshot.cells;
   const byMonth = new Map();
-  for (const [date, source, status, n] of snapshot.cells) {
+  for (const [date, source, status, n, family = "All jobs"] of cells) {
     const month = date.slice(0, 7),
-      key = month + "|" + source;
-    const row = byMonth.get(key) || ["All jobs", month, source, 0, 0, 0, 0];
+      key = [family, month, source].join("|");
+    const row = byMonth.get(key) || [family, month, source, 0, 0, 0, 0];
     row[3] += n;
     if (status === "joined") row[4] += n;
     if (status === "applied") row[5] += n;
@@ -14,7 +31,7 @@ export function saved(snapshot) {
   return {
     captured: snapshot.at,
     market: {
-      jobs: { "All jobs": snapshot.jobs },
+      jobs,
       rows: [...byMonth.values()],
     },
     audit: {
@@ -26,8 +43,8 @@ export function saved(snapshot) {
     checks: {},
   };
 }
-export function project(raw, snapshot) {
-  const base = saved(snapshot);
+export function project(raw, snapshot, archive) {
+  const base = saved(snapshot, archive);
   if (!raw || !/^\d{8}T\d{6}Z$/.test(raw.run)) return base;
   const checks = Object.fromEntries(
     Object.entries(raw.checks || {}).filter(

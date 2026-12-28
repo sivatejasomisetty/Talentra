@@ -32,8 +32,8 @@ function Matrix({ market }) {
     [column, metric] = useState(3),
     [point, inspect] = useState(null);
   const rows = market.rows.filter((r) => !family || r[0] === family);
-  const months = distinct(rows, 1),
-    sources = distinct(rows, 2);
+  const months = distinct(market.rows, 1),
+    sources = distinct(market.rows, 2);
   const total = sum(rows);
   const cells = sources.map((s) =>
     months.map((m) =>
@@ -89,7 +89,7 @@ function Matrix({ market }) {
         capture.
       </p>
       <div className="matrixScroll">
-        <table>
+        <table aria-label="Application sources by month">
           <thead>
             <tr>
               <th>Source</th>

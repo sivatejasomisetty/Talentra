@@ -155,3 +155,9 @@ REQ-DIRECTORY removes the need for a staff member to remember an opaque workspac
 The same membership and role helpers protect direct links and new requests after revocation. They now require active accounts, tenants and role definitions, started memberships and effective grants. A listed tenant is a navigation hint. The backend must repeat authorization on every request. A single active match can open automatically. Multiple matches require a choice to avoid acting for the wrong employer. Explicit invitations take precedence.
 
 The change adds lookups to authorization paths. Compare latency and query plans under realistic assignments before release. The [isolated demo](qa_v031.md) passed. Keep production rollout pending until the [rollout review](gate_review.md#workspace-directory-rollout) passes.
+
+## ADR-024 — Separate benchmark job families from simulated demand
+
+The partial V024 export contains five repeated titles, three staffing categories and three employment types. Its generator couples title, channel and status. On 28 December 2026 two offline scans reproduced the same monthly extract. All 1,752 daily source and status counts agreed with the published snapshot. See the [handoff check](database_handoff.md#offline-category-check).
+
+Use the verified aggregates in Studio and the evidence page. Withhold the breakdown if capture time, job inventory totals or monthly counts disagree. Preserve empty source cells for comparison. Keep Hardware and other illustrative categories in the simulation. Release reviewers must verify any new title mapping against the next approved export. A restore drill and tenant-level checks remain separate decisions.

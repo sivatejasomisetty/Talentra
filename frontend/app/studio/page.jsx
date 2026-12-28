@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import ReportHeader from "../report-header";
 import Categories from "./categories";
+import Archive from "./archive";
 import Coverage from "./coverage";
 import diagram from "./map.json";
 import { shortestPath } from "./paths.mjs";
@@ -280,29 +281,32 @@ function Schema() {
   );
 }
 export default function Studio() {
-  const [schema, show] = useState(false);
-  useEffect(
-    () => show(new URLSearchParams(location.search).get("view") === "schema"),
-    [],
-  );
+  const [view, show] = useState("");
+  useEffect(() => {
+    show(new URLSearchParams(location.search).get("view"));
+  }, []);
+  const schema = view === "schema";
+  const simulated = view === "simulation";
   return (
     <main className="shell bench studio">
       <ReportHeader
         view={schema ? "Schema explorer" : "Job categories"}
-        simulate={!schema}
+        simulate={simulated}
         at={snapshot.at}
         schemaVersion={version}
       />
       {schema ? (
         <Schema />
-      ) : (
+      ) : simulated ? (
         <>
           <div className="dataset">
             <span>Illustrative hiring data · 12 months</span>
-            <a href="/benchmark">View database benchmark →</a>
+            <a href="/studio">Compare benchmark categories →</a>
           </div>
           <Categories rows={rows} demo />
         </>
+      ) : (
+        <Archive />
       )}
     </main>
   );

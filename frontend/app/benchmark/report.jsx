@@ -368,7 +368,7 @@ export default function Benchmark({ simulate = false }) {
       {!simulate && <nav className="tools checks" aria-label="Benchmark evidence">
         <span className="kicker">Technical checks</span>
         {["Integrity","Performance"].map(tab=><button key={tab} className="secondary" aria-pressed={view===tab} onClick={()=>select(view===tab?"Overview":tab)}>{tab}</button>)}
-        <a href="/simulation">Back to simulation →</a>
+        <a href="/studio">Job families by source →</a>
       </nav>}
       <div hidden={view !== "Overview"}>
         <Report data={simulate ? demo : snapshot} />

@@ -1,0 +1,271 @@
+{
+  "phases": [
+    {
+      "id": "G1",
+      "name": "Discover",
+      "status": "Partial",
+      "evidence": "The stakeholder guide, acceptance matrix, requirements contract, docket, competitor review and quality register identify the decisions and proposed owners.",
+      "pending": "Confirm named owners, quality targets and missing organiser criteria. Review every required workflow and resolve the four blocking questions."
+    },
+    {
+      "id": "G2",
+      "name": "Model",
+      "status": "Partial",
+      "evidence": "Migrations through V031 describe the data model. The architecture, security model, dictionary and decision log document ownership.",
+      "pending": "Review field classification, retention, masking, legal requirements and transitions for each workflow. Compare the schema with the intended deployment."
+    },
+    {
+      "id": "G3",
+      "name": "Prove",
+      "status": "Partial",
+      "evidence": "Isolated V031 checks cover permissions, workflows and concurrent requests. The archive check reconciles 1,752 daily counts.",
+      "pending": "Complete positive, denied, boundary and race cases for each rule and quality target. Verify known analytics results and repeat at full volume."
+    },
+    {
+      "id": "G4",
+      "name": "Platform",
+      "status": "Blocked",
+      "evidence": "The API, migration runner, integration inbox and outbox support local testing. The synthetic load reached 3.1 million applications.",
+      "pending": "Confirm external source rights before ingestion. Finish 1.9 million synthetic applications and final grants on an approved target. Reconcile the full dataset and repeat release checks."
+    },
+    {
+      "id": "G5",
+      "name": "Insight",
+      "status": "Partial",
+      "evidence": "The 50-metric register, research and scorecard define the measures. Connected reports use authorised overview and progression queries.",
+      "pending": "Verify each live chart and export against the same authorised rows. Confirm acceptance, retention and refresh definitions. Review data labels on every route."
+    },
+    {
+      "id": "G6",
+      "name": "Specify",
+      "status": "Partial",
+      "evidence": "The roadmap, acceptance matrix and evidence map link initial requirements to rules and scenarios.",
+      "pending": "Approve the product requirements and backlog. Link stories to entities, rules, tests, components and KPIs. Record user acceptance for valid, denied and recovery cases."
+    },
+    {
+      "id": "G7",
+      "name": "Design",
+      "status": "Partial",
+      "evidence": "The homepage separates workspace access, synthetic examples and engineering reports. Route tests cover both build modes.",
+      "pending": "Review designs with users. Verify sign-in and permissions on staging. Link quality targets to design decisions and run accessibility, failure, security and contract checks."
+    },
+    {
+      "id": "G8",
+      "name": "Release",
+      "status": "Blocked",
+      "evidence": "The V031 demo, offline builds, browser checks and release workflow cover the local demonstration.",
+      "pending": "Verify external identities and representative tenants. Measure scale and performance. Independently restore a backup, validate monitoring, rehearse rollback and record named approvals."
+    }
+  ],
+  "cases": [
+    {
+      "id": "AC-001",
+      "requirement": "FR-001",
+      "gate": "G7",
+      "rules": [
+        "BR-001"
+      ],
+      "owner": "Employer admin",
+      "expected": "The app enters the authenticated workspace flow and never presents the synthetic KPI snapshot as live data.",
+      "coverage": "Connected build with simulated sign-in and workspace selection",
+      "remaining": "Repeat with the staging identity service."
+    },
+    {
+      "id": "AC-002",
+      "requirement": "FR-001",
+      "gate": "G7",
+      "rules": [
+        "BR-001"
+      ],
+      "owner": "Guest",
+      "expected": "The page labels the data synthetic and keeps live credentials and workspace data inaccessible.",
+      "coverage": "Public route shows the synthetic explorer and the connected route handles sign-in outages",
+      "remaining": "Review labels with a first-time visitor."
+    },
+    {
+      "id": "AC-003",
+      "requirement": "FR-002",
+      "gate": "G3",
+      "rules": [
+        "BR-002"
+      ],
+      "owner": "Privacy/security reviewer",
+      "expected": "The API denies the request without exposing tenant data.",
+      "coverage": "Three denied requests through the isolated V031 stack",
+      "remaining": "Repeat with external identities and a representative tenant."
+    },
+    {
+      "id": "AC-004",
+      "requirement": "FR-002",
+      "gate": "G3",
+      "rules": [
+        "BR-002"
+      ],
+      "owner": "Recruiter",
+      "expected": "The API rechecks current authorization and denies access.",
+      "coverage": "Assigned recruiter loses access after removal",
+      "remaining": "Check revocation across two open sessions on staging."
+    },
+    {
+      "id": "AC-005",
+      "requirement": "FR-003",
+      "gate": "G5",
+      "rules": [
+        "BR-002",
+        "BR-003"
+      ],
+      "owner": "Employer admin",
+      "expected": "Every total and drill-down is restricted to tenant A and reconciles to its permitted source rows.",
+      "coverage": "Isolated demo comparisons for recruiter and employer measures",
+      "remaining": "Reconcile all drill-downs with two active tenants."
+    },
+    {
+      "id": "AC-006",
+      "requirement": "FR-003",
+      "gate": "G5",
+      "rules": [
+        "BR-003"
+      ],
+      "owner": "Recruiter",
+      "expected": "The UI shows an explicit unavailable/error state and does not substitute synthetic values.",
+      "coverage": "Denied requests and malformed reports in the browser fixture",
+      "remaining": "Repeat with an interrupted API response and an expired external identity."
+    },
+    {
+      "id": "AC-007",
+      "requirement": "FR-004",
+      "gate": "G5",
+      "rules": [
+        "BR-003"
+      ],
+      "owner": "Placement officer",
+      "expected": "The result is unavailable and the reason is visible; no zero or invented observation is emitted.",
+      "coverage": "No percentage for an empty scorecard denominator",
+      "remaining": "Verify unavailable reasons in each report and export."
+    },
+    {
+      "id": "AC-008",
+      "requirement": "FR-004",
+      "gate": "G5",
+      "rules": [
+        "BR-003"
+      ],
+      "owner": "Database operator",
+      "expected": "Counts match and cohort, timezone, window, and exclusions are recorded.",
+      "coverage": "Selected synthetic cohort agrees with its CSV",
+      "remaining": "Reconcile every authorised export with scoped SQL at the same cutoff."
+    },
+    {
+      "id": "AC-009",
+      "requirement": "FR-005",
+      "gate": "G1",
+      "rules": [
+        "BR-001",
+        "BR-004"
+      ],
+      "owner": "Guest",
+      "expected": "It labels the index as external and does not display it as Talentra hiring volume or placement performance.",
+      "coverage": "Homepage separates dated index observations from benchmark counts",
+      "remaining": "Obtain editorial review for the next dated edition."
+    },
+    {
+      "id": "AC-010",
+      "requirement": "FR-006",
+      "gate": "G4",
+      "rules": [
+        "BR-004"
+      ],
+      "owner": "Privacy/security reviewer",
+      "expected": "The job remains disabled and no external personal data is requested or loaded.",
+      "coverage": "Only public research references are documented",
+      "remaining": "Review field rights and test refusal before enabling a provider adapter."
+    },
+    {
+      "id": "AC-011",
+      "requirement": "FR-006",
+      "gate": "G4",
+      "rules": [
+        "BR-005"
+      ],
+      "owner": "Identity/payment/fulfilment provider",
+      "expected": "Loaded plus quarantined/rejected equals source count, every rejection has a reason, and replay creates no duplicates.",
+      "coverage": "No authorised external batch fixture",
+      "remaining": "Prove rejection reasons and duplicate-free replay on an approved sandbox."
+    }
+  ],
+  "quality": [
+    {
+      "id": "NFR-001",
+      "name": "Scale",
+      "status": "Open",
+      "owner": "Product owner + performance reviewer",
+      "metric": "Profiles/jobs/applications and tenant skew at launch, one year, three years",
+      "pending": "Confirm required production and hackathon workload, growth profile, skew, and resource budget."
+    },
+    {
+      "id": "NFR-002",
+      "name": "Performance",
+      "status": "Open / critical",
+      "owner": "Performance owner",
+      "metric": "Recruiter assigned-job counts p50/p95/p99 under restricted runtime role",
+      "pending": "Agree target and test environment. Profile Q05 and preserve count equality and authorization."
+    },
+    {
+      "id": "NFR-003",
+      "name": "Freshness",
+      "status": "Open",
+      "owner": "Analytics owner",
+      "metric": "Time from committed workflow event to visible analytics snapshot",
+      "pending": "Approve per-report freshness SLO and stale-data behavior."
+    },
+    {
+      "id": "NFR-004",
+      "name": "Availability",
+      "status": "Open",
+      "owner": "Operations owner",
+      "metric": "Authenticated workspace/API monthly availability and error budget",
+      "pending": "Set availability target, measurement source, maintenance window, and alert policy."
+    },
+    {
+      "id": "NFR-005",
+      "name": "Recovery",
+      "status": "Blocked",
+      "owner": "Database operator + organiser",
+      "metric": "RPO and RTO on approved fresh restore",
+      "pending": "Obtain authoritative RPO/RTO, target capacity, backup retention, and reviewer."
+    },
+    {
+      "id": "NFR-006",
+      "name": "Security",
+      "status": "Open",
+      "owner": "Security reviewer",
+      "metric": "Positive/negative access cases by actor, tenant, resource, revocation, and block",
+      "pending": "Approve actor-resource coverage matrix and external identity environment."
+    },
+    {
+      "id": "NFR-007",
+      "name": "Accessibility",
+      "status": "Open",
+      "owner": "Product/design owner",
+      "metric": "Automated and manual checks for keyboard, semantics, contrast, zoom, and reduced motion",
+      "pending": "Approve target and manual test participants/browsers."
+    },
+    {
+      "id": "NFR-008",
+      "name": "Data quality",
+      "status": "Open",
+      "owner": "Data owner",
+      "metric": "Completeness, uniqueness, validity, consistency, timeliness, and source reconciliation",
+      "pending": "Set per-table thresholds and quarantine/reconciliation acceptance."
+    },
+    {
+      "id": "NFR-009",
+      "name": "Integration reliability",
+      "status": "Blocked",
+      "owner": "Integration owner",
+      "metric": "Duplicate, delayed, malformed, failed, and replayed provider event outcomes",
+      "pending": "Name provider contract, idempotency key, retry schedule, timeout, and operational owner."
+    }
+  ],
+  "questions": 4
+}

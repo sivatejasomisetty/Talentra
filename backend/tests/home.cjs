@@ -73,6 +73,29 @@ async function run() {
       /3,100,000|3\.1M|NaN|Infinity/,
     );
     assert.deepEqual(unexpected, []);
+    const analytics = page.locator('footer a[href="/insights"]');
+    assert.match(
+      await analytics.innerText(),
+      privateSite ? /Workspace analytics/ : /synthetic/i,
+    );
+    await analytics.click();
+    if (privateSite) {
+      await page.getByText(/Sign-in unavailable/).waitFor();
+      assert.equal(await page.locator(".enter").isDisabled(), true);
+      assert.equal(
+        await page.locator(".roster, .analysisDetail, .feature").count(),
+        0,
+      );
+      assert.doesNotMatch(
+        await page.locator("main").innerText(),
+        /Synthetic example|Hiring simulation/,
+      );
+    } else {
+      await page.getByText(/Synthetic example/).waitFor();
+      assert.equal(await page.locator(".roster button").count(), 50);
+      assert.equal(await page.locator(".enter").count(), 0);
+    }
+    await page.goto(origin, { waitUntil: "networkidle" });
     for (let i = 0; i < 10; i++) {
       const link = paths.nth(i);
       const name = await link.getAttribute("aria-label");

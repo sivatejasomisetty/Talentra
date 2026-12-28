@@ -23,7 +23,9 @@ const assert = require("node:assert/strict");
     await p.getByLabel("Heatmap measure").selectOption("4");
     await p.getByLabel("Job family").selectOption("Software");
     await p.getByText("Software applications", { exact: true }).waitFor();
-    const sources = p.getByRole("table", { name: "Application sources by month" });
+    const sources = p.getByRole("table", {
+      name: "Application sources by month",
+    });
     assert.equal(await sources.locator("tbody tr").count(), 5);
     await sources.locator("td button").first().click();
     assert.match(
@@ -107,6 +109,21 @@ const assert = require("node:assert/strict");
       3,
     );
     assert.match(await detail.innerText(), /Recruiter opening billing/);
+    await score
+      .getByRole("button", { name: "Release review", exact: true })
+      .click();
+    assert.equal(new URL(p.url()).hash, "#release-review");
+    await p.reload({ waitUntil: "networkidle" });
+    const register = score.getByLabel("Review register");
+    await register.waitFor();
+    await score.getByRole("button", { name: /G8 · Release/ }).click();
+    assert.match(await detail.innerText(), /restore a backup/);
+    await register.selectOption("cases");
+    await score.getByRole("button", { name: /AC-011/ }).click();
+    assert.match(await detail.innerText(), /No authorised external batch/);
+    await register.selectOption("quality");
+    await score.getByRole("button", { name: /NFR-002/ }).click();
+    assert.match(await detail.innerText(), /Performance owner/);
     for (const [fragment, active] of [
       ["stakeholders", "Stakeholders"],
       ["kpi-register", "KPI register"],
@@ -126,6 +143,7 @@ const assert = require("node:assert/strict");
         "Stakeholders",
         "KPI register",
         "Access checks",
+        "Release review",
       ]) {
         await score.getByText(view, { exact: true }).click();
         assert.equal(

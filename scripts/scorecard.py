@@ -88,6 +88,10 @@ def stakeholder_guide(data):
         "",
         "## Identify stakeholders in five steps",
         "",
+        "Use the [DDD stakeholder register](ddd/stakeholder_register.csv) to record a stable",
+        "stakeholder ID, decision, minimum data, success measure, denied case, and approval",
+        "state for each role.",
+        "",
         "1. **Trace one record.** Start with the person who creates it, the person it describes and the workspace accountable for it. A candidate owns a profile. An employer owns the application to its job. A university receives revocable visibility.",
         "2. **Identify the decision.** Ask who can act, who could be harmed, who supplies evidence and who can veto release. A provider owns fulfilment outcomes. A gig requester chooses the worker. Finance reconciles settled value.",
         "3. **Specify the least information needed.** Record the actor, workspace, purpose, time window, permitted fields, expiry and revocation conditions. Deny unknown identities and unassigned jobs. Record the negative case before coding.",
@@ -223,6 +227,11 @@ def scorecard(data):
         "",
         "[Lifecycle plan](lifecycle_plan.md) · [Historical QA assessment](qa_evidence.md)",
         "",
+        "**Eight-phase DDD review** · See the [phase-gate scorecard](ddd/gate_scorecard.md),",
+        "[requirement docket](ddd/talentra-requirements.json), [stakeholder register](ddd/stakeholder_register.csv),",
+        "[competitor coverage](ddd/competitor_coverage.csv), and [NFR register](ddd/nfr_register.csv).",
+        "These are evidence-based working artifacts, not independent jury sign-off.",
+        "",
         "**28 Dec 2026 · [Isolated V031 verification](qa_v031.md).** All 31 migrations applied and replayed cleanly. The demo passed 14 SQL scripts and seven two-session rollback cases. A restricted API login using locally signed test identities lost recruiter access on the first request after role revocation. The scale figures below come from a separate capture.",
         "",
         f"**[Browser access test](../frontend/app/evidence/browser-qa.json) · {browser_at}.** Ten role views opened and three unauthorized requests returned 403 through Next.js, FastAPI and PostgreSQL. Eight demo accounts used a simulated identity provider. External sign-in remains open.",
@@ -318,11 +327,17 @@ def scorecard(data):
 
 
 if __name__ == "__main__":
+    if __package__:
+        from .lifecycle import build_review
+    else:
+        from lifecycle import build_review
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     check = parser.parse_args().check
     data = build()
     for path, contents in (
+        (WEB / "review.json", json.dumps(build_review(), ensure_ascii=False, indent=2)+"\n"),
         (WEB / "decisions.json", json.dumps(data, ensure_ascii=False, indent=2)+"\n"),
         (DOCS / "stakeholders.md", stakeholder_guide(data)),
         (DOCS / "scorecard.md", scorecard(data)),

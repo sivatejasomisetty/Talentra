@@ -732,7 +732,7 @@ const origin = "http://127.0.0.1:" + port,
       if (await p.locator(".entryForm").count())
         throw Error("Fixture sign-in failed");
     }
-    await login("Workspace admin");
+    await login("Workspace admin", origin + "/insights#join?role=tenant_admin");
     const picker = p.getByLabel("Your workspaces", { exact: true });
     await picker.waitFor();
     assert.equal(await picker.inputValue(), "");

@@ -339,6 +339,7 @@ export default function Home({ connected }) {
           <a href="/studio">Job families by source</a>
           <a href="/benchmark">Synthetic benchmark</a>
           <a href="/evidence">Evidence &amp; scorecard</a>
+          <a href="/evidence#release-review">Release review</a>
           <a href="/studio?view=schema">Schema explorer</a>
         </div>
       </footer>

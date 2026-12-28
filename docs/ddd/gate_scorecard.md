@@ -1,9 +1,13 @@
 # Talentra DDD gate scorecard
 
 **Review status:** Baseline assessment, not an official jury score
-**Repository revision reviewed:** `09ac915` on `main`
+**Repository revision reviewed:** `1e913f7` on `main`
 **Review date:** 2026-12-28
 **Independent reviewers:** Not assigned
+
+The [acceptance evidence map](acceptance_evidence.csv) links eleven criteria to
+the six initial requirements, decision owners and evidence limits. Proposed
+stakeholders still need named reviewers. A test path records scope, not a pass.
 
 Statuses are evidence labels, not percentages. `Partial` means the repository
 contains relevant artifacts or scoped tests but the complete gate condition is
@@ -12,14 +16,14 @@ evidence prevents a valid pass. A green gate requires independent review.
 
 | Gate | Lifecycle phase | Status | Evidence present | Evidence still required |
 |---|---|---|---|---|
-| G1 | Discover | Partial | [Stakeholder decision workflow](../stakeholders.md), [acceptance matrix](../acceptance_matrix.csv), [requirements contract](../schemas/requirement-analysis.schema.json), this [requirement docket](./talentra-requirements.json), [competitor coverage](./competitor_coverage.csv), [NFR register](./nfr_register.csv) | Named owner confirmation; answer blocking questions; approved numeric NFRs; map every Must requirement to workflow; confirm missing organiser sections/criteria. |
-| G2 | Model | Partial | Migrations through V031, [architecture](../architecture.md), [security model](../security_model.md), [data dictionary](../data_dictionary.md), [decision log](../decision_log.md) | Complete field-level classification, retention/masking/legal review; state transitions and ownership reviewed for each Must workflow; current schema parity reviewed against intended target. |
-| G3 | Prove | Partial | [V031 isolated QA report](../qa_v031.md), migration-derived schema tests, functional/RLS/concurrency test fixtures | Full workflow coverage matrix; all rule/NFR positive, negative, boundary, and race tests on approved disposable targets; correct known-answer golden analytics fixture; no full 5M run. |
-| G4 | Platform | Blocked | Private FastAPI, integration outbox/inbox, deterministic synthetic seeds, migration runner | External API access/field rights not identified; ingestion is not authorized; remaining 1.9M applications and final grants are pending; full-volume reconciliation and all CI suites not proven. |
-| G5 | Insight | Partial | [50-metric planning register](../presentation/kpi_register.csv), tenant-scoped `/api/v1/analytics/overview`, progression API, [research](../analytics_product_research.md), [historical scorecard](../scorecard.md); connected `/insights` now enters the authorized workspace, with mode tests | Reconcile every live metric/export with source query; confirm offer acceptance/retention definitions and refresh targets; distinguish public market data from live first-party data on every route. |
-| G6 | Specify | Partial | [Implementation roadmap](../implementation_roadmap.md), [acceptance matrix](../acceptance_matrix.csv), requirements schema and initial docket | Signed PRD/backlog, complete REQ→US→ENT/BR→TC→component→KPI traceability, approved UAT for all Must and denial/recovery cases. |
-| G7 | Design | Partial | Existing editorial system and role workspaces; homepage now separates workspace, synthetic sample, and engineering links; [analytics mode tests](../../frontend/insights-route.test.mjs) and connected-mode Next production build | Persona-reviewed responsive prototype; current OIDC/permission path verified in staging; contracts and NFR-to-ADR mappings; accessibility, failure, security, and API contract suites before broader implementation. |
-| G8 | Release | Blocked | Local isolated V031 evidence, offline builds/browser tests, release workflow | External identity and representative-tenant verification; remaining scale and performance evidence; independent backup/restore; staging monitoring and rehearsed rollback; named gate sign-off. |
+| G1 | Discover | Partial | The [stakeholder guide](../stakeholders.md), [acceptance matrix](../acceptance_matrix.csv), [requirements contract](../schemas/requirement-analysis.schema.json), [docket](./talentra-requirements.json), [competitor review](./competitor_coverage.csv) and [quality register](./nfr_register.csv) identify the decisions and proposed owners. | Confirm named owners, quality targets and missing organiser criteria. Review every required workflow and resolve the four blocking questions. |
+| G2 | Model | Partial | Migrations through V031 describe the data model. The [architecture](../architecture.md), [security model](../security_model.md), [dictionary](../data_dictionary.md) and [decision log](../decision_log.md) document ownership. | Review field classification, retention, masking, legal requirements and transitions for each workflow. Compare the schema with the intended deployment. |
+| G3 | Prove | Partial | [Isolated V031 checks](../qa_v031.md) cover permissions, workflows and concurrent requests. The [archive check](../database_handoff.md#offline-category-check) reconciles 1,752 daily counts. | Complete positive, denied, boundary and race cases for each rule and quality target. Verify known analytics results and repeat at full volume. |
+| G4 | Platform | Blocked | The API, migration runner, integration inbox and outbox support local testing. The synthetic load reached 3.1 million applications. | Confirm external source rights before ingestion. Finish 1.9 million synthetic applications and final grants on an approved target. Reconcile the full dataset and repeat release checks. |
+| G5 | Insight | Partial | The [50-metric register](../presentation/kpi_register.csv), [research](../analytics_product_research.md) and [scorecard](../scorecard.md) define the measures. Connected reports use authorised overview and progression queries. | Verify each live chart and export against the same authorised rows. Confirm acceptance, retention and refresh definitions. Review data labels on every route. |
+| G6 | Specify | Partial | The [roadmap](../implementation_roadmap.md), [acceptance matrix](../acceptance_matrix.csv) and [evidence map](./acceptance_evidence.csv) link initial requirements to rules and scenarios. | Approve the product requirements and backlog. Link stories to entities, rules, tests, components and KPIs. Record user acceptance for valid, denied and recovery cases. |
+| G7 | Design | Partial | The homepage separates workspace access, synthetic examples and engineering reports. [Route tests](../../frontend/insights-route.test.mjs) cover both build modes. | Review designs with users. Verify sign-in and permissions on staging. Link quality targets to design decisions and run accessibility, failure, security and contract checks. |
+| G8 | Release | Blocked | The V031 demo, offline builds, browser checks and release workflow cover the local demonstration. | Verify external identities and representative tenants. Measure scale and performance. Independently restore a backup, validate monitoring, rehearse rollback and record named approvals. |
 
 ## Release blockers
 

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { indicators, percent } from "./scorecard.mjs";
 import register from "./decisions.json";
 import browser from "./browser-qa.json";
+import review from "./review.json";
 import "./scorecard.css";
 
 const { people, metrics } = register;
@@ -262,8 +263,104 @@ function AccessChecks({ check, navigate }) {
   );
 }
 
-const tabs = ["Measures", "Stakeholders", "KPI register", "Access checks"];
-const sections = ["scorecard", "stakeholders", "kpi-register", checks[0].slug];
+function ReleaseReview() {
+  const { phases, quality, cases, questions } = review;
+  const [group, choose] = useState("phases");
+  const [index, select] = useState(0);
+  const records = review[group];
+  const item = records[index];
+  const blocked = phases.filter((p) => p.status === "Blocked");
+  return (
+    <div className="gateReview">
+      <div className="registerInputs">
+        <select
+          aria-label="Review register"
+          value={group}
+          onChange={(e) => {
+            choose(e.target.value);
+            select(0);
+          }}
+        >
+          <option value="phases">Development gates ({phases.length})</option>
+          <option value="cases">Acceptance criteria ({cases.length})</option>
+          <option value="quality">Quality targets ({quality.length})</option>
+        </select>
+        <span>
+          {blocked.length} gates blocked · {questions} decisions pending
+        </span>
+      </div>
+      <div className="measureGrid">
+        <div>
+          {records.map((r, i) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => select(i)}
+              aria-pressed={i === index}
+            >
+              <span>
+                {r.id} · {r.name || r.owner}
+              </span>
+              <b>{r.status || r.gate}</b>
+            </button>
+          ))}
+        </div>
+        <article aria-live="polite">
+          <div className="kicker">
+            {item.id} ·{" "}
+            {item.status || [item.requirement, ...item.rules].join(" / ")}
+          </div>
+          <strong className="checkResult">{item.name || item.owner}</strong>
+          {group === "phases" && (
+            <>
+              <h3>Evidence so far</h3>
+              <p>{item.evidence}</p>
+            </>
+          )}
+          {group === "quality" && (
+            <>
+              <h3>Measure</h3>
+              <p>{item.metric}</p>
+              <h3>Proposed owner</h3>
+              <p>{item.owner}</p>
+            </>
+          )}
+          {group === "cases" && (
+            <>
+              <h3>Expected outcome</h3>
+              <p>{item.expected}</p>
+              <h3>Evidence scope</h3>
+              <p>{item.coverage}</p>
+            </>
+          )}
+          <h3>Still needed</h3>
+          <p>{item.pending || item.remaining}</p>
+        </article>
+      </div>
+      <p className="caption">
+        Team assessment · Independent sign-off pending.{" "}
+        <a href="https://github.com/sivatejasomisetty/Talentra/tree/main/docs/ddd">
+          Review source documents ↗
+        </a>
+      </p>
+    </div>
+  );
+}
+
+const tabs = [
+  "Measures",
+  "Stakeholders",
+  "KPI register",
+  "Access checks",
+  "Release review",
+];
+const sections = [
+  "scorecard",
+  "stakeholders",
+  "kpi-register",
+  checks[0].slug,
+  "release-review",
+];
 export default function Scorecard({ report }) {
   const [section, setSection] = useState("scorecard");
   const check = checks.find((item) => item.slug === section);
@@ -348,8 +445,10 @@ export default function Scorecard({ report }) {
         <Decisions />
       ) : tab === 2 ? (
         <Register />
-      ) : (
+      ) : tab === 3 ? (
         <AccessChecks check={check} navigate={navigate} />
+      ) : (
+        <ReleaseReview />
       )}
     </section>
   );

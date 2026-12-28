@@ -23,6 +23,30 @@ expanding product behavior.
 
 ## Current evidence and boundaries
 
+### Reproduce the release review
+
+1. Open [Release review](https://talentraanalytics.vercel.app/evidence#release-review).
+   Choose a gate to see current evidence and remaining work. Switch to
+   acceptance criteria or quality targets to inspect the proposed owner.
+2. Start with the [stakeholder guide](../stakeholders.md). Trace the business
+   decision, minimum visible records, success measure and denial case in the
+   [stakeholder register](stakeholder_register.csv). These roles describe
+   responsibilities. They grant no permissions.
+3. For each criterion, follow its requirement, gate, stakeholder and evidence
+   file in the [acceptance map](acceptance_evidence.csv). A blank evidence file
+   means no fixture exists. AC-011 still requires an authorised provider batch.
+4. From the repository root with backend development dependencies installed,
+   run `python scripts/scorecard.py` after changing a register. Review the
+   generated documents and the public JSON before committing. Run
+   `python scripts/scorecard.py --check` and `python scripts/verify_release.py`.
+   The checks validate the docket schema, cross-references, report freshness
+   and both website builds. They cannot certify a customer deployment.
+5. Record external tests and named approvals separately. The quality register
+   holds proposals until metric, target and measurement window are agreed.
+   The docket currently contains no approved numerical quality requirements.
+
+### Scope of the current assessment
+
 - The root is a mixed FastAPI/Next.js monorepo. The prescribed profile-json
   decomposition tool did not recognize the repository root or backend as a
   module layout; no LOC estimate or topology split was substituted.

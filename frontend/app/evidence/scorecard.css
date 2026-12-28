@@ -1,0 +1,137 @@
+.scoreHead,
+.scoreHead [role="group"],
+.registerInputs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.scoreHead {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.scorecard button[aria-pressed="true"] {
+  background: #5146cf;
+  color: white;
+  border-color: #5146cf;
+}
+.measureGrid,
+.stakeholder {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: clamp(18px, 4vw, 60px);
+}
+.measureGrid button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 10px;
+  min-height: 48px;
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  font: 16px Arial;
+  border: 0;
+  border-top: 1px solid #d7d4cc;
+  padding: 11px;
+  cursor: pointer;
+}
+.measureGrid button:hover:not([aria-pressed="true"]) {
+  background: #eeecfa;
+}
+.measureGrid button b {
+  font: 600 15px monospace;
+}
+.measureGrid article {
+  padding: clamp(16px, 3vw, 34px);
+  background: #eeecfa;
+}
+.scorecard p,
+.stakeholder dd {
+  line-height: 1.5;
+  margin: 8px 0 14px;
+}
+.measureGrid article > strong {
+  font: normal clamp(44px, 6vw, 74px)/1.2 Georgia;
+  letter-spacing: -0.055em;
+  color: #4339ba;
+}
+.scorecard :is(input, select) {
+  padding: 11px 12px;
+  max-width: 100%;
+  font: 16px Arial;
+  background: #f8f7f2;
+  color: inherit;
+  border: 1px solid #aaa69b;
+  border-radius: 4px;
+}
+.stakeholder label {
+  font: 600 14px Arial;
+}
+.stakeholder select {
+  display: block;
+  margin-top: 10px;
+  width: 100%;
+}
+.stakeholder h3 {
+  font: normal clamp(23px, 2.3vw, 32px)/1.16 Georgia;
+  letter-spacing: -0.035em;
+  margin: 0 0 22px;
+}
+.stakeholder dl {
+  margin: 0;
+}
+.stakeholder dt {
+  border-top: 1px solid #d7d4cc;
+  padding-top: 10px;
+  font: 600 13px monospace;
+  color: #443bb1;
+}
+.stakeholder .caption {
+  grid-column: 1/-1;
+  margin-top: 0;
+}
+.registerInputs {
+  margin: 18px 0;
+}
+.registerList {
+  max-height: 470px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.registerList summary {
+  cursor: pointer;
+  padding: 14px 8px;
+  border-top: 1px solid #d7d4cc;
+}
+.registerList summary small {
+  display: inline-block;
+  margin-left: 10px;
+  font: 13px monospace;
+  color: #443bb1;
+}
+.registerList details[open] {
+  background: #eeecfa;
+  padding: 0 14px 8px;
+}
+@media (max-width: 740px) {
+  .measureGrid,
+  .stakeholder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scorecard .secondary {
+    font-size: 14px;
+    min-height: 42px;
+    padding: 8px;
+  }
+  .registerInputs > * {
+    width: 100%;
+  }
+  .measureGrid button {
+    font-size: 14px;
+  }
+  .scorecard p {
+    overflow-wrap: anywhere;
+  }
+}

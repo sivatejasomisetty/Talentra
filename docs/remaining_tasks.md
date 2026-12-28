@@ -56,7 +56,9 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 
 - [x] Separate current release evidence from the historical compliance report. The acceptance matrix parses as five fields per row and the presentation KPI register as eleven fields per row.
 - [ ] Link live results to the exact database, revision and date. Keep those results separate from simulated release checks.
-- [ ] Audit V001–V030 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.
+- [x] Rebuild the ChartDB diagram and dictionary from V001–V030. Compare all 343 ordered key pairs and 965 field names with Studio. [Generation guide](erd/README.md).
+- [x] Link the [decision scorecard](scorecard.md) and [stakeholder guide](stakeholders.md) to the website and evidence review.
+- [ ] Compare V030 to a deployed QA catalog. Review the generated nullability rationale, PII tags, reserved words, naming exceptions and diagram import. Confirm module ownership.
 - [ ] Confirm missing KPI and recovery targets, the meaning of “minimum 7”, and outstanding policy decisions with organisers. Rehearse the 5–7 minute demo.
 
 ## Production follow-up

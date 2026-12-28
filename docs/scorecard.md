@@ -1,0 +1,71 @@
+# Talentra release scorecard
+
+**Decision — hold production sign-off.** The team can demonstrate the design and the saved synthetic benchmark from 22 Dec 2026 at 15:48 UTC. Authentication, current database permissions and recovery still require independent evidence.
+
+[Stakeholder guide](stakeholders.md) · [Captured aggregates](../frontend/app/benchmark/results.json) · [Planning register](presentation/kpi_register.csv) · [Verification procedure](gate_review.md)
+
+## What the evidence supports
+
+| Measure | Observed | Reference | Interpretation |
+| --- | ---: | ---: | --- |
+| Profiles | 1,000,000 | 1,000,000 | 100.00% of the B60–B61 volume target |
+| Jobs | 100,000 | 100,000 | 100.00% of the B60–B61 volume target |
+| Applications | 3,100,000 | 5,000,000 | 62.00% of the B60–B61 volume target |
+| Currently joined | 31,000 | 3,100,000 | 1.00% · Current application status only |
+| Currently applied | 2,883,000 | 3,100,000 | 93.00% · Age and response time need timestamps |
+| Currently rejected | 31,000 | 3,100,000 | 1.00% · Includes undecided applications in denominator |
+| Invalid links | 0 | 0 | Candidate or tenant mismatch |
+| Missing history | 0 | 0 | No status event at all |
+| Unassigned jobs | 0 | 0 | No active team member |
+
+The audit counts 1,000,000 distinct applicants. Application counts can exceed people. A zero defect count covers the named check only. Status totals reconcile to 3,100,000. Repeated or skipped stages require ordered events. A missing denominator produces an unavailable rate.
+
+Across 12 saved queries, **Recruiter job counts** had the highest p95 at **73.051 seconds** from 5 measured runs. The tail estimate is close to the slowest observation. Compare plans under the same role and filters before changing an index.
+
+**Design inventory through V030.** 106 tables including the migration ledger, 5 views, 309 foreign keys and 77 tables declaring row security. These counts come from the [migration map](../frontend/app/studio/map.json). Verify the deployed catalog separately.
+
+## Docket evidence by delivery phase
+
+The supplied [docket](reference/Talentra-Database-Design-Hackathon-Docket.pdf) covers five phases on pages 7–11. Each range below identifies work and evidence to review. The labels are internal assessments. They award no jury points. The provided copy references Sections 8 and 10 without their full targets.
+
+| Backlog | Work | Owner | Current evidence | Next acceptance step |
+| --- | --- | --- | --- | --- |
+| B1–B23 | Foundation | Team | [Design available](data_dictionary.md) | Review candidate ownership, shared keys, duplicate identities and profile field coverage. |
+| B24–B35 | Administration, organisations and gigs | A | [Runtime proof pending](../tests/gig_overlap_test.sql) | Verify assigned access, simultaneous last-slot acceptance and overlapping worker windows. |
+| B36–B47 | Licences, sourcing and payments | B | [Runtime proof pending](../tests/concurrency_and_integrity.sql) | Reconcile wallet retries, licence periods, device limits and sourcing denials. |
+| B48–B59 | Notifications, analytics and shared items | C + team | [Partial](analytics_showcase.md) | Define notification outcomes and event facts. Reconcile the mart and confirm missing Section 8 definitions. |
+| B60–B64 | Scale and module fixtures | Team + A/B/C | [Partial](team_runbook.md) | Validate duplicate and multilingual fixtures, grants and all modules at the approved scale. |
+| B65–B69 | Queries and data quality | Team + A/B/C | [Partial](../benchmarks/module_evidence.sql) | Retain ten plans, outputs and module results. Record data-standard violations separately. |
+| B70–B74 | Performance and extrapolation | Team + A/B/C | [Partial](benchmark_results.md) | Compare equal workloads before and after indexing. Record hardware, row counts, cache effects and extrapolation. |
+| B75–B79 | Security and audit | A/B/C + team | [Runtime proof pending](security_model.md) | Test real identities against the same records after revocation. Verify sensitive-action audit coverage. |
+| B80–B82 | Recovery and acceptance | Team | [Sign-off pending](database_handoff.md) | Time a fresh restore, compare counts, permissions and checksums, confirm RTO and obtain independent approval. |
+
+## How to choose the next change
+
+1. **Identify the decision and owner.** Record the affected person and the minimum permitted scope in the stakeholder guide.
+2. **Specify the metric before coding.** Define a unit, numerator, denominator, exclusions, UTC cutoff, source and comparison period. Reject unknown data instead of silently counting it as zero.
+3. **Record a baseline and hypothesis.** For recruiter counts, first verify representative results and assigned access. The working hypothesis is that avoidable scans increase latency. Inspect the plan before proposing a fix.
+4. **Run the controlled comparison.** Hold role, filters, snapshot, hardware and warm-up policy constant. Record result equality, p50, p95, p99, buffers and the cost to writes. Reject performance improvements that change visibility or totals.
+5. **Decide and monitor.** Attach commit, capture time, owner, evidence and rollback action to the decision log. Review after a new migration or permissions change. Stop release for a leaked row, broken ownership or failed recovery test.
+
+## KPI planning inventory
+
+The presentation register contains 50 definitions. Its initial labels are 35 modelled, 3 partial and 12 gaps. They describe planning coverage, not production tests. Select a stakeholder in the website’s PostgreSQL scorecard to inspect a decision, denominator and failure case.
+
+| Perspective | Modelled | Partial | Gap | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Business | 10 | 2 | 5 | 17 |
+| Financial | 5 | 0 | 3 | 8 |
+| Non-financial | 12 | 0 | 1 | 13 |
+| Operational | 8 | 1 | 3 | 12 |
+
+## Release record
+
+Record one line per decision with the UTC date, named reviewer, revision, target environment, source artifact, outcome and follow-up. Pending evidence stays open until reviewed. Never paste secrets or personal records.
+
+| Review | Reviewer | Evidence required | Outcome |
+| --- | --- | --- | --- |
+| Schema | Database maintainer | Migrated catalog and runtime policy checks | Pending |
+| Access | Security reviewer | Allowed and denied role tests with a real identity provider | Pending |
+| Recovery | Independent operator | Timed restore, integrity and permissions against agreed targets | Pending |
+| Production | Product owner | Accepted business definitions and deployment smoke test | Pending |

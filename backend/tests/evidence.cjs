@@ -27,12 +27,39 @@ const assert = require("node:assert/strict");
       /joined/,
     );
     assert.doesNotMatch(await p.locator("main").innerText(), /NaN|Infinity/);
+    const score = p.getByRole("region", { name: "Decision scorecard" });
+    await score
+      .getByRole("button", { name: /Applications with history/ })
+      .click();
+    assert.match(
+      await score.locator("article").innerText(),
+      /one history event/,
+    );
+    await score.getByText("Stakeholders", { exact: true }).click();
+    const owner = score.getByLabel("Decision owner");
+    assert.equal(await owner.locator("option").count(), 10);
+    await owner.selectOption("Platform admin");
+    await score.getByText(/Successful sessions alone/).waitFor();
+    await score.getByText("KPI register", { exact: true }).click();
+    await score.getByLabel("Impact group").selectOption("Operational");
+    await score.getByLabel("Planning status").selectOption("Gap");
+    await score.getByLabel("Find a metric").fill("failed login");
+    await score.getByText("1 of 50 metrics").waitFor();
+    await score.locator("summary").click();
+    await score.getByText(/independent authentication attempts/).waitFor();
+    await score.getByLabel("Find a metric").fill("zzzz");
+    await score.getByText("0 of 50 metrics").waitFor();
+    await score.getByText("Clear filters").click();
+    await score.getByText("50 of 50 metrics").waitFor();
     for (const width of [360, 390, 768, 1101, 1280, 1440]) {
       await p.setViewportSize({ width, height: 900 });
-      assert.equal(
-        await p.evaluate(() => document.documentElement.scrollWidth),
-        width,
-      );
+      for (const view of ["Measures", "Stakeholders", "KPI register"]) {
+        await score.getByText(view, { exact: true }).click();
+        assert.equal(
+          await p.evaluate(() => document.documentElement.scrollWidth),
+          width,
+        );
+      }
     }
     assert.deepEqual(errors, []);
     console.log("Evidence filters and six viewports passed");

@@ -127,6 +127,7 @@ def build_and_test(env, private):
             else:
                 verify_public(port)
                 run("node", API / "tests/studio.cjs", env={**env, "TEST_ORIGIN": f"http://{HOST}:{port}"})
+                run("node", API / "tests/evidence.cjs", env={**env, "TEST_ORIGIN": f"http://{HOST}:{port}"})
                 run("node", API / "tests/placement.cjs", env={**env, "TALENTRA_TEST_PORT": str(port)})
         if not private:
             locked = {**config, "TALENTRA_DEMO_PASSWORD": secrets.token_urlsafe(32)}
@@ -143,6 +144,7 @@ def main():
     run(sys.executable, "-m", "pytest", "-q", "-rs", cwd=API, env=env)
     run("node", "--test", *sorted(SITE.glob("*.test.mjs")), env=env)
     run("node", "analytics-check.mjs", cwd=SITE, env=env)
+    run("node", API / "tests/dictionary.cjs", env=env)
     for private in (False, True):
         build_and_test(env, private)
     print("Offline checks passed. Live PostgreSQL, external sign-in and deployment remain separate.")

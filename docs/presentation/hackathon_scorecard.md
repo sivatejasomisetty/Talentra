@@ -1,5 +1,7 @@
 # Talentra | What to demo and how to prove it
 
+For dated results and owners, see the [release scorecard](../scorecard.md), [stakeholder guide](../stakeholders.md) and [printable team review](Talentra-review.pdf). This presentation guide preserves the original planning labels.
+
 **First demo question** — Which job category is losing qualified applicants, at what step, and what can a recruiter act on today?
 
 [Interactive KPI explorer](kpi_explorer.html) · [All 50 definitions in CSV](kpi_register.csv) · [Audio transcript](presentation_transcript.md)

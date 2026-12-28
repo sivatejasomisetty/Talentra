@@ -1,0 +1,252 @@
+"""Publish an evidence register derived from the team's existing metric definitions."""
+import argparse
+import csv
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs"
+WEB = ROOT / "frontend/app/evidence"
+# Role, decision maker, audience in the original KPI register, metric, decision,
+# minimum data boundary, negative case, evidence path.
+ROLES = [
+    ("Candidate", "Candidate", 15, "Choose which missing profile detail to complete.",
+     "Own active profile and score version only.",
+     "Reject a stale phone edit. A recruiter must never see a private number.", "tests/private_phone.sql"),
+    ("Student", "Candidate", 15, "Review personal readiness before sharing a campus application.",
+     "Own profile and chosen application. A score never grants consent.",
+     "Revoke placement sharing. The employer retains one application and the student retains access.", "tests/campus_sharing.sql"),
+    ("Recruiter", "Recruiter", 1, "Decide which stage needs follow-up on an assigned job.",
+     "Assigned jobs and visible applications in the chosen submission cohort.",
+     "Count repeat events once. After team removal, the same job must disappear.", "tests/assignment_revocation.sql"),
+    ("Employer admin", "Company", 4, "Investigate offers that have not turned into joins.",
+     "Visible jobs in the job-owning workspace. Exclude unrelated tenants.",
+     "A join before an offer cannot count. An outstanding offer stays in the denominator.", "backend/app/api/v1/analytics.py"),
+    ("Placement officer", "Placement officer", 4, "Prioritise students with an outstanding offer.",
+     "Only active, explicitly shared university applications. Never expose the whole employer pipeline.",
+     "Expired or blocked access removes the contribution even when the grant row remains.", "tests/campus_sharing.sql"),
+    ("Consultant", "Consultant", 28, "Review sourcing requests before assigning effort.",
+     "Own engagements. Access to a profile additionally requires acceptance, permission and no block.",
+     "Exclude pending invitations. An accepted engagement alone must never release a blocked profile.", "tests/business_workflow_smoke.sql"),
+    ("Gig worker", "Gig worker", 30, "Review accepted applications and protect the next shift.",
+     "Own applications and assignments. Keep estimates separate from provider settlements.",
+     "Race two overlapping acceptances. Count an accepted then cancelled assignment only once.", "tests/gig_decisions.sql"),
+    ("Workspace admin", "Admin", 45, "Reassign unused seats or request capacity.",
+     "Active licences and live allocations for this workspace at the same cutoff.",
+     "At capacity a second simultaneous allocation must fail. Zero capacity has no utilisation rate.", "tests/licence_boundaries.sql"),
+    ("Billing admin", "Billing admin", 39, "Reconcile confirmed recharges before balancing the ledger.",
+     "Authorised wallet, currency and settlement period. No cross-currency sum.",
+     "Replay a payment reference and its reversal. The retry cannot add value.", "tests/concurrency_and_integrity.sql"),
+    ("Platform admin", "Super admin", 47, "Decide whether authentication failures warrant investigation.",
+     "Restricted provider aggregates with independent attempt IDs. No passwords or raw tokens.",
+     "Successful sessions alone cannot reveal failed attempts. Withhold this rate until outcomes exist.", "docs/security_model.md"),
+]
+
+PHASES = [
+    (1, 23, "Foundation", "Team", "Design available", "data_dictionary.md",
+     "Review candidate ownership, shared keys, duplicate identities and profile field coverage."),
+    (24, 35, "Administration, organisations and gigs", "A", "Runtime proof pending", "../tests/gig_overlap_test.sql",
+     "Verify assigned access, simultaneous last-slot acceptance and overlapping worker windows."),
+    (36, 47, "Licences, sourcing and payments", "B", "Runtime proof pending", "../tests/concurrency_and_integrity.sql",
+     "Reconcile wallet retries, licence periods, device limits and sourcing denials."),
+    (48, 59, "Notifications, analytics and shared items", "C + team", "Partial", "analytics_showcase.md",
+     "Define notification outcomes and event facts. Reconcile the mart and confirm missing Section 8 definitions."),
+    (60, 64, "Scale and module fixtures", "Team + A/B/C", "Partial", "team_runbook.md",
+     "Validate duplicate and multilingual fixtures, grants and all modules at the approved scale."),
+    (65, 69, "Queries and data quality", "Team + A/B/C", "Partial", "../benchmarks/module_evidence.sql",
+     "Retain ten plans, outputs and module results. Record data-standard violations separately."),
+    (70, 74, "Performance and extrapolation", "Team + A/B/C", "Partial", "benchmark_results.md",
+     "Compare equal workloads before and after indexing. Record hardware, row counts, cache effects and extrapolation."),
+    (75, 79, "Security and audit", "A/B/C + team", "Runtime proof pending", "security_model.md",
+     "Test real identities against the same records after revocation. Verify sensitive-action audit coverage."),
+    (80, 82, "Recovery and acceptance", "Team", "Sign-off pending", "database_handoff.md",
+     "Time a fresh restore, compare counts, permissions and checksums, confirm RTO and obtain independent approval."),
+]
+
+
+def build():
+    with (DOCS / "presentation/kpi_register.csv").open(encoding="utf-8-sig", newline="") as src:
+        metrics = list(csv.DictReader(src))
+    if [int(m["id"]) for m in metrics] != list(range(1, 51)):
+        raise ValueError("KPI register must contain IDs 1 through 50 in order")
+    people = []
+    for role, audience, number, action, boundary, test, artifact in ROLES:
+        metric = metrics[number-1]
+        if audience not in metric["roles"].split("; ") or not (ROOT / artifact).is_file():
+            raise ValueError(f"Review role evidence for {role}")
+        people.append(dict(role=role, metric=number, action=action, boundary=boundary, test=test))
+    public = [{k: m[k] for k in ("id","name","group","state","formula","rule","priority","section")}
+              for m in metrics]
+    return dict(people=people, metrics=public)
+
+
+def stakeholder_guide(data):
+    lines = [
+        "# Who decides what in Talentra",
+        "",
+        "Start with the person affected by a decision. A dashboard audience is never an access grant. These are proposed responsibilities for team review.",
+        "",
+        "## Identify stakeholders in five steps",
+        "",
+        "1. **Trace one record.** Start with the person who creates it, the person it describes and the workspace accountable for it. A candidate owns a profile. An employer owns the application to its job. A university receives revocable visibility.",
+        "2. **Identify the decision.** Ask who can act, who could be harmed, who supplies evidence and who can veto release. A provider owns fulfilment outcomes. A gig requester chooses the worker. Finance reconciles settled value.",
+        "3. **Specify the least information needed.** Record the actor, workspace, purpose, time window, permitted fields, expiry and revocation conditions. Deny unknown identities and unassigned jobs. Record the negative case before coding.",
+        "4. **Choose a measure and countermeasure.** Fix the counting unit, cohort, cutoff, time zone and exclusions. Pair faster hiring with block and revocation checks. Pair gig acceptance with cancellations and overlap failures. Pair recharge value with reversals.",
+        "5. **Confirm and revisit.** Have the business owner review one allowed case and one denied case. Engineering links the test and release revision. Operations records the outcome and review date. Reopen the decision if permissions, definitions or the source change.",
+        "",
+        "## Decision owners",
+        "",
+        "Metric numbers refer to the [planning register](presentation/kpi_register.csv). A referenced script is a review starting point. A reviewer still needs dated results for the scenario.",
+        "",
+        "| Stakeholder | Decision and measure | Minimum access | Case to verify | Evidence |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for person, row in zip(data["people"], ROLES, strict=True):
+        m = data["metrics"][person["metric"]-1]
+        lines.append(f"| {person['role']} | {person['action']} #{m['id']} {m['name']} | {person['boundary']} | {person['test']} | [Review](../{row[-1]}) |")
+    lines += [
+        "",
+        "## Stakeholders beyond the ten sign-in views",
+        "",
+        "| Stakeholder | Responsibility | When to involve them |",
+        "| --- | --- | --- |",
+        "| Guest or prospective customer | Explore only public synthetic reports | Verify a public build cannot retrieve private API data before each demo |",
+        "| Gig requester and external fulfilment provider | Requester approves capacity. Provider supplies authoritative outcomes and earnings | Reconcile dispatch, cancellation pending, replay and delayed outcomes before settlement |",
+        "| Identity and payment providers | Supply independent login outcomes and final payment references | Review missing outcomes, duplicates and reversals before using rates |",
+        "| Product and hiring leads | Approve event definitions, maturity windows and reapplication policy | Before each metric or eligibility rule becomes a decision criterion |",
+        "| Privacy and security reviewer | Review consent, PII, denial cases, access duration and audit completeness | May stop release on any unauthorised access |",
+        "| Database operator and independent teammate | Approve the target, run tests, restore into a clean destination and verify roles | Before migrations, handoff and recovery sign-off |",
+        "| Organisers and jury | Confirm missing KPI, performance and recovery criteria and inspect evidence | Confirm target definitions before judging compliance |",
+        "",
+        "## Handoff example",
+        "",
+        "A placement officer reports fewer applications after a grant expires. The student confirms revocation. The officer checks only the permitted aggregate. An assigned employer recruiter verifies that one canonical application remains. The privacy reviewer checks denial and audit evidence. The database operator investigates only if ownership changed or access persisted. Do not copy contact details into the issue.",
+        "",
+        "Review the [release scorecard](scorecard.md) before assigning the next change.",
+    ]
+    return "\n".join(lines)+"\n"
+
+
+def scorecard(data):
+    from collections import Counter
+    from datetime import datetime
+    from math import isfinite
+
+    release = json.loads((ROOT / "frontend/app/benchmark/results.json").read_text(encoding="utf8"))
+    model = json.loads((ROOT / "frontend/app/studio/map.json").read_text(encoding="utf8"))
+    statuses = Counter()
+    for _, _, status, count in release["cells"]:
+        if type(count) is not int or count < 0:
+            raise ValueError("Invalid benchmark cell")
+        statuses[status] += count
+    n, audit = release["total"], release["audit"]
+    if n != sum(statuses.values()) or not 0 <= audit["applicants"] <= min(audit["profiles"], n):
+        raise ValueError("Capture does not reconcile")
+    def ratio(a, b):
+        if not b:
+            return "—"
+        return f"{a/b:.2%}"
+    engineering = release.get("timings")
+    if engineering and engineering["queries"]:
+        queries = engineering["queries"]
+        if not all(isfinite(q["p95"]) and q["p95"] >= 0 for q in queries):
+            raise ValueError("Invalid timing evidence")
+        tail = max(queries, key=lambda q: q["p95"])
+        performance = (f"Across {len(queries)} saved queries, **{tail['label']}** had the highest p95 "
+                       f"at **{tail['p95']/1000:.3f} seconds** from {engineering['runs']} measured runs. "
+                       "The tail estimate is close to the slowest observation. Compare plans under the same role and filters before changing an index.")
+    else:
+        performance = "No measured query distribution accompanies this release."
+    states = Counter(m["state"] for m in data["metrics"])
+    captured = datetime.fromisoformat(release["at"]).strftime("%d %b %Y at %H:%M UTC")
+    lines = [
+        "# Talentra release scorecard",
+        "",
+        f"**Decision — hold production sign-off.** The team can demonstrate the design and the saved synthetic benchmark from {captured}. Authentication, current database permissions and recovery still require independent evidence.",
+        "",
+        "[Stakeholder guide](stakeholders.md) · [Captured aggregates](../frontend/app/benchmark/results.json) · [Planning register](presentation/kpi_register.csv) · [Verification procedure](gate_review.md)",
+        "",
+        "## What the evidence supports",
+        "",
+        "| Measure | Observed | Reference | Interpretation |",
+        "| --- | ---: | ---: | --- |",
+    ]
+    for title, value, target in [("Profiles",audit["profiles"],1000000),("Jobs",release["jobs"],100000),("Applications",n,5000000)]:
+        lines.append(f"| {title} | {value:,} | {target:,} | {ratio(value,target)} of the B60–B61 volume target |")
+    for title, value, explanation in [
+        ("Currently joined",statuses["joined"],"Current application status only"),
+        ("Currently applied",statuses["applied"],"Age and response time need timestamps"),
+        ("Currently rejected",statuses["rejected"],"Includes undecided applications in denominator")]:
+        lines.append(f"| {title} | {value:,} | {n:,} | {ratio(value,n)} · {explanation} |")
+    for label, key, reason in [
+        ("Invalid links", "broken", "Candidate or tenant mismatch"),
+        ("Missing history", "missing", "No status event at all"),
+        ("Unassigned jobs", "unassigned", "No active team member")]:
+        lines.append(f"| {label} | {audit[key]:,} | 0 | {reason} |")
+    lines += [
+        "",
+        f"The audit counts {audit['applicants']:,} distinct applicants. Application counts can exceed people. A zero defect count covers the named check only. Status totals reconcile to {n:,}. Repeated or skipped stages require ordered events. A missing denominator produces an unavailable rate.",
+        "",
+        performance,
+        "",
+        f"**Design inventory through {model['version']}.** {len(model['tables'])-len(model['views'])} tables including the migration ledger, {len(model['views'])} views, {len(model['links'])} foreign keys and {len(model['rls'])} tables declaring row security. These counts come from the [migration map](../frontend/app/studio/map.json). Verify the deployed catalog separately.",
+        "",
+        "## Docket evidence by delivery phase",
+        "",
+        "The supplied [docket](reference/Talentra-Database-Design-Hackathon-Docket.pdf) covers five phases on pages 7–11. Each range below identifies work and evidence to review. The labels are internal assessments. They award no jury points. The provided copy references Sections 8 and 10 without their full targets.",
+        "",
+        "| Backlog | Work | Owner | Current evidence | Next acceptance step |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for start,end,title,owner,state,link,action in PHASES:
+        if not (DOCS/link).is_file():
+            raise ValueError(link)
+        lines.append(f"| B{start}–B{end} | {title} | {owner} | [{state}]({link}) | {action} |")
+    if [n for a,b,*_ in PHASES for n in range(a,b+1)] != list(range(1,83)):
+        raise ValueError("Incomplete docket mapping")
+    lines += [
+        "",
+        "## How to choose the next change",
+        "",
+        "1. **Identify the decision and owner.** Record the affected person and the minimum permitted scope in the stakeholder guide.",
+        "2. **Specify the metric before coding.** Define a unit, numerator, denominator, exclusions, UTC cutoff, source and comparison period. Reject unknown data instead of silently counting it as zero.",
+        "3. **Record a baseline and hypothesis.** For recruiter counts, first verify representative results and assigned access. The working hypothesis is that avoidable scans increase latency. Inspect the plan before proposing a fix.",
+        "4. **Run the controlled comparison.** Hold role, filters, snapshot, hardware and warm-up policy constant. Record result equality, p50, p95, p99, buffers and the cost to writes. Reject performance improvements that change visibility or totals.",
+        "5. **Decide and monitor.** Attach commit, capture time, owner, evidence and rollback action to the decision log. Review after a new migration or permissions change. Stop release for a leaked row, broken ownership or failed recovery test.",
+        "",
+        "## KPI planning inventory",
+        "",
+        f"The presentation register contains {len(data['metrics'])} definitions. Its initial labels are {states['Model']} modelled, {states['Partial']} partial and {states['Gap']} gaps. They describe planning coverage, not production tests. Select a stakeholder in the website’s PostgreSQL scorecard to inspect a decision, denominator and failure case.",
+        "",
+        "| Perspective | Modelled | Partial | Gap | Total |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    for group in sorted({m["group"] for m in data["metrics"]}):
+        counts=Counter(m["state"] for m in data["metrics"] if m["group"]==group)
+        lines.append(f"| {group} | {counts['Model']} | {counts['Partial']} | {counts['Gap']} | {sum(counts.values())} |")
+    lines.extend(["", "## Release record", "",
+        "Record one line per decision with the UTC date, named reviewer, revision, target environment, source artifact, outcome and follow-up. Pending evidence stays open until reviewed. Never paste secrets or personal records.",
+        "", "| Review | Reviewer | Evidence required | Outcome |", "| --- | --- | --- | --- |",
+        "| Schema | Database maintainer | Migrated catalog and runtime policy checks | Pending |",
+        "| Access | Security reviewer | Allowed and denied role tests with a real identity provider | Pending |",
+        "| Recovery | Independent operator | Timed restore, integrity and permissions against agreed targets | Pending |",
+        "| Production | Product owner | Accepted business definitions and deployment smoke test | Pending |"])
+    return "\n".join(lines)+"\n"
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    check = parser.parse_args().check
+    data = build()
+    for path, contents in (
+        (WEB / "decisions.json", json.dumps(data, ensure_ascii=False, indent=2)+"\n"),
+        (DOCS / "stakeholders.md", stakeholder_guide(data)),
+        (DOCS / "scorecard.md", scorecard(data)),
+    ):
+        if check:
+            if path.read_text(encoding="utf8") != contents:
+                raise SystemExit(f"Stale {path.name}. Run python scripts/scorecard.py")
+        else:
+            path.write_bytes(contents.encode("utf8"))
+        print(path.relative_to(ROOT))

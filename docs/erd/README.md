@@ -19,19 +19,23 @@ Each arrow points from referencing columns to referenced columns in the same ord
 
 The [QA workflow](../gate_review.md#quick-role-verification) runs `benchmarks/schema_parity.py` on a matching V030 disposable target. Its single catalog query checks relation kinds, RLS flags, column order, types, nullability, primary key membership and ordered foreign key pairs. It checks view column names only. It reads no application rows. Unrelated public extension tables are excluded. The surrounding QA command also exercises workflows with rollback and requires approval. The comparison does not verify policy expressions, indexes or function bodies.
 
-## Historical ChartDB assets
+## Diagram and dictionary
 
-The checked-in ERD assets are the ChartDB metadata snapshot, the ChartDB diagram export and `talentra_schema.sql`. The SQL bundle covers V001–V019 and includes shared lookup rows from V008. Use the approved migration runner for current installations.
+Run these commands after regenerating Studio.
 
-The dictionary generator reads `talentra_chartdb.json` and `talentra_schema.sql`. These files are checked-in snapshots, not live Neon metadata. Regenerate them from the authoritative migration set when schema changes are accepted, then review the generated diagram and dictionary diffs.
+```sh
+python scripts/chart_diagram.py
+python scripts/generate_data_dictionary.py
+python -m pytest -q tests/test_documentation.py
+node backend/tests/dictionary.cjs
+```
 
-## Known baseline gap
+Use `--check` on either Python generator to compare the output with Git. The browser check requires backend npm dependencies and Chrome.
 
-The ERD metadata and SQL bundle are stale relative to V020-V030. The migrations after V019 are not represented in the snapshot assets. The local `talentra_bench` ledger has been verified through V024; the ERD assets still need a separate refresh from the complete migration set before being treated as final schema documentation.
+- [ChartDB diagram](talentra_chartdb_diagram.json) uses the existing repository export format. Import as a new diagram for review. It contains 111 relations and 343 field pairs for 309 constraints. ChartDB arrows start at the referenced parent. Studio lists child columns first. Composite key fields are paired by position.
+- The [HTML](../data_dictionary.html) and [Markdown](../data_dictionary.md) dictionaries describe the same fields. The HTML includes conditional, expression and exclusion index details that a simple list of column IDs cannot fully express in ChartDB. A partial unique index does not make a field globally unique. A view's projected type is inferred from its SQL. A view does not declare column nullability constraints.
+- Generation uses no database rows. Counts represent declared objects. A separately hosted diagram will only change after a reviewed import. Validate any import in a new workspace and compare the application-to-job tenant keys before replacing an existing diagram.
 
-## Files
+## Historical sources
 
-- `talentra_chartdb.json` — schema metadata consumed by the dictionary generator.
-- `talentra_chartdb_diagram.json` — diagram export.
-- `talentra_schema.sql` — checked-in SQL snapshot through V019.
-
+The original `talentra_chartdb.json`, `talentradb.svg` and `talentra_schema.sql` are retained for reference. The original SQL covers V001 through V019. The historical metadata includes Cartesian pairings for some composite foreign keys. Current generators use the migration files and runner directly. Use the team's approved migration runner for installations.

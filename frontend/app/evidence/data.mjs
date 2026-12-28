@@ -62,6 +62,8 @@ export function project(raw, snapshot) {
     audit.broken > audit.applications ||
     audit.unassigned > audit.jobs ||
     audit.applicants > Math.min(audit.profiles, audit.applications) ||
+    !Array.isArray(rows) ||
+    !rows.every(Array.isArray) ||
     !Number.isFinite(Date.parse(raw.captured)) ||
     !count(raw.bytes) ||
     !Object.entries(jobs).every(

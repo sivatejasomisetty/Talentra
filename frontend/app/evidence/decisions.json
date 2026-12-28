@@ -1,0 +1,576 @@
+{
+  "people": [
+    {
+      "role": "Candidate",
+      "metric": 15,
+      "action": "Choose which missing profile detail to complete.",
+      "boundary": "Own active profile and score version only.",
+      "test": "Reject a stale phone edit. A recruiter must never see a private number."
+    },
+    {
+      "role": "Student",
+      "metric": 15,
+      "action": "Review personal readiness before sharing a campus application.",
+      "boundary": "Own profile and chosen application. A score never grants consent.",
+      "test": "Revoke placement sharing. The employer retains one application and the student retains access."
+    },
+    {
+      "role": "Recruiter",
+      "metric": 1,
+      "action": "Decide which stage needs follow-up on an assigned job.",
+      "boundary": "Assigned jobs and visible applications in the chosen submission cohort.",
+      "test": "Count repeat events once. After team removal, the same job must disappear."
+    },
+    {
+      "role": "Employer admin",
+      "metric": 4,
+      "action": "Investigate offers that have not turned into joins.",
+      "boundary": "Visible jobs in the job-owning workspace. Exclude unrelated tenants.",
+      "test": "A join before an offer cannot count. An outstanding offer stays in the denominator."
+    },
+    {
+      "role": "Placement officer",
+      "metric": 4,
+      "action": "Prioritise students with an outstanding offer.",
+      "boundary": "Only active, explicitly shared university applications. Never expose the whole employer pipeline.",
+      "test": "Expired or blocked access removes the contribution even when the grant row remains."
+    },
+    {
+      "role": "Consultant",
+      "metric": 28,
+      "action": "Review sourcing requests before assigning effort.",
+      "boundary": "Own engagements. Access to a profile additionally requires acceptance, permission and no block.",
+      "test": "Exclude pending invitations. An accepted engagement alone must never release a blocked profile."
+    },
+    {
+      "role": "Gig worker",
+      "metric": 30,
+      "action": "Review accepted applications and protect the next shift.",
+      "boundary": "Own applications and assignments. Keep estimates separate from provider settlements.",
+      "test": "Race two overlapping acceptances. Count an accepted then cancelled assignment only once."
+    },
+    {
+      "role": "Workspace admin",
+      "metric": 45,
+      "action": "Reassign unused seats or request capacity.",
+      "boundary": "Active licences and live allocations for this workspace at the same cutoff.",
+      "test": "At capacity a second simultaneous allocation must fail. Zero capacity has no utilisation rate."
+    },
+    {
+      "role": "Billing admin",
+      "metric": 39,
+      "action": "Reconcile confirmed recharges before balancing the ledger.",
+      "boundary": "Authorised wallet, currency and settlement period. No cross-currency sum.",
+      "test": "Replay a payment reference and its reversal. The retry cannot add value."
+    },
+    {
+      "role": "Platform admin",
+      "metric": 47,
+      "action": "Decide whether authentication failures warrant investigation.",
+      "boundary": "Restricted provider aggregates with independent attempt IDs. No passwords or raw tokens.",
+      "test": "Successful sessions alone cannot reveal failed attempts. Withhold this rate until outcomes exist."
+    }
+  ],
+  "metrics": [
+    {
+      "id": "1",
+      "name": "Stage conversion",
+      "group": "Business",
+      "state": "Model",
+      "formula": "Reached next stage ÷ reached this stage",
+      "rule": "Count distinct application IDs that reached both in order. Exclude skipped stages from that numerator and show skips separately.",
+      "priority": "First",
+      "section": "Hiring pipeline"
+    },
+    {
+      "id": "2",
+      "name": "Time to fill",
+      "group": "Operational",
+      "state": "Model",
+      "formula": "Median days from posting to joining",
+      "rule": "Use published_at to first joined event per filled opening. Report application-to-join separately. Multiple positions require a declared opening rule.",
+      "priority": "First",
+      "section": "Hiring pipeline"
+    },
+    {
+      "id": "3",
+      "name": "Fill rate",
+      "group": "Business",
+      "state": "Gap",
+      "formula": "Filled positions ÷ posted positions",
+      "rule": "Freeze posted capacity at publication. Link each fill to one opening. Track overfills explicitly.",
+      "priority": "First",
+      "section": "Hiring pipeline"
+    },
+    {
+      "id": "4",
+      "name": "Offer-to-join rate",
+      "group": "Business",
+      "state": "Model",
+      "formula": "Joins ÷ offers made",
+      "rule": "Use distinct offered applications that later joined, divided by offered applications in the same cohort. Count repeat offers once under this definition.",
+      "priority": "First",
+      "section": "Hiring pipeline"
+    },
+    {
+      "id": "5",
+      "name": "Shortlist rate",
+      "group": "Business",
+      "state": "Model",
+      "formula": "Shortlisted ÷ applications",
+      "rule": "Use first shortlist per application. Current shortlist status excludes candidates who progressed.",
+      "priority": "First",
+      "section": "Hiring pipeline"
+    },
+    {
+      "id": "6",
+      "name": "Interview-to-offer rate",
+      "group": "Business",
+      "state": "Model",
+      "formula": "Offered ÷ interviewed",
+      "rule": "Require interview before offer. Confirm whether interview status means attended or merely scheduled.",
+      "priority": "First",
+      "section": "Hiring pipeline"
+    },
+    {
+      "id": "7",
+      "name": "Offer acceptance rate",
+      "group": "Business",
+      "state": "Gap",
+      "formula": "Accepted offers ÷ offers made",
+      "rule": "Record issued offer ID, version, decision and time. Joining and accepting an offer are distinct events.",
+      "priority": "Next",
+      "section": "Hiring pipeline"
+    },
+    {
+      "id": "8",
+      "name": "Rejection rate",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "Rejected ÷ applications",
+      "rule": "Count distinct applications reaching rejection. Separate withdrawals and report reopened cases.",
+      "priority": "Next",
+      "section": "Hiring pipeline"
+    },
+    {
+      "id": "9",
+      "name": "Time to first response",
+      "group": "Operational",
+      "state": "Model",
+      "formula": "Median time from submission to first status change",
+      "rule": "Ignore automatic initial applied events and unchanged statuses. Pair with unanswered count and age. This is a status change, not proof of communication.",
+      "priority": "First",
+      "section": "Hiring pipeline"
+    },
+    {
+      "id": "10",
+      "name": "Applications per job",
+      "group": "Business",
+      "state": "Partial",
+      "formula": "Applications ÷ jobs posted",
+      "rule": "Use jobs first published in the selected window including zero-application jobs. The API currently divides by all visible jobs including drafts.",
+      "priority": "First",
+      "section": "Hiring pipeline"
+    },
+    {
+      "id": "11",
+      "name": "Old open jobs",
+      "group": "Operational",
+      "state": "Model",
+      "formula": "Open jobs older than 30 days ÷ open jobs",
+      "rule": "At snapshot require published, unexpired, undeleted and remaining capacity. Use publication time. Historical open state requires snapshots.",
+      "priority": "First",
+      "section": "Hiring pipeline"
+    },
+    {
+      "id": "12",
+      "name": "New registrations",
+      "group": "Business",
+      "state": "Partial",
+      "formula": "Candidate registrations per month",
+      "rule": "Count first profile creation once per person. Current active affiliation creation is a separate workspace statistic.",
+      "priority": "Next",
+      "section": "Candidates and search"
+    },
+    {
+      "id": "13",
+      "name": "Monthly active candidates",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "Candidates with activity in the month",
+      "rule": "Distinct candidates with qualifying human activity in UTC month. Publish the qualifying event list.",
+      "priority": "Next",
+      "section": "Candidates and search"
+    },
+    {
+      "id": "14",
+      "name": "30-day retention",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "New candidates active around day 30 ÷ new candidates",
+      "rule": "Proposed exact UTC day 30. Exclude cohorts that have not finished day 30. Distinct retained people only.",
+      "priority": "First",
+      "section": "Candidates and search"
+    },
+    {
+      "id": "15",
+      "name": "Profile completion",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "Candidates at 80% or higher ÷ all candidates",
+      "rule": "Freeze score version and snapshot. For personal use show only own score and missing fields.",
+      "priority": "Next",
+      "section": "Candidates and search"
+    },
+    {
+      "id": "16",
+      "name": "Resume creation rate",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "Candidates with a resume ÷ all candidates",
+      "rule": "Existence of at least one valid current resume per person. Multiple versions do not increase the count.",
+      "priority": "Next",
+      "section": "Candidates and search"
+    },
+    {
+      "id": "17",
+      "name": "Assessment completion",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "Completed ÷ started assessments",
+      "rule": "Cohort by started_at. One attempt per ID. Require completed_at on or after start.",
+      "priority": "Next",
+      "section": "Candidates and search"
+    },
+    {
+      "id": "18",
+      "name": "Search-to-apply rate",
+      "group": "Business",
+      "state": "Gap",
+      "formula": "Searches followed by application within 7 days ÷ searches",
+      "rule": "Link search and matched job. Attribute each application once to its last eligible search. Count distinct converted searches after 7 complete days.",
+      "priority": "First",
+      "section": "Candidates and search"
+    },
+    {
+      "id": "19",
+      "name": "Job alert conversion",
+      "group": "Business",
+      "state": "Gap",
+      "formula": "Alerts leading to application ÷ alerts sent",
+      "rule": "Use sent job alerts and a traceable link to the same candidate and job. Choose and publish an attribution window.",
+      "priority": "Next",
+      "section": "Candidates and search"
+    },
+    {
+      "id": "20",
+      "name": "Blocking rate",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "Candidates who blocked someone ÷ all candidates",
+      "rule": "Distinct blocking candidates in period. Separate current blocks from new actions. Suppress small groups and never disclose identities.",
+      "priority": "Next",
+      "section": "Candidates and search"
+    },
+    {
+      "id": "21",
+      "name": "New employers",
+      "group": "Business",
+      "state": "Model",
+      "formula": "Employers registered per month",
+      "rule": "Count employer organisations once at creation. Exclude branches and unrelated organisation types.",
+      "priority": "Next",
+      "section": "Employers and sourcing"
+    },
+    {
+      "id": "22",
+      "name": "Active employers",
+      "group": "Business",
+      "state": "Model",
+      "formula": "Employers posting or hiring in month",
+      "rule": "Union organisations with a publication or a joined event. Count each employer once per month.",
+      "priority": "Next",
+      "section": "Employers and sourcing"
+    },
+    {
+      "id": "23",
+      "name": "Repeat employer rate",
+      "group": "Business",
+      "state": "Model",
+      "formula": "Earlier employers posting again ÷ earlier employers",
+      "rule": "Use previous calendar month posting employers as the denominator and their intersection with current month posters as numerator.",
+      "priority": "Next",
+      "section": "Employers and sourcing"
+    },
+    {
+      "id": "24",
+      "name": "Verification success rate",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "Verified companies ÷ checked companies",
+      "rule": "Choose one latest completed decision per organisation and verification kind. Show pending separately.",
+      "priority": "Next",
+      "section": "Employers and sourcing"
+    },
+    {
+      "id": "25",
+      "name": "Verification time",
+      "group": "Operational",
+      "state": "Gap",
+      "formula": "Median days to verify a company",
+      "rule": "Use verification submission to first verified decision. checked_at alone cannot establish submission time.",
+      "priority": "Next",
+      "section": "Employers and sourcing"
+    },
+    {
+      "id": "26",
+      "name": "Profile download rate",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "Downloads ÷ profile views",
+      "rule": "Count authorized download and view events. Raw ratio can exceed 100%. For conversion define unique viewed profiles later downloaded.",
+      "priority": "Next",
+      "section": "Employers and sourcing"
+    },
+    {
+      "id": "27",
+      "name": "Outreach response rate",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "Replies ÷ candidates contacted",
+      "rule": "Use distinct contacted people who replied ÷ distinct contacted people for a bounded campaign. Match reply to prior contact.",
+      "priority": "Next",
+      "section": "Employers and sourcing"
+    },
+    {
+      "id": "28",
+      "name": "Consultant acceptance rate",
+      "group": "Business",
+      "state": "Model",
+      "formula": "Accepted requests ÷ decided requests",
+      "rule": "Count decided invitations once as accepted or declined using decision time. Preserve original decision after revocation.",
+      "priority": "Next",
+      "section": "Employers and sourcing"
+    },
+    {
+      "id": "29",
+      "name": "Consultant placement rate",
+      "group": "Business",
+      "state": "Gap",
+      "formula": "Joins ÷ candidates sourced",
+      "rule": "Link submission to an application and joined event on that job. Deduplicate by person and requisition under an agreed attribution rule.",
+      "priority": "Next",
+      "section": "Employers and sourcing"
+    },
+    {
+      "id": "30",
+      "name": "Gig acceptance rate",
+      "group": "Business",
+      "state": "Model",
+      "formula": "Accepted ÷ gig applications",
+      "rule": "Use distinct applications ever accepted with an assignment. Preserve a later cancellation separately.",
+      "priority": "First",
+      "section": "Gig work"
+    },
+    {
+      "id": "31",
+      "name": "Gig completion rate",
+      "group": "Operational",
+      "state": "Model",
+      "formula": "Completed ÷ assignments",
+      "rule": "Use assignments due by cutoff. Pair completion with cancellation and overdue counts. Verify external fulfilment.",
+      "priority": "First",
+      "section": "Gig work"
+    },
+    {
+      "id": "32",
+      "name": "Average gig rating",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "Sum of ratings ÷ rating count",
+      "rule": "Use one valid rating per assignment and direction. Show sample size, scale and missing rating count.",
+      "priority": "Next",
+      "section": "Gig work"
+    },
+    {
+      "id": "33",
+      "name": "Gig fill time",
+      "group": "Operational",
+      "state": "Model",
+      "formula": "Median request-to-acceptance time",
+      "rule": "Use request created_at to first accepted assignment creation. For capacity above one show time to full capacity separately.",
+      "priority": "Next",
+      "section": "Gig work"
+    },
+    {
+      "id": "34",
+      "name": "Repeat gig worker rate",
+      "group": "Business",
+      "state": "Model",
+      "formula": "Workers with 2+ gigs ÷ workers with a gig",
+      "rule": "Use distinct workers and completed assignments in the same period. Scope to authorised requester or platform aggregate.",
+      "priority": "Next",
+      "section": "Gig work"
+    },
+    {
+      "id": "35",
+      "name": "Favourite worker rehire rate",
+      "group": "Non-financial",
+      "state": "Gap",
+      "formula": "Gigs given to favourites ÷ accepted gigs",
+      "rule": "The slide measures favourite share. For true rehire require a prior completion and favourite status at acceptance by the same requester.",
+      "priority": "Next",
+      "section": "Gig work"
+    },
+    {
+      "id": "36",
+      "name": "Blacklist rate",
+      "group": "Non-financial",
+      "state": "Model",
+      "formula": "Blacklisted workers ÷ active workers",
+      "rule": "Use restricted active workers within the same requester scope and snapshot. Never publish a global worker blacklist.",
+      "priority": "Next",
+      "section": "Gig work"
+    },
+    {
+      "id": "37",
+      "name": "Net revenue",
+      "group": "Financial",
+      "state": "Model",
+      "formula": "Payments − refunds",
+      "rule": "Present as net collections by currency. Sum succeeded orders and processed refunds separately. Do not label wallet deposits earned revenue.",
+      "priority": "First",
+      "section": "Money"
+    },
+    {
+      "id": "38",
+      "name": "Revenue per employer",
+      "group": "Financial",
+      "state": "Gap",
+      "formula": "Net revenue ÷ paying employers",
+      "rule": "Map payers to actual employers first. Match currency, time and scope. A tenant may represent multiple organisations.",
+      "priority": "Next",
+      "section": "Money"
+    },
+    {
+      "id": "39",
+      "name": "Wallet recharge value",
+      "group": "Financial",
+      "state": "Model",
+      "formula": "Total successful recharges",
+      "rule": "Use confirmed recharge references only. Exclude credits for adjustments and refunds. Reverse compensations once.",
+      "priority": "Next",
+      "section": "Money"
+    },
+    {
+      "id": "40",
+      "name": "Credit usage",
+      "group": "Financial",
+      "state": "Model",
+      "formula": "Credits spent per month",
+      "rule": "Sum magnitude of valid debit entries by unit. Subtract linked reversals once and keep credit units separate from money.",
+      "priority": "Next",
+      "section": "Money"
+    },
+    {
+      "id": "41",
+      "name": "Subscription renewal rate",
+      "group": "Financial",
+      "state": "Model",
+      "formula": "Renewed ÷ due for renewal",
+      "rule": "Use eligible expiring licences with a paid successor period. Define grace window and exclude immature renewals.",
+      "priority": "First",
+      "section": "Money"
+    },
+    {
+      "id": "42",
+      "name": "Cancellation rate",
+      "group": "Financial",
+      "state": "Gap",
+      "formula": "Cancelled ÷ subscriptions active at period start",
+      "rule": "Count only starting subscriptions cancelled during interval. Record actual cancellation time and distinguish expiry.",
+      "priority": "Next",
+      "section": "Money"
+    },
+    {
+      "id": "43",
+      "name": "Payment success rate",
+      "group": "Financial",
+      "state": "Gap",
+      "formula": "Successful ÷ attempted payments",
+      "rule": "Order success is a proxy. Require unique provider attempts for retries. Deduplicate callbacks and show pending.",
+      "priority": "First",
+      "section": "Money"
+    },
+    {
+      "id": "44",
+      "name": "Refund rate",
+      "group": "Financial",
+      "state": "Model",
+      "formula": "Refunded amount ÷ collected amount",
+      "rule": "Use processed refund amounts linked to the same settled order cohort and currency. Include partial refunds once.",
+      "priority": "Next",
+      "section": "Money"
+    },
+    {
+      "id": "45",
+      "name": "Licence seat usage",
+      "group": "Operational",
+      "state": "Model",
+      "formula": "Seats allocated ÷ seats allowed",
+      "rule": "At cutoff count live allocations against capacity of the same active licences. Aggregate as ratio of sums and flag excess.",
+      "priority": "First",
+      "section": "Platform and support"
+    },
+    {
+      "id": "46",
+      "name": "Device limit breaches",
+      "group": "Operational",
+      "state": "Gap",
+      "formula": "Blocked attempts per month",
+      "rule": "Count durable device-cap denials only. A rollback may lose a rejection log. Exclude invalid passwords.",
+      "priority": "Next",
+      "section": "Platform and support"
+    },
+    {
+      "id": "47",
+      "name": "Failed login rate",
+      "group": "Operational",
+      "state": "Gap",
+      "formula": "Failed ÷ attempted logins",
+      "rule": "Use independent authentication attempts with final outcomes. Do not infer failures from sessions or record credentials.",
+      "priority": "Next",
+      "section": "Platform and support"
+    },
+    {
+      "id": "48",
+      "name": "Notification delivery rate",
+      "group": "Operational",
+      "state": "Model",
+      "formula": "Delivered ÷ sent",
+      "rule": "Same sent cohort and channel. Deduplicate receipts and expose pending or unsupported delivery receipts separately.",
+      "priority": "Next",
+      "section": "Platform and support"
+    },
+    {
+      "id": "49",
+      "name": "Ticket resolution time",
+      "group": "Operational",
+      "state": "Partial",
+      "formula": "Median time from opening to closing",
+      "rule": "Use created_at to resolved_at only as a labelled proxy for closure. Include open ticket backlog and handle reopens.",
+      "priority": "Next",
+      "section": "Platform and support"
+    },
+    {
+      "id": "50",
+      "name": "Sync failure rate",
+      "group": "Operational",
+      "state": "Model",
+      "formula": "Failed records ÷ records synced",
+      "rule": "Define denominator as attempted records including failures. Count one final outcome per source record per run and direction. Require run attribution for retries.",
+      "priority": "Next",
+      "section": "Platform and support"
+    }
+  ]
+}

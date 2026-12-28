@@ -40,7 +40,11 @@ jobs:
           npm ci --prefix backend
           npm ci --prefix frontend
       - name: Check public schema against ordered migrations
-        run: python scripts/studio_schema.py --check
+        run: |
+          python scripts/studio_schema.py --check
+          python scripts/chart_diagram.py --check
+          python scripts/generate_data_dictionary.py --check
+          python scripts/scorecard.py --check
       - name: Check Chrome availability
         run: |
           if ! command -v google-chrome >/dev/null; then

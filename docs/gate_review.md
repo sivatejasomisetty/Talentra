@@ -78,7 +78,7 @@ On the disposable QA fixture, [two-session checks](../benchmarks/qa_contention.p
 
 | Phase and backlog | Implementation | Evidence still needed |
 | --- | --- | --- |
-| 1 · B1–B23 | PostgreSQL, canonical candidate, jobs and applications in V001–V003. [Architecture](architecture.md), [dictionary](data_dictionary.md) and [decisions](decision_log.md) | Team review of entity coverage, identifiers, nullability and PII. Reconcile the historical ChartDB export with the current approved schema. |
+| 1 · B1–B23 | PostgreSQL, canonical candidate, jobs and applications in V001–V003. [Architecture](architecture.md), [dictionary](data_dictionary.md) and [decisions](decision_log.md) | Team review of entity coverage, identifiers, nullability and PII. Compare the generated diagram and dictionary to the approved database catalog. |
 | 2 · B24–B35 | Tenant and organisation membership, assignment policy, gig exclusions and acceptance workflows. [Overlap test](../tests/gig_overlap_test.sql) | Independent simultaneous capacity and conflict attempts. Review revocation evidence. |
 | 3 · B36–B47 | Sourcing V003, licensing and billing V005, subsequent security and workflow fixes. [Integrity checks](../tests/concurrency_and_integrity.sql) | Concurrent seat, device, wallet and period tests. Consultant denial and consent evidence. |
 | 4 · B48–B59 | V006 notifications, V025 identity, V026 private application mart with observed job versions. [Analytics walkthrough](analytics_showcase.md) | Confirm omitted Section 8 list. Verify live event facts and scheduled refresh, document omissions and obtain Gate 1 review. |

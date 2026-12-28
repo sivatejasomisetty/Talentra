@@ -4,6 +4,12 @@ Talentra is a database-first modular monolith for **PostgreSQL 18**. The public 
 
 **Team handoff** · [Restore the 3.1M archive, resume ingestion and submit work](docs/team_runbook.md) · [Remaining tasks](docs/remaining_tasks.md)
 
+**Team review** · [Five-page PDF](docs/presentation/Talentra-review.pdf) · [Release scorecard](docs/scorecard.md) · [Stakeholder guide](docs/stakeholders.md) · [Interactive dictionary](docs/data_dictionary.html)
+
+Open **PostgreSQL → Decision scorecard** at `/evidence#scorecard`. Measures use the displayed synthetic capture. Stakeholders links ten decisions to minimum access and denial cases. The KPI register filters the 50 presentation definitions by business impact and original planning label. Switching perspective has no effect on authentication or database access.
+
+Run `python scripts/scorecard.py` after updating the reviewed benchmark, schema map, stakeholder definitions or KPI register. Use `--check` to check for drift. To refresh the printable team review, install Python Markdown, backend npm dependencies and Chrome, then run `python scripts/render_scorecard.py`. Inspect all five pages before sharing.
+
 **Release checks** · Run `python scripts/verify_release.py` after [installing the test dependencies](docs/gate_review.md#offline-release-check). It tests both website modes on loopback and skips the live database check.
 
 **PostgreSQL evidence** · Open `/evidence` for the benchmark heatmap and see the [five-phase review and local verification command](docs/gate_review.md). The public site uses the saved synthetic release. Local evidence is opt-in and stays outside Git.

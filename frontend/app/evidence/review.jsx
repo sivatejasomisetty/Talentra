@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import ReportHeader from "../report-header";
+import Scorecard from "./scorecard.jsx";
 import "./review.css";
 const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const sum = (rows, k = 3) => rows.reduce((s, r) => s + r[k], 0);
@@ -147,13 +148,16 @@ function Matrix({ market }) {
           ["Joined status", fmt(sum(rows, 4))],
           ["Joined share", rate(sum(rows, 4), total)],
           [
-            "Applications per job",
-            fmt(
-              total /
-                (family
-                  ? market.jobs[family]
-                  : Object.values(market.jobs).reduce((a, b) => a + b, 0)),
-            ),
+            "Applications per recorded job",
+            !Object.keys(market.jobs).length ||
+            !Object.values(market.jobs).some(Boolean)
+              ? "—"
+              : fmt(
+                  total /
+                    (family
+                      ? market.jobs[family]
+                      : Object.values(market.jobs).reduce((a, b) => a + b, 0)),
+                ),
           ],
         ]}
       />
@@ -211,6 +215,7 @@ export default function Review({ report, warning, enabled }) {
           ["Remaining", fmt(Math.max(target - n, 0))],
         ]}
       />
+      <Scorecard key={"score-" + report.captured} report={report} />
       <Matrix key={report.captured} market={market} />
       <section className="proofSplit">
         <div>

@@ -4,6 +4,8 @@
 
 A stakeholder can demonstrate a university and an employer on the same platform, while the database enforces the distinct views each actor is permitted to see. A candidate profile remains canonical, the employer owns the application record, a university sees only approved projections, recruiters are job-assigned, consultants need an accepted engagement, and gig assignments respect capacity and non-overlap. The team can load synthetic data, run a fixed query set, show query plans and row counts, and explain how results extrapolate to the docket's larger target.
 
+Apply the [schema-first AI output control loop](ai_output_control.md) to each phase below. Freeze and validate the artifact shape before generation; validate generated requirements against repository evidence, tests, and human review before implementation.
+
 ## Phase 0 — agree the invariants (before coding UI)
 
 - Pick PostgreSQL and freeze the engine version for this hackathon.

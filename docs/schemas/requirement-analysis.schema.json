@@ -1,0 +1,461 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://talentra.local/schemas/requirement-analysis.schema.json",
+  "title": "Talentra Requirement Analysis",
+  "description": "Versioned, evidence-traceable requirement analysis contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "document",
+    "scope",
+    "actors",
+    "functionalRequirements",
+    "nonFunctionalRequirements",
+    "businessRules",
+    "assumptions",
+    "openQuestions"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "document": {
+      "$ref": "#/$defs/document"
+    },
+    "scope": {
+      "$ref": "#/$defs/scope"
+    },
+    "actors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/actor"
+      }
+    },
+    "functionalRequirements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/functionalRequirement"
+      }
+    },
+    "nonFunctionalRequirements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonFunctionalRequirement"
+      }
+    },
+    "businessRules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/businessRule"
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/assumption"
+      }
+    },
+    "openQuestions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/openQuestion"
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Z][A-Z0-9-]*$"
+    },
+    "nonEmptyText": {
+      "type": "string",
+      "minLength": 1
+    },
+    "textList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonEmptyText"
+      }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "purpose",
+        "sourceRevision"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^REQDOC-[A-Z0-9-]+$"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "purpose": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "sourceRevision": {
+          "$ref": "#/$defs/nonEmptyText"
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inScope",
+        "outOfScope"
+      ],
+      "properties": {
+        "inScope": {
+          "$ref": "#/$defs/textList"
+        },
+        "outOfScope": {
+          "$ref": "#/$defs/textList"
+        }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "goals",
+        "permissions"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^ACT-[A-Z0-9-]+$"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "goals": {
+          "$ref": "#/$defs/textList"
+        },
+        "permissions": {
+          "$ref": "#/$defs/textList"
+        }
+      }
+    },
+    "dataRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "type",
+        "required",
+        "classification",
+        "constraints"
+      ],
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "type": {
+          "enum": [
+            "string",
+            "integer",
+            "number",
+            "boolean",
+            "uuid",
+            "date",
+            "date-time",
+            "currency",
+            "enum",
+            "object",
+            "array"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "classification": {
+          "enum": [
+            "public",
+            "internal",
+            "confidential",
+            "restricted"
+          ]
+        },
+        "constraints": {
+          "$ref": "#/$defs/textList"
+        }
+      }
+    },
+    "acceptanceCriterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "given",
+        "when",
+        "then"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^AC-[A-Z0-9-]+$"
+        },
+        "given": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "when": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "then": {
+          "$ref": "#/$defs/nonEmptyText"
+        }
+      }
+    },
+    "traceability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceReferences",
+        "impactedComponents"
+      ],
+      "properties": {
+        "sourceReferences": {
+          "$ref": "#/$defs/textList"
+        },
+        "impactedComponents": {
+          "$ref": "#/$defs/textList"
+        }
+      }
+    },
+    "functionalRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "statement",
+        "rationale",
+        "priority",
+        "trigger",
+        "preconditions",
+        "mainFlow",
+        "postconditions",
+        "businessRuleIds",
+        "dataRequirements",
+        "acceptanceCriteria",
+        "traceability"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^FR-[0-9]{3,}$"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "statement": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "rationale": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "priority": {
+          "enum": [
+            "must",
+            "should",
+            "could",
+            "wont"
+          ]
+        },
+        "trigger": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "preconditions": {
+          "$ref": "#/$defs/textList"
+        },
+        "mainFlow": {
+          "$ref": "#/$defs/textList"
+        },
+        "postconditions": {
+          "$ref": "#/$defs/textList"
+        },
+        "businessRuleIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^BR-[0-9]{3,}$"
+          }
+        },
+        "dataRequirements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dataRequirement"
+          }
+        },
+        "acceptanceCriteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/acceptanceCriterion"
+          }
+        },
+        "traceability": {
+          "$ref": "#/$defs/traceability"
+        }
+      }
+    },
+    "nonFunctionalRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "category",
+        "statement",
+        "metric",
+        "operator",
+        "target",
+        "unit",
+        "measurementWindow",
+        "verificationMethod",
+        "traceability"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^NFR-[0-9]{3,}$"
+        },
+        "category": {
+          "enum": [
+            "security",
+            "privacy",
+            "performance",
+            "availability",
+            "auditability",
+            "usability",
+            "compatibility",
+            "operability"
+          ]
+        },
+        "statement": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "metric": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "operator": {
+          "enum": [
+            "equals",
+            "less_than",
+            "less_than_or_equal",
+            "greater_than",
+            "greater_than_or_equal"
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "unit": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "measurementWindow": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "verificationMethod": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "traceability": {
+          "$ref": "#/$defs/traceability"
+        }
+      }
+    },
+    "businessRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "statement",
+        "sourceReferences",
+        "enforcement",
+        "testIds"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^BR-[0-9]{3,}$"
+        },
+        "statement": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "sourceReferences": {
+          "$ref": "#/$defs/textList"
+        },
+        "enforcement": {
+          "enum": [
+            "database",
+            "api",
+            "worker",
+            "operational",
+            "not_yet_defined"
+          ]
+        },
+        "testIds": {
+          "$ref": "#/$defs/textList"
+        }
+      }
+    },
+    "assumption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "statement",
+        "validationMethod",
+        "owner"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^ASM-[0-9]{3,}$"
+        },
+        "statement": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "validationMethod": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "owner": {
+          "$ref": "#/$defs/nonEmptyText"
+        }
+      }
+    },
+    "openQuestion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "question",
+        "blocking",
+        "owner"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^Q-[0-9]{3,}$"
+        },
+        "question": {
+          "$ref": "#/$defs/nonEmptyText"
+        },
+        "blocking": {
+          "type": "boolean"
+        },
+        "owner": {
+          "$ref": "#/$defs/nonEmptyText"
+        }
+      }
+    }
+  }
+}

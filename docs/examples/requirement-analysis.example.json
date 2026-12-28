@@ -1,0 +1,146 @@
+{
+  "schemaVersion": "1.0",
+  "document": {
+    "id": "REQDOC-RECRUITER-ASSIGNMENT",
+    "title": "Recruiter access to assigned jobs",
+    "purpose": "Specify and verify job-scoped recruiter access.",
+    "sourceRevision": "Talentra repository documentation reviewed 2026-12-28"
+  },
+  "scope": {
+    "inScope": [
+      "Recruiter access to jobs and applications in an employer workspace."
+    ],
+    "outOfScope": [
+      "Platform administrator access to candidate personal data."
+    ]
+  },
+  "actors": [
+    {
+      "id": "ACT-RECRUITER",
+      "name": "Employer recruiter",
+      "goals": [
+        "Review applications for jobs currently assigned to the recruiter."
+      ],
+      "permissions": [
+        "Read applications only when the recruiter has active workspace membership and an active assignment to the job."
+      ]
+    }
+  ],
+  "functionalRequirements": [
+    {
+      "id": "FR-001",
+      "title": "Restrict recruiter access to assigned jobs",
+      "statement": "As an employer recruiter, I can read applications only for jobs assigned to me while my workspace membership is active.",
+      "rationale": "Workspace membership alone must not grant access to every job or candidate in the employer tenant.",
+      "priority": "must",
+      "trigger": "The recruiter requests an application or job resource.",
+      "preconditions": [
+        "The recruiter is authenticated.",
+        "The recruiter has active membership in the job-owning tenant."
+      ],
+      "mainFlow": [
+        "The service checks the recruiter's active assignment to the requested job.",
+        "The service returns only records permitted by the active assignment and candidate access rules."
+      ],
+      "postconditions": [
+        "An assigned recruiter can read permitted records for the assigned job.",
+        "An unassigned or revoked recruiter receives no access to the job's applications."
+      ],
+      "businessRuleIds": [
+        "BR-001"
+      ],
+      "dataRequirements": [
+        {
+          "field": "tenant_id",
+          "type": "uuid",
+          "required": true,
+          "classification": "internal",
+          "constraints": [
+            "Must identify the job-owning tenant."
+          ]
+        },
+        {
+          "field": "job_requirement_id",
+          "type": "uuid",
+          "required": true,
+          "classification": "internal",
+          "constraints": [
+            "Must identify the job whose recruiter assignment is checked."
+          ]
+        },
+        {
+          "field": "assigned_user_id",
+          "type": "uuid",
+          "required": true,
+          "classification": "confidential",
+          "constraints": [
+            "Must identify the authenticated recruiter."
+          ]
+        }
+      ],
+      "acceptanceCriteria": [
+        {
+          "id": "AC-001",
+          "given": "A recruiter has active membership and an active assignment to a job.",
+          "when": "The recruiter requests an application for that job.",
+          "then": "The recruiter can read only the application fields permitted by the applicable candidate access rules."
+        },
+        {
+          "id": "AC-002",
+          "given": "A recruiter has no active assignment to a job or the assignment was revoked.",
+          "when": "The recruiter requests an application for that job.",
+          "then": "The recruiter cannot read or change that application."
+        }
+      ],
+      "traceability": {
+        "sourceReferences": [
+          "docs/architecture.md — Recruiter works an assigned job",
+          "docs/security_model.md — Resource assignment",
+          "docs/acceptance_matrix.csv — Recruiter only accesses assigned jobs"
+        ],
+        "impactedComponents": [
+          "recruitment.job_team_member",
+          "recruitment application authorization",
+          "tests/assignment_revocation.sql"
+        ]
+      }
+    }
+  ],
+  "nonFunctionalRequirements": [
+    {
+      "id": "NFR-001",
+      "category": "security",
+      "statement": "Unauthorized recruiter reads of unassigned jobs are denied.",
+      "metric": "Rows returned to an unassigned recruiter for the target job",
+      "operator": "equals",
+      "target": "0",
+      "unit": "rows",
+      "measurementWindow": "Each negative authorization test case",
+      "verificationMethod": "Execute a negative access test using the restricted runtime role and an unassigned recruiter identity.",
+      "traceability": {
+        "sourceReferences": [
+          "docs/security_model.md — Resource assignment"
+        ],
+        "impactedComponents": [
+          "Recruiter authorization tests"
+        ]
+      }
+    }
+  ],
+  "businessRules": [
+    {
+      "id": "BR-001",
+      "statement": "Recruiter access requires active tenant membership and an active job_team_member assignment for the requested job.",
+      "sourceReferences": [
+        "docs/architecture.md — Recruiter works an assigned job",
+        "docs/security_model.md — Resource assignment"
+      ],
+      "enforcement": "database",
+      "testIds": [
+        "tests/assignment_revocation.sql"
+      ]
+    }
+  ],
+  "assumptions": [],
+  "openQuestions": []
+}

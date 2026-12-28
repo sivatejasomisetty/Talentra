@@ -113,6 +113,78 @@ def _analytics_scope(session: Session, principal: Principal, requested_tenant_id
 STAGES = ("applied", "screening", "shortlisted", "interview", "offered", "joined", "rejected", "withdrawn")
 
 
+# Stage identifiers are fixed constants. The caller supplies only bound parameters.
+# Ordered event positions distinguish events written at the same transaction timestamp.
+def _progression_sql():
+    arrivals = ", ".join(
+        f"min(position) FILTER (WHERE stage='application_status.{stage}') AS {stage}"
+        for stage in STAGES
+    )
+    last = ", ".join(
+        f"max(position) FILTER (WHERE stage='application_status.{stage}') AS last_{stage}"
+        for stage in ("interview", "offered", "joined")
+    )
+    counts = ", ".join(
+        f"count({stage}) AS reached_{stage}, "
+        f"count(*) FILTER (WHERE status='application_status.{stage}') AS current_{stage}"
+        for stage in STAGES
+    )
+    return text(f"""
+        WITH jobs AS (
+          SELECT j.id,j.tenant_id,
+                 CASE WHEN j.job_status_key <> 'job_status.draft'
+                       AND j.published_at BETWEEN now()-:days * interval '24 hours' AND now()
+                      THEN j.published_at END AS posted
+          FROM recruitment.job_requirement j
+          WHERE j.tenant_id=:tenant_id AND j.deleted_at IS NULL
+            AND (NOT :assigned_only OR security.is_assigned_job_member(j.id,j.tenant_id))
+        ), ordered AS (
+          SELECT a.id,a.application_status_key AS status,a.submitted_at,
+                 j.id AS job_id,j.posted,e.id AS event_id,e.changed_at,e.previous_status_key,
+                 e.new_status_key AS stage,
+                 row_number() OVER (PARTITION BY a.id ORDER BY e.changed_at,e.id) AS position
+          FROM recruitment.application a
+          JOIN jobs j ON (j.id,j.tenant_id)=(a.job_requirement_id,a.tenant_id)
+          LEFT JOIN recruitment.application_status_event e ON e.application_id=a.id
+           AND e.changed_at BETWEEN a.submitted_at AND now()
+          WHERE a.tenant_id=:tenant_id
+            AND a.submitted_at BETWEEN now()-:days * interval '24 hours' AND now()
+        ), history AS (
+          SELECT id,status,submitted_at,job_id,posted,count(event_id) AS events,
+                 min(changed_at) FILTER (WHERE previous_status_key IS NOT NULL
+                     AND previous_status_key <> stage) AS first_change,
+                 {arrivals}, {last}
+          FROM ordered
+          GROUP BY id,status,submitted_at,job_id,posted
+        ), classified AS (
+          SELECT *, first_change IS NULL AND status='application_status.applied'
+                    AND applied IS NOT NULL AS waiting
+          FROM history
+        )
+        SELECT now() AS as_of,now()-:days * interval '24 hours' AS since,
+          count(*) AS submitted,count(*) FILTER(WHERE events=0) AS missing,
+          count(*) FILTER(WHERE shortlisted < last_interview) AS shortlist_to_interview,
+          count(*) FILTER(WHERE interview < last_offered) AS interview_to_offer,
+          count(*) FILTER(WHERE offered < last_joined) AS offer_to_join,
+          count(first_change) AS changed,
+          percentile_cont(0.5) WITHIN GROUP (
+            ORDER BY extract(epoch FROM first_change - submitted_at) / 3600.0
+          ) AS median_hours,
+          count(*) FILTER(WHERE waiting) AS waiting,
+          count(*) FILTER(WHERE waiting AND submitted_at < now()-interval '168 hours') AS overdue,
+          max(extract(epoch FROM now()-submitted_at) / 3600.0)
+            FILTER(WHERE waiting)::double precision AS oldest_hours,
+          (SELECT count(posted) FROM jobs) AS posted_jobs,
+          count(*) FILTER(WHERE submitted_at >= posted) AS post_applications,
+          count(DISTINCT job_id) FILTER(WHERE submitted_at >= posted) AS jobs_with_applications,
+          {counts}
+        FROM classified
+    """)
+
+
+PROGRESSION = _progression_sql()
+
+
 @router.get("/progression")
 def progression(
     days: int = Query(90, ge=1, le=365),
@@ -121,38 +193,15 @@ def progression(
     requested_tenant_id: UUID | None = Depends(get_requested_tenant_id),
 ):
     tenant, assigned = _analytics_scope(session, principal, requested_tenant_id)
-    # The only interpolated identifiers are fixed stage keys, never input from a request.
-    first_events = ", ".join(
-        f"min(e.changed_at) FILTER (WHERE e.new_status_key='application_status.{stage}') AS {stage}"
-        for stage in STAGES
-    )
-    counts = ", ".join(
-        f"count({stage}) AS reached_{stage}, "
-        f"count(*) FILTER (WHERE status='application_status.{stage}') AS current_{stage}"
-        for stage in STAGES
-    )
-    record = session.execute(text(f"""
-        WITH history AS (
-          SELECT a.id,a.application_status_key AS status,count(e.id) AS events,{first_events}
-          FROM recruitment.application a
-          JOIN recruitment.job_requirement j ON (j.id,j.tenant_id)=(a.job_requirement_id,a.tenant_id)
-          LEFT JOIN recruitment.application_status_event e ON e.application_id=a.id
-           AND e.changed_at BETWEEN a.submitted_at AND now()
-          WHERE a.tenant_id=:tenant_id AND j.deleted_at IS NULL
-            AND (NOT :assigned_only OR security.is_assigned_job_member(j.id,j.tenant_id))
-            AND a.submitted_at BETWEEN now()-:days * interval '24 hours' AND now()
-          GROUP BY a.id,a.application_status_key
-        )
-        SELECT now() AS as_of,now()-:days * interval '24 hours' AS since,
-          count(*) AS submitted,count(*) FILTER(WHERE events=0) AS missing,
-          count(*) FILTER(WHERE shortlisted<=interview) AS shortlist_to_interview,
-          count(*) FILTER(WHERE interview<=offered) AS interview_to_offer,
-          count(*) FILTER(WHERE offered<=joined) AS offer_to_join,
-          {counts}
-        FROM history
-    """), {"tenant_id":tenant, "assigned_only":assigned, "days":days}).mappings().one()
+    record = session.execute(
+        PROGRESSION, {"tenant_id": tenant, "assigned_only": assigned, "days": days}
+    ).mappings().one()
     return {
         "tenant_id": tenant,
+        "response": {key: record[key] for key in
+                     ("changed", "median_hours", "waiting", "overdue", "oldest_hours")},
+        "postings": {key: record[key] for key in
+                     ("posted_jobs", "post_applications", "jobs_with_applications")},
         **{key:record[key] for key in ("as_of","since","submitted","missing","shortlist_to_interview",
                                       "interview_to_offer","offer_to_join")},
         "stages": [{"key":stage, "current":record[f"current_{stage}"], "reached":record[f"reached_{stage}"]}
@@ -182,7 +231,7 @@ def get_analytics_overview(
                 SELECT a.candidate_profile_id, a.application_status_key, a.submitted_at
                 FROM recruitment.application a
                 JOIN visible_jobs j ON j.id = a.job_requirement_id
-                WHERE a.tenant_id = :tenant_id
+                WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now()
             )
             SELECT
                 now() AS snapshot_at,
@@ -197,7 +246,7 @@ def get_analytics_overview(
                 (SELECT count(*) FROM visible_applications
                   WHERE application_status_key = 'application_status.joined') AS joined,
                 (SELECT count(*) FROM visible_applications
-                  WHERE submitted_at >= now() - interval '30 days') AS applications_last_30_days
+                  WHERE submitted_at >= now() - interval '720 hours') AS applications_last_30_days
             """
         ),
         params,
@@ -211,7 +260,7 @@ def get_analytics_overview(
                 SELECT count(DISTINCT candidate_profile_id)
                 FROM profile.candidate_tenant_affiliation
                 WHERE tenant_id = :tenant_id
-                  AND affiliation_status_key = 'affiliation_status.active'
+                  AND affiliation_status_key = 'affiliation_status.active' AND created_at <= now()
                   AND (start_date IS NULL OR start_date <= CURRENT_DATE)
                   AND (end_date IS NULL OR end_date >= CURRENT_DATE)
                   AND NOT security.is_blocked_from_candidate(candidate_profile_id)
@@ -238,7 +287,8 @@ def get_analytics_overview(
                 JOIN recruitment.application_status_event e
                   ON e.application_id = a.id
                  AND e.new_status_key = 'application_status.joined'
-                WHERE a.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
+                 AND e.changed_at BETWEEN a.submitted_at AND now()
+                WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now() AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
                   AND j.deleted_at IS NULL
                 GROUP BY a.id, a.submitted_at
             ) AS joined
@@ -257,7 +307,7 @@ def get_analytics_overview(
             FROM recruitment.application a
             JOIN recruitment.job_requirement j
               ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
+            WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now() AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
             GROUP BY a.application_status_key
             ORDER BY value DESC, label
             """
@@ -273,7 +323,7 @@ def get_analytics_overview(
             FROM recruitment.application a
             JOIN recruitment.job_requirement j
               ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
+            WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now() AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
               AND j.deleted_at IS NULL
               AND a.submitted_at >= (date_trunc('month', now() AT TIME ZONE 'UTC') - interval '11 months') AT TIME ZONE 'UTC'
             GROUP BY date_trunc('month', a.submitted_at AT TIME ZONE 'UTC')
@@ -290,7 +340,7 @@ def get_analytics_overview(
                    date_trunc('month', created_at AT TIME ZONE 'UTC') AS month_sort
             FROM profile.candidate_tenant_affiliation
             WHERE tenant_id = :tenant_id
-              AND affiliation_status_key = 'affiliation_status.active'
+              AND affiliation_status_key = 'affiliation_status.active' AND created_at <= now()
               AND (start_date IS NULL OR start_date <= CURRENT_DATE)
               AND (end_date IS NULL OR end_date >= CURRENT_DATE)
               AND NOT security.is_blocked_from_candidate(candidate_profile_id)
@@ -370,7 +420,7 @@ def get_analytics_overview(
                    count(*) FILTER (WHERE a.application_status_key = 'application_status.joined') AS joined
             FROM recruitment.application a
             JOIN classified j ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id
+            WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now()
             GROUP BY 1, 2 ORDER BY 1, 2
         """), params,
     ).mappings().all()
@@ -397,17 +447,17 @@ def get_analytics_overview(
                    count(*) AS value,
                    count(*) FILTER (WHERE a.application_status_key = 'application_status.joined') AS joined,
                    count(*) FILTER (WHERE a.application_status_key = 'application_status.applied'
-                       AND a.submitted_at < now() - interval '7 days') AS aged_applied,
-                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '30 days') AS recent,
-                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '30 days'
+                       AND a.submitted_at < now() - interval '168 hours') AS aged_applied,
+                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '720 hours') AS recent,
+                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '720 hours'
                        AND a.application_status_key = 'application_status.joined') AS recent_joined,
-                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '30 days'
+                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '720 hours'
                        AND a.application_status_key = 'application_status.applied'
-                       AND a.submitted_at < now() - interval '7 days') AS recent_aged_applied
+                       AND a.submitted_at < now() - interval '168 hours') AS recent_aged_applied
             FROM recruitment.application a
             JOIN recruitment.job_requirement j
               ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
+            WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now() AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
             GROUP BY a.application_source_key
             ORDER BY value DESC, label
             """
@@ -426,7 +476,7 @@ def get_analytics_overview(
                    ) AS joined
             FROM recruitment.job_requirement j
             LEFT JOIN recruitment.application a
-              ON a.job_requirement_id = j.id AND a.tenant_id = j.tenant_id
+              ON a.job_requirement_id = j.id AND a.tenant_id = j.tenant_id AND a.submitted_at <= now()
             WHERE j.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
             GROUP BY j.id, j.title, j.city_name, j.job_status_key
             ORDER BY applications DESC, j.title
@@ -460,12 +510,13 @@ def get_analytics_overview(
             FROM recruitment.application a
             JOIN recruitment.job_requirement j
               ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
+            WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now() AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
               AND j.deleted_at IS NULL
               AND NOT EXISTS (
                   SELECT 1
                   FROM recruitment.application_status_event e
                   WHERE e.application_id = a.id
+                    AND e.changed_at BETWEEN a.submitted_at AND now()
               )
             """
         ),

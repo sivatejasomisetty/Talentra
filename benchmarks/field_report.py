@@ -25,10 +25,10 @@ TENANT = "10000000-0000-4000-8000-000000000101"
 sys.path.insert(0, str(ROOT / "backend"))
 
 
-def connect(db, password):
-    if db not in (QA, BENCH):
+def connect(db, password, *, port=5432):
+    if db not in (QA, BENCH) or (port != 5432 and (db != QA or port != 55439)):
         raise ValueError("Unknown target")
-    return psycopg.connect(host="127.0.0.1", port=5432, user="postgres", dbname=db,
+    return psycopg.connect(host="127.0.0.1", port=port, user="postgres", dbname=db,
                            password=password, connect_timeout=6, autocommit=True,
                            options="-c default_transaction_read_only=on -c statement_timeout=300000 "
                                    "-c lock_timeout=3000 -c timezone=UTC -c max_parallel_workers_per_gather=1")
@@ -229,17 +229,17 @@ def check_version(demo):
     if demo.info.dbname != QA:
         raise ValueError("Expected disposable QA database")
     versions = [v for v, in demo.execute("SELECT version FROM public.tal_schema_migration ORDER BY version")]
-    if len(versions) not in range(26, 31) or versions != [f"V{i:03}" for i in range(1, len(versions)+1)]:
-        raise ValueError("Expected contiguous migrations from V001 through V026, V027, V028, V029 or V030")
+    if len(versions) not in range(26, 32) or versions != [f"V{i:03}" for i in range(1, len(versions)+1)]:
+        raise ValueError("Expected contiguous migrations from V001 ending at V026 through V031")
     return versions[-1]
 
 
-def hiring_workflow(password):
+def hiring_workflow(password, *, port=5432):
     from qa_hiring import verify_hiring
-    verify_hiring(lambda: connect(QA, password))
+    verify_hiring(lambda: connect(QA, password, port=port), port=port)
 
 
-def rollback_checks(demo, password, version, run):
+def rollback_checks(demo, password, version, run, *, port=5432):
     scripts = ["application_mart", "assignment_revocation", "licence_boundaries", "campus_integrity_smoke",
                "audit_event_isolation", "gig_overlap_test", "concurrency_and_integrity", "business_workflow_smoke"]
     pairs = list(CASES)
@@ -250,15 +250,18 @@ def rollback_checks(demo, password, version, run):
         scripts.append("gig_decisions")
         pairs.append(GIG)
     if version >= "V030":
-        run("Website schema parity", lambda: check_catalog(demo, version))
         scripts.append("private_phone")
         pairs.append(PHONE)
-    run("Hiring lifecycle", lambda: hiring_workflow(password))
+    if version >= "V031":
+        scripts.append("workspace_directory")
+    if version >= "V030":
+        run("Website schema parity", lambda: check_catalog(demo, version))
+    run("Hiring lifecycle", lambda: hiring_workflow(password, port=port))
     for test in scripts:
         run(test, lambda test=test: verify_qa(demo, test))
-    with connect(QA, password) as other:
+    with connect(QA, password, port=port) as other:
         for case in pairs:
-            run(case, lambda case=case: run_pair(demo, other, case))
+            run(case, lambda case=case: run_pair(demo, other, case, port=port))
 
 
 def main(argv=None):
@@ -270,7 +273,11 @@ def main(argv=None):
                       help="Run role, SQL and two-session rollback checks without opening the benchmark")
     mode.add_argument("--workflows-only", action="store_true",
                         help="Check V026-compatible role workflows with rollback on talentra_restore_qa only")
+    parser.add_argument("--qa-port", type=int, choices=(5432, 55439),
+                        help="Explicit loopback port for --qa-only. Defaults to 5432.")
     args = parser.parse_args(argv)
+    if args.qa_port is not None and not args.qa_only:
+        parser.error("--qa-port requires --qa-only")
     for key in list(os.environ):
         if key.startswith("PG"):
             del os.environ[key]
@@ -287,10 +294,11 @@ def main(argv=None):
         def run(name, action):
             print("Testing", name, flush=True)
             action()
-        with connect(QA, password) as demo:
+        port = args.qa_port or 5432
+        with connect(QA, password, port=port) as demo:
             version = check_version(demo)
-            print("Checking talentra_restore_qa", version, flush=True)
-            rollback_checks(demo, password, version, run)
+            print("Checking talentra_restore_qa", version, "on port", port, flush=True)
+            rollback_checks(demo, password, version, run, port=port)
         print("QA rollback checks passed for", version)
         return
     if args.workflows_only:

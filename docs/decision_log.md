@@ -147,3 +147,11 @@ The current hiring API allows one application per person and job. It treats a pr
 REQ-MKT, REQ-ENTRY, REQ-SCOPE and REQ-DEMO in the [delivery plan](lifecycle_plan.md) govern the entry journey. Published Indian industry activity gives visitors evidence they can inspect without company access. The editor checks the dated extract against its source PDF. No browser needs a publisher account or database credentials. A static edition trades automatic freshness for reproducible source figures. Display the period and link to the publisher.
 
 Keep the existing root identity callback and shared report URLs. A role link selects a starting view, while the API still verifies the identity and workspace. The simulation has a dedicated route. Legacy filtered public links redirect there using only recognized filter names. Separate the measured benchmark so the volume of database test rows cannot imply customer adoption.
+
+## ADR-023 — Discover only personal staff memberships
+
+REQ-DIRECTORY removes the need for a staff member to remember an opaque workspace ID. V031 adds a read-only function with a fixed search path and a single role filter. Identity comes from transaction-local context. Tenant and membership table policies remain scoped to the active workspace. The directory cannot be used in a selected workspace, accept another account ID or enumerate unrelated tenants.
+
+The same membership and role helpers protect direct links and new requests after revocation. They now require active accounts, tenants and role definitions, started memberships and effective grants. A listed tenant is a navigation hint. The backend must repeat authorization on every request. A single active match can open automatically. Multiple matches require a choice to avoid acting for the wrong employer. Explicit invitations take precedence.
+
+The change adds lookups to authorization paths. Compare latency and query plans under realistic assignments before release. The [isolated demo](qa_v031.md) passed. Keep production rollout pending until the [rollout review](gate_review.md#workspace-directory-rollout) passes.

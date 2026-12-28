@@ -19,6 +19,7 @@ NEXT = SITE / "node_modules/next/dist/bin/next"
 HOST = "127.0.0.1"
 FIXTURE_ORIGIN = "http://127.0.0.1:1"
 PROXIES = {
+    "/api/v1/me/workspaces",
     "/auth/browser", "/api/v1/me", "/api/v1/tenants", "/api/v1/billing",
     "/api/v1/platform/checks", "/api/v1/gigs/:path*", "/api/v1/consulting/:path*",
     "/api/v1/employer/:path*", "/api/v1/candidates/me", "/api/v1/candidates/me/phone", "/api/v1/applications/:path*",
@@ -99,7 +100,7 @@ def verify_public(port):
     status, config = get(port, "/auth/browser")
     if status != 200 or json.loads(config) != {}:
         raise RuntimeError("Unexpected public sign-in configuration")
-    for path in ("/api/v1/me", "/api/v1/billing", "/api/v1/gigs", "/api/v1/platform/checks",
+    for path in ("/api/v1/me", "/api/v1/me/workspaces", "/api/v1/billing", "/api/v1/gigs", "/api/v1/platform/checks",
                  "/api/v1/campus/me", "/api/v1/campus/overview"):
         if get(port, path)[0] != 404:
             raise RuntimeError(f"Private route exposed at {path}")
@@ -172,6 +173,7 @@ def main():
     run("node", "analytics-check.mjs", cwd=SITE, env=env)
     run("node", API / "tests/dictionary.cjs", env=env)
     run("node", API / "tests/progression-sql.cjs", sys.executable, env=env)
+    run("node", API / "tests/directory-sql.cjs", env=env)
     for private in (False, True):
         build_and_test(env, private)
     print("Offline checks passed. Live PostgreSQL, external sign-in and deployment remain separate.")

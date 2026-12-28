@@ -129,7 +129,81 @@ function Register() {
   );
 }
 
-const tabs = ["Measures", "Stakeholders", "KPI register"];
+const checks = [
+  {
+    title: "Access revoked",
+    result: "Access closed",
+    before:
+      "The assigned recruiter could open one workspace and review its one application.",
+    after:
+      "After a second session revoked the role, the next request returned no workspaces or jobs. Analytics returned 403 and the old queue link returned 404. The employer still saw one application.",
+    next: "Repeat with the production identity provider and two open browser tabs.",
+  },
+  {
+    title: "Wrong workspace",
+    result: "Report denied",
+    before:
+      "A recruiter had permission for one employer. A candidate had a personal account.",
+    after:
+      "Both the recruiter requesting another tenant and the candidate requesting employer analytics received 403. Missing and expired credentials returned 401.",
+    next: "Verify every role with real staging accounts before opening access.",
+  },
+  {
+    title: "Hiring totals",
+    result: "8 of 8 agreed",
+    before:
+      "One job, one applicant, one submission and no joins in the demo workspace.",
+    after:
+      "For the employer and recruiter, current stages added up to submissions over 10, 30, 90 and 365 days. Changed, waiting and missing history also reconciled in every window.",
+    next: "Repeat with larger cohorts, skipped stages and late events. This fixture cannot establish hiring performance.",
+  },
+  {
+    title: "Simultaneous requests",
+    result: "7 of 7 waited",
+    before:
+      "Two independent database sessions competed for the same record in each test.",
+    after:
+      "The second request waited and recovered after rollback for wallet retries, gig acceptance, withdrawal during acceptance, subscription overlap, device registration, placement revocation and primary phone creation.",
+    next: "Measure concurrent load and verify outcomes after commit as well as rollback.",
+  },
+];
+
+function AccessChecks() {
+  const [active, select] = useState(0);
+  const check = checks[active];
+  return (
+    <div>
+      <p className="caption">
+        28 Dec 2026 · PostgreSQL 18.7 · V031 · Isolated demo with signed test
+        identities. These observations are separate from the scale benchmark.
+      </p>
+      <div className="measureGrid">
+        <div>
+          {checks.map(({ title }, i) => (
+            <button
+              type="button"
+              key={title}
+              aria-pressed={active === i}
+              onClick={() => select(i)}
+            >
+              {title} <span aria-hidden="true">→</span>
+            </button>
+          ))}
+        </div>
+        <article aria-live="polite">
+          <div className="kicker">{check.title}</div>
+          <strong className="checkResult">{check.result}</strong>
+          <p>{check.before}</p>
+          <p>{check.after}</p>
+          <div className="kicker">Before launch</div>
+          <p>{check.next}</p>
+        </article>
+      </div>
+    </div>
+  );
+}
+
+const tabs = ["Measures", "Stakeholders", "KPI register", "Access checks"];
 export default function Scorecard({ report }) {
   const [tab, set] = useState(0);
   const [active, pick] = useState(0);
@@ -191,8 +265,10 @@ export default function Scorecard({ report }) {
         </div>
       ) : tab === 1 ? (
         <Decisions />
-      ) : (
+      ) : tab === 2 ? (
         <Register />
+      ) : (
+        <AccessChecks />
       )}
     </section>
   );

@@ -25,7 +25,7 @@ def test_guarded_targets_and_rollback(monkeypatch):
     c.info.dbname = f.QA
     for test in ("application_mart", "assignment_revocation", "licence_boundaries", "campus_integrity_smoke",
                  "campus_sharing", "audit_event_isolation", "gig_overlap_test", "gig_decisions", "private_phone", "concurrency_and_integrity",
-                 "business_workflow_smoke"):
+                 "workspace_directory", "business_workflow_smoke"):
         f.verify_qa(c, test)
         assert c.execute.call_args_list[-2].args == ("ROLLBACK",)
         assert c.execute.call_args.args == ("SET default_transaction_read_only=on",)
@@ -99,11 +99,13 @@ def test_placement_script_requires_ordered_schema():
     demo.execute.return_value.append(("V030",))
     assert f.check_version(demo) == "V030"
     demo.execute.return_value.append(("V031",))
+    assert f.check_version(demo) == "V031"
+    demo.execute.return_value.append(("V032",))
     with pytest.raises(ValueError):
         f.check_version(demo)
 
 
-@pytest.mark.parametrize("version", [26, 27, 28, 29, 30])
+@pytest.mark.parametrize("version", [26, 27, 28, 29, 30, 31])
 def test_qa_only_runs_compatible_checks_without_benchmark_or_export(monkeypatch, version):
     calls = {}
     for key in ("connect", "getpass", "hiring_workflow", "save", "verify_qa", "run_pair", "check_catalog"):
@@ -117,10 +119,27 @@ def test_qa_only_runs_compatible_checks_without_benchmark_or_export(monkeypatch,
     assert [c.args[0] for c in calls["connect"].call_args_list] == [f.QA, f.QA]
     calls["save"].assert_not_called()
     calls["hiring_workflow"].assert_called_once()
-    assert calls["check_catalog"].call_count == int(version == 30)
+    assert calls["check_catalog"].call_count == int(version >= 30)
     scripts = {c.args[1] for c in calls["verify_qa"].call_args_list}
     pairs = {c.args[2] for c in calls["run_pair"].call_args_list}
     assert f.CASES.keys() <= pairs
     assert ("campus_sharing" in scripts) == (f.CAMPUS in pairs) == (version >= 27)
     assert ("gig_decisions" in scripts) == (f.GIG in pairs) == (version >= 29)
     assert ("private_phone" in scripts) == (f.PHONE in pairs) == (version >= 30)
+    assert ("workspace_directory" in scripts) == (version >= 31)
+
+
+def test_isolated_port_cannot_redirect_benchmark_or_mixed_run(monkeypatch):
+    dial = MagicMock()
+    monkeypatch.setattr(f.psycopg, "connect", dial)
+    monkeypatch.setattr(f, "getpass", lambda _: pytest.fail("Unexpected prompt"))
+    with pytest.raises(SystemExit):
+        f.main(["--qa-port", "55439"])
+    with pytest.raises(SystemExit):
+        f.main(["--qa-only", "--qa-port", "55440"])
+    with pytest.raises(ValueError):
+        f.connect(f.BENCH, None, port=55439)
+    dial.assert_not_called()
+    f.connect(f.QA, None, port=55439)
+    assert dial.call_args.kwargs["port"] == 55439
+    assert dial.call_args.kwargs["host"] == "127.0.0.1"

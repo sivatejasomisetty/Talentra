@@ -78,9 +78,25 @@ const assert = require("node:assert/strict");
     await score.getByText("0 of 50 metrics").waitFor();
     await score.getByText("Clear filters").click();
     await score.getByText("50 of 50 metrics").waitFor();
+    await score.getByText("Access checks", { exact: true }).click();
+    const detail = score.locator("article");
+    assert.match(await detail.innerText(), /403.*404/);
+    for (const [scenario, result] of [
+      ["Wrong workspace", /expired credentials returned 401/],
+      ["Hiring totals", /8 of 8 agreed/],
+      ["Simultaneous requests", /7 of 7 waited/],
+    ]) {
+      await score.getByRole("button", { name: scenario }).click();
+      assert.match(await detail.innerText(), result);
+    }
     for (const width of [360, 390, 768, 1101, 1280, 1440]) {
       await p.setViewportSize({ width, height: 900 });
-      for (const view of ["Measures", "Stakeholders", "KPI register"]) {
+      for (const view of [
+        "Measures",
+        "Stakeholders",
+        "KPI register",
+        "Access checks",
+      ]) {
         await score.getByText(view, { exact: true }).click();
         assert.equal(
           await p.evaluate(() => document.documentElement.scrollWidth),

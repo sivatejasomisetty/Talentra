@@ -105,6 +105,21 @@ With V027, `GET /api/v1/campus/me` returns the signed-in student's university li
 
 Reload permissions after a 409. Require the student to review the new state before retrying. The controls return 503 when the migration is missing. The public walkthrough uses a separate in-memory sample.
 
+## Workspace directory
+
+On an API-backed deployment the identity callback first resolves the signed-in person. Without an explicit workspace link, six staff views call `GET /api/v1/me/workspaces?role=recruiter` with the bearer header and **no tenant header**. Supported role codes are `recruiter`, `tenant_admin`, `employer_admin`, `placement_officer`, `consultant` and `billing_admin`. Personal candidates, students, gig workers and platform administrators use their existing flows. This endpoint never lists employers by public name, email or another person's ID.
+
+| Result | Browser action |
+| --- | --- |
+| One matching grant | Open the named workspace and request the selected service under that workspace ID. |
+| Multiple matches | Require a selection. Show a short ID suffix to distinguish repeated names. Changing workspace clears the previous data. |
+| No matches | Show an empty state and a way to recheck access. An explicit ID still requires separate authorization. |
+| Database predates V031 | The API returns `available=false` and an empty list. Use the existing invitation or workspace ID. |
+| Failure or invalid response | Withhold options and offer a retry. The browser limits directory requests to 12 seconds and overview requests to 30 seconds. |
+| Invitation or shared report | Honour the supplied target directly. A denial must never default to another workspace. |
+
+The response is uncached and projects only `available` and a sorted `workspaces` array of `id` and `tenant_name`. Invalid role values return 422. Missing credentials return 401. A selected tenant context cannot list personal memberships. The directory uses exact role matches. A tenant admin using a delegated view may still use the original authorized invitation. A listed workspace does not grant job visibility or campus consent. Each follow-up request independently checks the active account, workspace, permissions and resource policies.
+
 ## Hiring progression
 
 In a signed-in hiring report, select **Progression** to load `GET /api/v1/analytics/progression?days=90`. The report reads only the selected workspace's visible jobs and applications. The same assignment restrictions apply as on the overview. The clock is the PostgreSQL transaction timestamp. Each day spans 24 hours. The default view covers 90 days, with 10, 30 and 365 day alternatives.

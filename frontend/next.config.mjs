@@ -7,6 +7,7 @@ export default {
         ? [
             "/auth/browser",
             "/api/v1/me",
+            "/api/v1/me/workspaces",
             "/api/v1/tenants",
             "/api/v1/billing",
             "/api/v1/platform/checks",

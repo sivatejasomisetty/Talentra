@@ -2,6 +2,11 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Isolated V031 verification · 28 December
+
+- [x] Apply and replay V001 through V031 on a fresh local cluster. Compare Studio to the catalog. Exercise 14 demo SQL files and seven rollback races. Verify recruiter revocation with the application login and signed local identities. [Evidence and limits](qa_v031.md).
+- [ ] Repeat the signed access tests using external staging identities and a representative workspace. The archived scale data and recovery status are unchanged.
+
 ## Signed-in workflow review · 27 December
 
 The API-backed website has ten role selections. Students can use candidate workflows and manage placement permissions on V027. Placement officers have a university report. Admin links preselect a view without granting permissions. See [team access links and report definitions](backend_integration.md#team-links-and-administrative-reports). Use the [quick rollback command](gate_review.md#quick-role-verification) before a real tenant demo.
@@ -9,13 +14,14 @@ The API-backed website has ten role selections. Students can use candidate workf
 - [x] Exercise all ten views with a simulated identity provider and API on a mobile viewport. The browser test covers a stale recruiter decision, a failed gig reservation, a successful retry, expired sourcing brief controls, currency switching, role links and hiring progression.
 - [x] Build the public and API-backed variants. Check the public build has no private API rewrites.
 - [x] Verify that the public Student and Placement officer samples agree after sharing and revoking. Check the authenticated UI with simulated API responses. [Release run for ab65ebd](https://github.com/sivatejasomisetty/Talentra/actions/runs/52141516378).
-- [ ] On an approved disposable V027 target, run the placement rollback and contention checks. Verify stale requests, blocked readers, affiliation dates, expiry, and continued access for the assigned employer recruiter after university access ends.
+- [x] On the V031 demo including V027, run the placement rollback and contention checks. Verify stale requests, blocked readers, affiliation dates, expiry, and continued access for the assigned employer recruiter after university access ends.
 - [ ] Run the V026 workflow verification on the original disposable QA machine. Verify access with actual provider identities, including a denied action for each role and role revocation during an active session.
 - [x] Check ordered conversions, response coverage, seven-day boundaries, and zero-application postings in four read-only [embedded SQL cases](../backend/tests/progression-sql.cjs).
 - [ ] Validate stage conversion, first changes and posting dates against recorded events for a representative workspace. Benchmark the history query over 10, 30, 90 and 365 days under the application role.
 - [x] Add questionnaire authoring, candidate preview and audited recruiter review. Exercise all four answer formats with mocked browser traffic.
-- [ ] Execute the V028 workflow on an approved database. Check answer isolation across jobs, universities, blocked users and revoked recruiter assignments.
-- [ ] Run V029 on an approved disposable target. Verify local release, cancellation after dispatch, provider replay, stale snapshots and simultaneous withdrawal. Exercise a signed sandbox response with a separate provider login.
+- [x] Execute the V028 workflow on an approved database. Check answer isolation across jobs, universities, blocked users and revoked recruiter assignments.
+- [x] Run V029 on the approved V031 disposable target. Verify local release, cancellation after dispatch, provider replay, stale snapshots and simultaneous withdrawal.
+- [ ] Exercise a signed sandbox response with a separate provider login.
 - [x] Implement the gig decision views, capacity and currency reports, provider queue and reconciliation functions. Browser verification uses simulated responses.
 - [ ] Confirm whether to instrument offer acceptance and employment retention separately before promising these metrics.
 
@@ -27,7 +33,7 @@ The API-backed website has ten role selections. Students can use candidate workf
 
 ## Verification update · 26 December
 
-Use the [local operator command](gate_review.md) to collect evidence. The two-session rollback checks, licence limits, mart reconciliation, query plan comparison, storage sizes and scale checks are implemented. Live execution remains pending until a dated local report is available. The historical load is partial. Leave the benchmark read-only until the owner approves resumption.
+Use the [local operator command](gate_review.md) to collect evidence. The two-session rollback checks, licence limits, mart reconciliation, query plan comparison, storage sizes and scale checks are implemented. See the [28 December verification](qa_v031.md) for demo results. The benchmark still needs an updated report. The historical load is partial. Leave the benchmark read-only until the owner approves resumption.
 
 ## Before the hackathon demo
 
@@ -41,10 +47,12 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 
 ### Security and workflows
 
+- [ ] Run the [V031 directory verification](gate_review.md#workspace-directory-rollout) with a real identity provider. Confirm that a stale option cannot open a revoked workspace and that large-list and authorization latency meet the agreed targets.
+
 - [x] [Map the twelve historical V026 steps](qa_evidence.md) to setup, observations and assertions. The capture alone cannot prove current runtime access.
 - [ ] Confirm actual runtime roles and cover any missing denials for cross-tenant access, unassigned recruiters, profile creation, blocking, consultant engagement and university grants.
 - [ ] Verify gig function execution, restricted error logs, global audit visibility and append-only permissions as the runtime role. Capture independent concurrent sessions for gig capacity and overlap, wallet retries, subscription overlap and device limits.
-- [ ] Verify V030 country and contact constraints, owner-only edits, verification resets and concurrent creation on an approved disposable database. [Rollout](gate_review.md#private-phone-rollout).
+- [x] Verify V030 country and contact constraints, owner-only edits, verification resets and concurrent creation on an approved disposable database. [Rollout](gate_review.md#private-phone-rollout).
 - [ ] Confirm the reapplication policy with the product owner. The current API refuses another submission to the same job after withdrawal or rejection. No cooldown period has been agreed.
 
 ### API and demo
@@ -55,13 +63,14 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 
 ### Documentation and judging
 
-- [x] Generate the website's structural map from V001–V030 and the migration ledger. Show composite keys, row security and workflow paths. [Scope and checks](erd/README.md).
+- [x] Generate the website's structural map from V001–V031 and the migration ledger. Show composite keys, row security and workflow paths. [Scope and checks](erd/README.md).
 
 - [x] Separate current release evidence from the historical compliance report. The acceptance matrix parses as five fields per row and the presentation KPI register as eleven fields per row.
 - [ ] Link live results to the exact database, revision and date. Keep those results separate from simulated release checks.
-- [x] Rebuild the ChartDB diagram and dictionary from V001–V030. Compare all 343 ordered key pairs and 965 field names with Studio. [Generation guide](erd/README.md).
+- [x] Rebuild the ChartDB diagram and dictionary from V001–V031. Compare all 343 ordered key pairs and 965 field names with Studio. [Generation guide](erd/README.md).
 - [x] Link the [decision scorecard](scorecard.md) and [stakeholder guide](stakeholders.md) to the website and evidence review.
-- [ ] Compare V030 to a deployed QA catalog. Review the generated nullability rationale, PII tags, reserved words, naming exceptions and diagram import. Confirm module ownership.
+- [x] Compare V031 to the isolated QA catalog and check reserved identifiers.
+- [ ] Review the generated nullability rationale, PII tags, reserved words, naming exceptions and diagram import. Confirm module ownership.
 - [ ] Confirm missing KPI and recovery targets, the meaning of “minimum 7”, and outstanding policy decisions with organisers. Rehearse the 5–7 minute demo.
 
 ## Production follow-up

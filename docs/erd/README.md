@@ -2,7 +2,7 @@
 
 ## Website
 
-The schema explorer at `/studio?view=schema` uses the migration runner's ledger definition and ordered SQL through V030. Its offline model includes 105 migration tables, the ledger, five views and 309 foreign keys. Row security is declared on 77 tables. A runtime role's effective access still depends on grants, active policies and the authenticated request context.
+The schema explorer at `/studio?view=schema` uses the migration runner's ledger definition and ordered SQL through V031. Its offline model includes 105 migration tables, the ledger, five views and 309 foreign keys. Row security is declared on 77 tables. A runtime role's effective access still depends on grants, active policies and the authenticated request context.
 
 Run these commands from the repository root in a development environment.
 
@@ -17,7 +17,7 @@ The generator parses SQL without connecting to PostgreSQL. Review generated meta
 
 Each arrow points from referencing columns to referenced columns in the same order. The shortest path can traverse either way. Shared lookup, tenant and account references receive lower priority when breaking ties. Foreign keys describe structural relationships. They cannot establish which users may read the records. The **Campus access** example needs an active grant and the relevant access checks.
 
-The [QA workflow](../gate_review.md#quick-role-verification) runs `benchmarks/schema_parity.py` on a matching V030 disposable target. Its single catalog query checks relation kinds, RLS flags, column order, types, nullability, primary key membership and ordered foreign key pairs. It checks view column names only. It reads no application rows. Unrelated public extension tables are excluded. The surrounding QA command also exercises workflows with rollback and requires approval. The comparison does not verify policy expressions, indexes or function bodies.
+The [QA workflow](../gate_review.md#quick-role-verification) runs `benchmarks/schema_parity.py` on a V030 or V031 disposable target with the same structural model. Its single catalog query checks relation kinds, RLS flags, column order, types, nullability, primary key membership and ordered foreign key pairs. It checks view column names only. It reads no application rows. Unrelated public extension tables are excluded. The surrounding QA command also exercises workflows with rollback and requires approval. The comparison does not verify policy expressions, indexes or function bodies.
 
 ## Diagram and dictionary
 

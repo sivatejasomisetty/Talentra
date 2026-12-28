@@ -7,12 +7,15 @@ import { validateCampus } from "./campus-data.mjs";
 import Hiring from "./hiring";
 import Publishing from "./publishing";
 import Login from "./login/signin";
+import WorkspacePicker from "./workspace-picker.jsx";
+import { directoryChoices } from "./directory.mjs";
 import { hiring, roles } from "./login/roles";
 import Categories from "./studio/categories";
 import { Mix, Share } from "./visuals";
 import { useState, useEffect } from "react";
 import { validateOverview } from "./data";
 const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const staffViews = [...hiring, "consultant", "billing_admin"];
 const colors = [
   "#5c55e8",
   "#ff6338",
@@ -229,7 +232,10 @@ function Details({ data, view }) {
     ["Published jobs", m.published_jobs],
     ["Applications", m.applications],
     ["Unique applicants", m.unique_applicants],
-    ["Applications per visible job", m.total_jobs ? m.applications_per_job : null],
+    [
+      "Applications per visible job",
+      m.total_jobs ? m.applications_per_job : null,
+    ],
     ["Applicants who joined", m.unique_joined_applicants],
     ["Applications marked joined", m.joined],
     ["Applications · last 30 days", m.applications_last_30_days],
@@ -506,6 +512,7 @@ export default function Dashboard() {
   const [candidateScope, openScope] = useState("");
   const [intent, setIntent] = useState("");
   const [workspace, chooseWorkspace] = useState("");
+  const [directory, setDirectory] = useState(null);
   const [data, show] = useState(null),
     [message, say] = useState(""),
     [manager, configure] = useState(null),
@@ -546,7 +553,9 @@ export default function Dashboard() {
         setIntent(session.state?.intent || "");
         signIn(session);
         const { workspace: tenant, report } = session.state || {};
-        if (
+        if (!tenant && staffViews.includes(session.state?.intent)) {
+          await discover(session);
+        } else if (
           /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(tenant || "")
         ) {
           const id = tenant.toLowerCase();
@@ -585,8 +594,40 @@ export default function Dashboard() {
       disposed = true;
     };
   }, []);
+  async function openWorkspace(id, session) {
+    chooseWorkspace(id);
+    show(null);
+    say("");
+    if (hiring.includes(session.state.intent))
+      await fetchWorkspace(id, session);
+    else openScope(id);
+  }
+  async function discover(session) {
+    show(null);
+    openScope("");
+    chooseWorkspace("");
+    say("");
+    setDirectory({ status: "pending", items: [] });
+    try {
+      if (session.expired) throw Error();
+      const params = new URLSearchParams({ role: session.state.intent });
+      const response = await fetch("/api/v1/me/workspaces?" + params, {
+        headers: { Authorization: "Bearer " + session.access_token },
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw Error();
+      const items = directoryChoices(await response.json());
+      setDirectory(items === null ? null : { status: "ready", items });
+      if (items?.length === 1) await openWorkspace(items[0].id, session);
+    } catch {
+      setDirectory({ status: "failed", items: [] });
+    }
+  }
   async function load(event) {
     event.preventDefault();
+    setDirectory(null);
     const tenant = new FormData(event.currentTarget)
       .get("workspace")
       .trim()
@@ -609,6 +650,7 @@ export default function Dashboard() {
           },
           cache: "no-store",
           redirect: "error",
+          signal: AbortSignal.timeout(30000),
         },
       );
       if (!result.ok) throw Error();
@@ -619,6 +661,9 @@ export default function Dashboard() {
       show(body);
       say("");
     } catch {
+      setDirectory((previous) =>
+        previous ? { status: "denied", items: [] } : null,
+      );
       say("Could not open this workspace. Check membership and sign-in.");
     } finally {
       loading(false);
@@ -655,6 +700,8 @@ export default function Dashboard() {
       />
     );
   const billing = intent === "billing_admin";
+  const manual =
+    !directory || (directory.status !== "pending" && !directory.items.length);
   const specialist = ["gig_worker", "consultant"].includes(intent);
   const workspaceLabel = {
     candidate: "Candidate",
@@ -687,6 +734,20 @@ export default function Dashboard() {
           </button>
         )}
       </header>
+      {staffViews.includes(intent) && (
+        <WorkspacePicker
+          directory={directory}
+          selected={workspace}
+          busy={busy}
+          onSelect={(id) => openWorkspace(id, user)}
+          retry={() => discover(user)}
+          refresh={
+            hiring.includes(intent)
+              ? () => fetchWorkspace(workspace, user)
+              : null
+          }
+        />
+      )}
       {user && (applicant || specialist || billing) && (
         <>
           <div className="titleline">
@@ -694,47 +755,52 @@ export default function Dashboard() {
               {workspaceLabel} <em>workspace.</em>
             </h1>
           </div>
-          <p className="caption">
-            {billing
-              ? "Enter your workspace ID to review billing activity and licence usage."
-              : intent === "consultant"
-                ? "Use the workspace ID from your invitation to review sourcing briefs."
-                : intent === "gig_worker"
-                  ? "Enter the employer’s workspace ID to see open gigs, applications and assignments."
-                  : "Use the workspace ID from the employer’s invitation. Jobs and applications are scoped to that organisation."}
-          </p>
-          <form
-            className="tools"
-            onSubmit={(e) => {
-              e.preventDefault();
-              openScope(workspace.toLowerCase());
-            }}
-          >
-            <input
-              aria-label={
-                billing ? "Billing workspace ID" : "Employer workspace ID"
-              }
-              placeholder={
-                billing ? "Billing workspace ID" : "Employer workspace ID"
-              }
-              required
-              pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
-              value={workspace}
-              onChange={(e) => {
-                openScope("");
-                chooseWorkspace(e.target.value.trim());
-              }}
-            />
-            <button className="secondary">
-              {billing
-                ? "Open billing"
-                : intent === "gig_worker"
-                  ? "Open gigs"
+          {manual && (
+            <>
+              <p className="caption">
+                {billing
+                  ? "Enter your workspace ID to review billing activity and licence usage."
                   : intent === "consultant"
-                    ? "Open briefs"
-                    : "Open jobs"}
-            </button>
-          </form>
+                    ? "Use the workspace ID from your invitation to review sourcing briefs."
+                    : intent === "gig_worker"
+                      ? "Enter the employer’s workspace ID to see open gigs, applications and assignments."
+                      : "Use the workspace ID from the employer’s invitation. Jobs and applications are scoped to that organisation."}
+              </p>
+              <form
+                className="tools"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setDirectory(null);
+                  openScope(workspace.toLowerCase());
+                }}
+              >
+                <input
+                  aria-label={
+                    billing ? "Billing workspace ID" : "Employer workspace ID"
+                  }
+                  placeholder={
+                    billing ? "Billing workspace ID" : "Employer workspace ID"
+                  }
+                  required
+                  pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                  value={workspace}
+                  onChange={(e) => {
+                    openScope("");
+                    chooseWorkspace(e.target.value.trim());
+                  }}
+                />
+                <button className="secondary">
+                  {billing
+                    ? "Open billing"
+                    : intent === "gig_worker"
+                      ? "Open gigs"
+                      : intent === "consultant"
+                        ? "Open briefs"
+                        : "Open jobs"}
+                </button>
+              </form>
+            </>
+          )}
           {candidateScope && billing && (
             <Operations
               key={candidateScope}
@@ -776,7 +842,7 @@ export default function Dashboard() {
           </h1>
         </div>
       )}
-      {user && hiring.includes(intent) && (
+      {user && hiring.includes(intent) && manual && (
         <form className="tools" onSubmit={load}>
           <input
             name="workspace"

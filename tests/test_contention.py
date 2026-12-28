@@ -57,6 +57,19 @@ def test_missing_lock_is_not_a_pass():
         run_pair(a,b,"Gig acceptance")
 
 
+def test_pair_requires_both_sessions_on_the_explicit_qa_port():
+    a, b = session(1), session(2)
+    a.info.port = 55439
+    with pytest.raises(ValueError):
+        run_pair(a, b, CAMPUS, port=55439)
+    a.execute.assert_not_called()
+    b.execute.assert_not_called()
+    b.info.port = 55439
+    with pytest.raises(ValueError):
+        run_pair(a, b, CAMPUS)
+    run_pair(a, b, CAMPUS, port=55439)
+
+
 def test_scale_requires_all_counts_and_grants():
     report = {"audit":dict(applications=5000000,profiles=1000000,applicants=1000000,
                            jobs=100000,broken=0,missing=0,unassigned=0),"grants":1000}

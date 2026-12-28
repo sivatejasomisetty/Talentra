@@ -1,6 +1,6 @@
 # Talentra Database Data Dictionary
 
-> Generated from the migration runner and V001 to V030. Counts include the ledger and view columns. Each foreign key and index counts once.
+> Generated from the migration runner and V001 to V031. Counts include the ledger and view columns. Each foreign key and index counts once.
 > Confirm the target database against the migration ledger and catalog before relying on this offline model.
 
 ## Overview
@@ -59,7 +59,7 @@ The HTML table inspector shows captured schema metadata only. Row counts and dis
 | `analytics.v_application_pipeline` | Application counts by job and status, with first and latest submission timestamps. | `application_count, first_application_at, latest_application_at` |
 | `analytics.v_gig_request_capacity` | Gig request state, time window, capacity, accepted workers, and remaining capacity. | `capacity, accepted_count, remaining_capacity` |
 
-> **Snapshot coverage:** The migration model covers V001 to V030. A table can declare RLS without granting a runtime role permission to read it.
+> **Snapshot coverage:** The migration model covers V001 to V031. A table can declare RLS without granting a runtime role permission to read it.
 
 ## Schemas
 

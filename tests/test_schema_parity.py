@@ -21,6 +21,8 @@ def test_catalog_checks_types_row_security_and_ordered_pairs():
     ledger[0][1] = "character varying(20)"
     ledger[-1][1] = "timestamp with time zone"
     check_catalog(db, version)
+    if version == "V031":
+        check_catalog(db, "V030")
     with pytest.raises(ValueError, match="different migrations"):
         check_catalog(db, "V000")
     table = data["recruitment.application"]

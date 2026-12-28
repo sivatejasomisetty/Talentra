@@ -64,6 +64,32 @@ def rows(session, sql, params):
     return [dict(r) for r in session.execute(text(sql), params).mappings().all()]
 
 
+class Workspace(BaseModel):
+    id: UUID
+    tenant_name: str
+
+
+class WorkspaceList(BaseModel):
+    available: bool
+    workspaces: list[Workspace]
+
+
+@router.get("/me/workspaces", response_model=WorkspaceList)
+def my_workspaces(
+    role: Literal["recruiter", "employer_admin", "tenant_admin", "placement_officer",
+                  "consultant", "billing_admin"],
+    session: Session = STAFF_SESSION,
+):
+    """List only the authenticated person's matching grants in the personal context."""
+    if not session.execute(text(
+        "SELECT to_regprocedure('security.my_workspaces(text)') IS NOT NULL"
+    )).scalar_one():
+        return {"available": False, "workspaces": []}
+    return {"available": True, "workspaces": rows(session, """
+        SELECT id, tenant_name FROM security.my_workspaces(:role) ORDER BY tenant_name, id
+    """, {"role": role})}
+
+
 @router.get("/tenants")
 def selected_workspace(session: Session = STAFF_SESSION):
     # RLS only permits the verified current membership.

@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
 
-def verify_hiring(driver):
+def verify_hiring(driver, *, port=5432):
+    if port not in (5432, 55439):
+        raise ValueError("Unexpected fixture port")
     from app.api.v1 import analytics, hiring, marketplace, operations
     from app.auth.principal import Principal
     from app.core.exceptions import AppError
@@ -17,7 +19,7 @@ def verify_hiring(driver):
     def checked():
         c = driver()
         if (c.info.host, c.info.port, c.info.dbname, c.info.user) != (
-            "127.0.0.1", 5432, "talentra_restore_qa", "postgres"
+            "127.0.0.1", port, "talentra_restore_qa", "postgres"
         ):
             c.close()
             raise ValueError("Unexpected fixture database")

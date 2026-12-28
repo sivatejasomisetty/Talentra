@@ -52,7 +52,8 @@ def column_signature(columns, view):
 
 def check_catalog(db, version):
     model = json.loads(MAP.read_text(encoding="utf8"))
-    if model["version"] != version:
+    # V031 changes only functions. Both versions share the same structural map.
+    if model["version"] != version and (version, model["version"]) != ("V030", "V031"):
         raise ValueError("Schema explorer and disposable database target different migrations")
     tables = model["tables"]
     schemas = sorted({key.split(".")[0] for key in tables})

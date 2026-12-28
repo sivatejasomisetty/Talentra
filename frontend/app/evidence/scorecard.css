@@ -57,6 +57,9 @@
   letter-spacing: -0.055em;
   color: #4339ba;
 }
+.measureGrid article > strong.checkResult {
+  font-size: clamp(32px, 4vw, 54px);
+}
 .scorecard :is(input, select) {
   padding: 11px 12px;
   max-width: 100%;

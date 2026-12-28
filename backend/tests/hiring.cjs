@@ -125,6 +125,10 @@ const origin = "http://127.0.0.1:" + port,
     let phone = null,
       phoneWrites = 0;
     let corruptQueue = false;
+    let directoryCalls = 0,
+      deniedDirectory = false,
+      revokeAccess = false;
+    const otherTenant = randomUUID();
     let responses,
       published = false,
       sent = false,
@@ -178,6 +182,26 @@ const origin = "http://127.0.0.1:" + port,
         });
       if (!u.pathname.startsWith("/api/")) return route.continue();
       if (!req.headers().authorization) return send({}, 401);
+      if (u.pathname === "/api/v1/me/workspaces") {
+        assert.equal(req.headers()["x-tenant-id"], undefined);
+        directoryCalls++;
+        const role = u.searchParams.get("role");
+        const only = { id: tenant, tenant_name: "Nila Analytics" };
+        if (deniedDirectory) return send({}, 503);
+        if (role === "consultant")
+          return send({ available: false, workspaces: [] });
+        if (role === "tenant_admin")
+          return send({
+            available: true,
+            workspaces: [
+              only,
+              { id: otherTenant, tenant_name: "Other division" },
+            ],
+          });
+        if (role === "billing_admin" || role === "recruiter")
+          return send({ available: true, workspaces: [only] });
+        return send({ available: true, workspaces: [] });
+      }
       if (u.pathname === "/api/v1/campus/me") {
         assert.equal(req.headers()["x-tenant-id"], undefined);
         return send([
@@ -595,7 +619,8 @@ const origin = "http://127.0.0.1:" + port,
             },
           ],
         });
-      if (path === "/analytics/overview") return send(previewData);
+      if (path === "/analytics/overview")
+        return revokeAccess ? send({}, 403) : send(previewData);
       if (path === "/jobs" || path === "/recruiter/jobs") return send([job]);
       if (path === "/jobs/" + job.id)
         return send({
@@ -697,8 +722,17 @@ const origin = "http://127.0.0.1:" + port,
         throw Error("Fixture sign-in failed");
     }
     await login("Workspace admin");
-    await p.getByLabel("Workspace ID", { exact: true }).fill(tenant);
-    await p.getByText("Load workspace", { exact: true }).click();
+    const picker = p.getByLabel("Your workspaces", { exact: true });
+    await picker.waitFor();
+    assert.equal(await picker.inputValue(), "");
+    assert.equal(await p.locator(".feature").count(), 0);
+    await picker.selectOption(otherTenant);
+    await p.getByText(/Could not open this workspace/).waitFor();
+    assert.equal(await p.getByText("Share workspace access links").count(), 0);
+    await p.getByRole("button", { name: "Check access again" }).click();
+    await picker.waitFor();
+    assert.equal(await picker.inputValue(), "");
+    await picker.selectOption(tenant);
     await p.getByText("Share workspace access links").click();
     const links = p
       .locator("details")
@@ -806,8 +840,7 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByText("Gig application withdrawn.").waitFor();
     assert.ok(withdrawn);
     await login("Workspace admin");
-    await p.getByLabel("Workspace ID", { exact: true }).fill(tenant);
-    await p.getByText("Load workspace", { exact: true }).click();
+    await picker.selectOption(tenant);
     await p.getByText("Manage gigs and assignments").click();
     await p.getByText("Review workers").click();
     const reserve = async () => {
@@ -884,8 +917,7 @@ const origin = "http://127.0.0.1:" + port,
       "Gig posting, schedule, application, conflict, assignment and brief response passed",
     );
     await login("Billing admin");
-    await p.getByLabel("Billing workspace ID").fill(tenant);
-    await p.getByText("Open billing", { exact: true }).click();
+    await p.getByText("Nila Analytics", { exact: true }).first().waitFor();
     await p.getByText("Review balance difference").waitFor();
     await p.getByText("INR 3,849.23").waitFor();
     await p.getByText(/10 of 10 seats|10 \/ 10 seats/).waitFor();
@@ -946,8 +978,7 @@ const origin = "http://127.0.0.1:" + port,
       "Private contact validation, redaction, stale write and removal passed",
     );
     await login("Recruiter");
-    await p.getByLabel("Workspace ID", { exact: true }).fill(tenant);
-    await p.getByText("Load workspace", { exact: true }).click();
+    await p.getByText("Nila Analytics", { exact: true }).first().waitFor();
     corruptQueue = true;
     await p.getByText(/Review applications/).click();
     await p.getByText(/Application totals could not be verified/).waitFor();
@@ -1054,6 +1085,24 @@ const origin = "http://127.0.0.1:" + port,
     console.log(
       "Stage order, response age, empty postings, unknown history and invalid reports passed",
     );
+    revokeAccess = true;
+    await p.getByRole("button", { name: "Refresh data", exact: true }).click();
+    await p.getByText(/Could not open this workspace/).waitFor();
+    assert.equal(await p.locator(".progression").count(), 0);
+    assert.equal(
+      await p.getByText("Nila Analytics", { exact: true }).count(),
+      0,
+    );
+    revokeAccess = false;
+    await login("Placement officer");
+    await p.getByText(/No active workspace for this role/).waitFor();
+    deniedDirectory = true;
+    await login("Recruiter");
+    await p.getByText(/Could not load your workspace list/).waitFor();
+    deniedDirectory = false;
+    await p.getByRole("button", { name: "Retry lookup" }).click();
+    await p.getByText("Nila Analytics", { exact: true }).first().waitFor();
+    const beforeLinks = directoryCalls;
     await login("Student", studentLink);
     await p.getByText("My profile", { exact: true }).waitFor();
     assert.equal(
@@ -1080,6 +1129,7 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByText("2 applications · joined").waitFor();
     await p.getByText("Dates and criteria").click();
     await p.getByText(/Maximum active backlogs 0/).waitFor();
+    assert.equal(directoryCalls, beforeLinks);
     assert.ok(
       await p.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

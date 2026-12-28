@@ -48,12 +48,14 @@ def begin(c, case, contender=False):
     c.execute(identities.get(case, CONTEXT))
 
 
-def run_pair(first, second, case):
+def run_pair(first, second, case, *, port=5432):
+    if port not in (5432, 55439):
+        raise ValueError("Unexpected QA port")
     operations = {**CASES, CAMPUS: SHARE, GIG: CASES["Gig acceptance"], PHONE: ADD_PHONE}
     sql = operations[case]
     retry = {CAMPUS: REVOKE, GIG: WITHDRAW}.get(case, sql)
     for c in (first, second):
-        if (c.info.dbname, c.info.host, c.info.port, c.info.user) != (QA, "127.0.0.1", 5432, "postgres"):
+        if (c.info.dbname, c.info.host, c.info.port, c.info.user) != (QA, "127.0.0.1", port, "postgres"):
             raise ValueError("Unexpected QA connection")
     pid = second.info.backend_pid
     if pid == first.info.backend_pid:

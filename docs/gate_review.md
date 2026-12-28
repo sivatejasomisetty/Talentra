@@ -26,7 +26,7 @@ The [GitHub workflow](../.github/workflows/release-checks.yml) runs the same com
 
 ## Quick role verification
 
-For the signed-in workflows alone, run this from PowerShell on the machine with an approved V026, V027, V028, V029 or V030 demo database and backend dependencies. V028 adds a four-question publication and a restricted review with negative checks for mismatched jobs, blocked access, placement visibility and revoked assignments.
+For the signed-in workflows alone, run this from PowerShell on the machine with an approved V026, V027, V028, V029, V030 or V031 demo database and backend dependencies. V028 adds a four-question publication and a restricted review with negative checks for mismatched jobs, blocked access, placement visibility and revoked assignments.
 
 ```powershell
 python D:/Downloads/Talentra/benchmarks/field_report.py --workflows-only
@@ -42,6 +42,8 @@ For an approved disposable demo database with the matching role grants, use the 
 python D:/Downloads/Talentra/benchmarks/field_report.py --qa-only
 ```
 
+The default port is 5432. For a separately approved isolated cluster on 55439, append `--qa-port 55439`. This option is accepted only with `--qa-only`.
+
 ## Local operator run
 
 From Windows PowerShell on the original machine, with backend dependencies installed, run once and enter the PostgreSQL password at the hidden prompt.
@@ -52,7 +54,7 @@ python D:/Downloads/Talentra/benchmarks/field_report.py
 
 V029 adds [gig decisions](../tests/gig_decisions.sql) and two-session acceptance versus withdrawal to the full report. Use a fresh disposable demo fixture with a future seed shift and no provider binding or active dispatcher. The SQL fixture simulates a provider inside the rollback transaction. The quick role command covers only local cancellation, release and withdrawal for V029. It cannot certify provider delivery.
 
-The script targets local port 5432 as postgres. It requires the existing synthetic talentra_bench and the disposable, already seeded talentra_restore_qa through V026, V027, V028, V029 or V030 with restricted talentra_app grants. From V027 onward the full report adds placement revocation and two-session contention checks. It creates no database, applies no migration and never resumes the loader. The benchmark session is read-only. QA workflow fixtures run with rollback. As with other PostgreSQL rollback tests, sequence values may advance.
+The script targets local port 5432 as postgres. It requires the existing synthetic talentra_bench and the disposable, already seeded talentra_restore_qa through V026, V027, V028, V029, V030 or V031 with restricted talentra_app grants. From V027 onward the full report adds placement revocation and two-session contention checks. It creates no database, applies no migration and never resumes the loader. The benchmark session is read-only. QA workflow fixtures run with rollback. As with other PostgreSQL rollback tests, sequence values may advance.
 
 Open **PostgreSQL** in the local Next.js site and choose **Refresh report**. For later sessions, run the following from the frontend folder after installing dependencies and building. Keep this mode bound to loopback.
 
@@ -128,6 +130,18 @@ Keep applications unpartitioned until plans show time pruning would help. Existi
 | Notifications, community and analytics | Restrict delivery addresses, redact errors and moderate public fields. Exclude raw recipients and message bodies from reporting. Review small groups for reidentification risk. |
 
 These are release requirements. Validate encryption and key custody, provider controls, MFA, retention and the audit trail independently. A successful demo is insufficient for production sign-off.
+
+## Workspace directory rollout
+
+[28 December QA results](qa_v031.md) cover the isolated V031 fixture, including the application login with locally signed identities. External provider checks and representative workload comparisons remain open.
+
+V031 modifies two authorization helpers and adds one narrowly scoped directory function. Table, column and FK inventories match V030. A structural match alone cannot verify these functions.
+
+1. On an approved disposable target, confirm the migration owner has access to the protected tables used by the existing security helpers. Review accounts, memberships and roles with future dates or invalid lifecycle states before applying V031 through the migration runner. Previously accepted assignments may now be rejected.
+2. With the standard runtime grants, run the [QA procedure](#quick-role-verification) on the approved seeded target. The [directory test](../tests/workspace_directory.sql) checks restricted reads, another person, a tenant-scoped request, revocation, ended membership and tenant deletion. Changes roll back. V030 still receives structural checks without V031-only tests.
+3. With the actual API login and a verified identity, check one matching workspace, two matching workspaces with identical names, an empty result and an invitation to a different workspace. Revoke access in another session and refresh. Both the report and stale option must disappear. Repeat with an unrelated personal account. Verify no directory calls on candidate, student, worker or platform views.
+4. Compare the same tenant and role query plans before and after the helper changes. Record query timings, role, revision, row counts and reviewer. Stop release on a visibility difference outside the intended exclusions.
+5. Roll back the browser and API deployment together if navigation fails. Preserve the stricter authorization rules. Database corrections require a reviewed forward migration. Never edit an applied version.
 
 ## Private phone rollout
 

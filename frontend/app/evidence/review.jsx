@@ -263,8 +263,8 @@ export default function Review({ report, warning, enabled, trial, history }) {
             </>
           ) : (
             <p className="caption">
-              No local QA run attached to this release. Test results and query
-              plans require a separate operator capture.
+              No operator report is attached to this benchmark. The scorecard’s
+              Access checks show what happened on a separate V031 demo database.
             </p>
           )}
         </div>

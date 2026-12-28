@@ -6,6 +6,8 @@
 
 [Lifecycle plan](lifecycle_plan.md) · [Historical QA assessment](qa_evidence.md)
 
+**28 Dec 2026 · [Isolated V031 verification](qa_v031.md).** All 31 migrations applied and replayed cleanly. The demo passed 14 SQL scripts and seven two-session rollback cases. A restricted API login using locally signed test identities lost recruiter access on the first request after role revocation. The scale figures below come from a separate capture.
+
 ## Public market indicators
 
 The [homepage extract](../frontend/app/market.json) contains monthly index points from [Naukri JobSpeak, November 2026, page 8](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Compare each industry with itself. The publisher's combined October–November headline has a different denominator.
@@ -39,7 +41,7 @@ The audit counts 1,000,000 distinct applicants. Application counts can exceed pe
 
 Across 12 saved queries, **Recruiter job counts** had the highest p95 at **73.051 seconds** from 5 measured runs. The tail estimate is close to the slowest observation. Compare plans under the same role and filters before changing an index.
 
-**Design inventory through V030.** 106 tables including the migration ledger, 5 views, 309 foreign keys and 77 tables declaring row security. These counts come from the [migration map](../frontend/app/studio/map.json). Verify the deployed catalog separately.
+**Design inventory through V031.** 106 tables including the migration ledger, 5 views, 309 foreign keys and 77 tables declaring row security. These counts come from the [migration map](../frontend/app/studio/map.json). Verify the deployed catalog separately.
 
 ## Hiring decisions to verify
 
@@ -58,13 +60,13 @@ The supplied [docket](reference/Talentra-Database-Design-Hackathon-Docket.pdf) c
 | Backlog | Work | Owner | Current evidence | Next acceptance step |
 | --- | --- | --- | --- | --- |
 | B1–B23 | Foundation | Team | [Design available](data_dictionary.md) | Review candidate ownership, shared keys, duplicate identities and profile field coverage. |
-| B24–B35 | Administration, organisations and gigs | A | [Runtime proof pending](../tests/gig_overlap_test.sql) | Verify assigned access, simultaneous last-slot acceptance and overlapping worker windows. |
-| B36–B47 | Licences, sourcing and payments | B | [Runtime proof pending](../tests/concurrency_and_integrity.sql) | Reconcile wallet retries, licence periods, device limits and sourcing denials. |
+| B24–B35 | Administration, organisations and gigs | A | [Demo checks passed](qa_v031.md) | Verify competing applicants after commit and external fulfilment in a provider sandbox. |
+| B36–B47 | Licences, sourcing and payments | B | [Partial demo coverage](qa_v031.md) | Verify settled payments, independent webhook replay and sourcing denials. |
 | B48–B59 | Notifications, analytics and shared items | C + team | [Partial](analytics_showcase.md) | Define notification outcomes and event facts. Reconcile the mart and confirm missing Section 8 definitions. |
 | B60–B64 | Scale and module fixtures | Team + A/B/C | [Partial](team_runbook.md) | Validate duplicate and multilingual fixtures, grants and all modules at the approved scale. |
 | B65–B69 | Queries and data quality | Team + A/B/C | [Partial](../benchmarks/module_evidence.sql) | Retain ten plans, outputs and module results. Record data-standard violations separately. |
 | B70–B74 | Performance and extrapolation | Team + A/B/C | [Partial](benchmark_results.md) | Compare equal workloads before and after indexing. Record hardware, row counts, cache effects and extrapolation. |
-| B75–B79 | Security and audit | A/B/C + team | [Runtime proof pending](security_model.md) | Test real identities against the same records after revocation. Verify sensitive-action audit coverage. |
+| B75–B79 | Security and audit | A/B/C + team | [Local access checks passed](qa_v031.md) | Test real identities against the same records after revocation. Verify sensitive-action audit coverage. |
 | B80–B82 | Recovery and acceptance | Team | [Sign-off pending](database_handoff.md) | Time a fresh restore, compare counts, permissions and checksums, confirm RTO and obtain independent approval. |
 
 ## How to choose the next change
@@ -92,7 +94,7 @@ Record one line per decision with the UTC date, named reviewer, revision, target
 
 | Review | Reviewer | Evidence required | Outcome |
 | --- | --- | --- | --- |
-| Schema | Database maintainer | Migrated catalog and runtime policy checks | Pending |
+| Schema | Database maintainer | Migrated catalog and runtime policy checks | Local V031 passed. Independent review pending |
 | Access | Security reviewer | Allowed and denied role tests with a real identity provider | Pending |
 | Recovery | Independent operator | Timed restore, integrity and permissions against agreed targets | Pending |
 | Production | Product owner | Accepted business definitions and deployment smoke test | Pending |

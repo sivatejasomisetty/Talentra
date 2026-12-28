@@ -45,3 +45,41 @@ def test_published_values():
     assert rows["Software"][::12] == [3565, 3091]
     assert rows["Hardware"][::12] == [647, 489]
     assert rows["Consumer durables"][::12] == [940, 1069]
+
+
+def city_pages():
+    pages = {}
+    i = 0
+    for page, regions in market.REGIONS.items():
+        lines = ["Annexure City Data", *market.CITY_HEADER]
+        for region, length in regions.items():
+            lines.append(region)
+            for _ in range(length):
+                name = "Place " + chr(65+i//26) + chr(65+i%26)
+                lines.extend([name, "1000", "1100", "3000", "↑10%"])
+                i += 1
+        pages[page] = "\n".join([*lines, market.CITY_NOTE])
+    return pages
+
+
+def test_city_pairs_exclude_november_and_allow_rounding():
+    pages = city_pages()
+    pages[10] = pages[10].replace("1000\n1100\n3000\n↑10%", "1099\n1101\n3000\n↑0.1%", 1)
+    pages[11] = pages[11].replace("1000\n1100\n3000\n↑10%", "1269\n1212\n3000\n↓5%", 1)
+    rows = market.extract_cities(pages)
+    assert len(rows) == 63
+    assert rows["Place AA"] == dict(region="Andhra Pradesh", prior=1099, current=1101, page=10)
+    assert {record["current"] for record in rows.values()} == {1100, 1101, 1212}
+
+
+@pytest.mark.parametrize("old,new", [
+    ("Oct-Nov'25", "Oct-Nov'24"), ("Place AB", "Place AA"), ("Assam", "Bihar"),
+    ("1100\n", ""), ("1100", "0"), ("3000", "3,000"), ("1100", "3000"),
+    ("↑10%", "↓10%"), ("↑10%", "↑9%"), ("↑10%", "↑10%\nUnexpected"),
+    (market.CITY_NOTE, "Other period"),
+])
+def test_city_table_rejects_invalid_editions(old, new):
+    pages = city_pages()
+    pages[10] = pages[10].replace(old, new, 1)
+    with pytest.raises(ValueError):
+        market.extract_cities(pages)

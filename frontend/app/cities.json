@@ -1,0 +1,380 @@
+{
+  "Agra": {
+    "region": "Uttar Pradesh",
+    "prior": 1228,
+    "current": 1129,
+    "page": 11
+  },
+  "Ahmedabad": {
+    "region": "Gujarat",
+    "prior": 5809,
+    "current": 5657,
+    "page": 10
+  },
+  "Amritsar": {
+    "region": "Punjab",
+    "prior": 1063,
+    "current": 1069,
+    "page": 11
+  },
+  "Aurangabad": {
+    "region": "Maharashtra",
+    "prior": 1199,
+    "current": 1171,
+    "page": 11
+  },
+  "Bareilly": {
+    "region": "Uttar Pradesh",
+    "prior": 1102,
+    "current": 1154,
+    "page": 11
+  },
+  "Bengaluru": {
+    "region": "Karnataka",
+    "prior": 2889,
+    "current": 2960,
+    "page": 10
+  },
+  "Bharuch": {
+    "region": "Gujarat",
+    "prior": 1258,
+    "current": 1270,
+    "page": 10
+  },
+  "Bhopal": {
+    "region": "Madhya Pradesh",
+    "prior": 1269,
+    "current": 1212,
+    "page": 10
+  },
+  "Bhubaneswar": {
+    "region": "Odisha",
+    "prior": 1163,
+    "current": 1147,
+    "page": 11
+  },
+  "Chandigarh": {
+    "region": "Chandigarh (UT)",
+    "prior": 1614,
+    "current": 1444,
+    "page": 10
+  },
+  "Chennai": {
+    "region": "Tamil Nadu",
+    "prior": 2218,
+    "current": 2224,
+    "page": 11
+  },
+  "Coimbatore": {
+    "region": "Tamil Nadu",
+    "prior": 3557,
+    "current": 3669,
+    "page": 11
+  },
+  "Dadra & Nagar Haveli and Daman & Diu": {
+    "region": "Dadra & Nagar Haveli (UT)",
+    "prior": 1452,
+    "current": 1409,
+    "page": 10
+  },
+  "Dehradun": {
+    "region": "Uttarakhand",
+    "prior": 1312,
+    "current": 1336,
+    "page": 11
+  },
+  "Delhi / NCR": {
+    "region": "Delhi (NCR)",
+    "prior": 2699,
+    "current": 2609,
+    "page": 10
+  },
+  "Gandhinagar": {
+    "region": "Gujarat",
+    "prior": 1470,
+    "current": 1620,
+    "page": 10
+  },
+  "Guwahati": {
+    "region": "Assam",
+    "prior": 1144,
+    "current": 1063,
+    "page": 10
+  },
+  "Gwalior": {
+    "region": "Madhya Pradesh",
+    "prior": 1308,
+    "current": 1382,
+    "page": 10
+  },
+  "Haridwar": {
+    "region": "Uttarakhand",
+    "prior": 1544,
+    "current": 1680,
+    "page": 11
+  },
+  "Hubli": {
+    "region": "Karnataka",
+    "prior": 1229,
+    "current": 984,
+    "page": 10
+  },
+  "Hyderabad / Secunderabad": {
+    "region": "Telangana",
+    "prior": 3698,
+    "current": 3902,
+    "page": 11
+  },
+  "Indore": {
+    "region": "Madhya Pradesh",
+    "prior": 1308,
+    "current": 1326,
+    "page": 10
+  },
+  "Jabalpur": {
+    "region": "Madhya Pradesh",
+    "prior": 1076,
+    "current": 1215,
+    "page": 10
+  },
+  "Jaipur": {
+    "region": "Rajasthan",
+    "prior": 4706,
+    "current": 4818,
+    "page": 11
+  },
+  "Jammu": {
+    "region": "Jammu & Kashmir",
+    "prior": 1652,
+    "current": 1555,
+    "page": 10
+  },
+  "Jamnagar": {
+    "region": "Gujarat",
+    "prior": 1394,
+    "current": 1640,
+    "page": 10
+  },
+  "Jamshedpur": {
+    "region": "Jharkhand",
+    "prior": 1012,
+    "current": 1160,
+    "page": 10
+  },
+  "Jodhpur": {
+    "region": "Rajasthan",
+    "prior": 1334,
+    "current": 1333,
+    "page": 11
+  },
+  "Kannur": {
+    "region": "Kerala",
+    "prior": 807,
+    "current": 695,
+    "page": 10
+  },
+  "Kanpur": {
+    "region": "Uttar Pradesh",
+    "prior": 1257,
+    "current": 1240,
+    "page": 11
+  },
+  "Kochi": {
+    "region": "Kerala",
+    "prior": 4203,
+    "current": 3947,
+    "page": 10
+  },
+  "Kolhapur": {
+    "region": "Maharashtra",
+    "prior": 790,
+    "current": 841,
+    "page": 11
+  },
+  "Kolkata": {
+    "region": "West Bengal",
+    "prior": 3311,
+    "current": 3013,
+    "page": 11
+  },
+  "Kollam": {
+    "region": "Kerala",
+    "prior": 859,
+    "current": 775,
+    "page": 10
+  },
+  "Kota": {
+    "region": "Rajasthan",
+    "prior": 1195,
+    "current": 1249,
+    "page": 11
+  },
+  "Kozhikode": {
+    "region": "Kerala",
+    "prior": 915,
+    "current": 833,
+    "page": 10
+  },
+  "Lucknow": {
+    "region": "Uttar Pradesh",
+    "prior": 1343,
+    "current": 1294,
+    "page": 11
+  },
+  "Ludhiana": {
+    "region": "Punjab",
+    "prior": 1282,
+    "current": 1183,
+    "page": 11
+  },
+  "Madurai": {
+    "region": "Tamil Nadu",
+    "prior": 1145,
+    "current": 1081,
+    "page": 11
+  },
+  "Mangaluru": {
+    "region": "Karnataka",
+    "prior": 1075,
+    "current": 989,
+    "page": 10
+  },
+  "Mumbai": {
+    "region": "Maharashtra",
+    "prior": 2029,
+    "current": 1978,
+    "page": 11
+  },
+  "Mysuru": {
+    "region": "Karnataka",
+    "prior": 1099,
+    "current": 1101,
+    "page": 10
+  },
+  "Nagpur": {
+    "region": "Maharashtra",
+    "prior": 959,
+    "current": 998,
+    "page": 11
+  },
+  "Nashik": {
+    "region": "Maharashtra",
+    "prior": 1205,
+    "current": 1255,
+    "page": 11
+  },
+  "Nellore": {
+    "region": "Andhra Pradesh",
+    "prior": 1156,
+    "current": 1371,
+    "page": 10
+  },
+  "Patna": {
+    "region": "Bihar",
+    "prior": 1183,
+    "current": 1235,
+    "page": 10
+  },
+  "Prayagraj": {
+    "region": "Uttar Pradesh",
+    "prior": 979,
+    "current": 974,
+    "page": 11
+  },
+  "Puducherry": {
+    "region": "Puducherry (UT)",
+    "prior": 865,
+    "current": 806,
+    "page": 11
+  },
+  "Pune": {
+    "region": "Maharashtra",
+    "prior": 3825,
+    "current": 3801,
+    "page": 11
+  },
+  "Raipur": {
+    "region": "Chhattisgarh",
+    "prior": 1641,
+    "current": 1851,
+    "page": 10
+  },
+  "Rajkot": {
+    "region": "Gujarat",
+    "prior": 1467,
+    "current": 1579,
+    "page": 10
+  },
+  "Ranchi": {
+    "region": "Jharkhand",
+    "prior": 1222,
+    "current": 1395,
+    "page": 10
+  },
+  "Salem": {
+    "region": "Tamil Nadu",
+    "prior": 1450,
+    "current": 1462,
+    "page": 11
+  },
+  "Siliguri": {
+    "region": "West Bengal",
+    "prior": 1232,
+    "current": 1273,
+    "page": 11
+  },
+  "Surat": {
+    "region": "Gujarat",
+    "prior": 1446,
+    "current": 1478,
+    "page": 10
+  },
+  "Thiruvananthapuram": {
+    "region": "Kerala",
+    "prior": 700,
+    "current": 583,
+    "page": 10
+  },
+  "Tiruchirappalli": {
+    "region": "Tamil Nadu",
+    "prior": 1098,
+    "current": 1056,
+    "page": 11
+  },
+  "Udaipur": {
+    "region": "Rajasthan",
+    "prior": 1459,
+    "current": 1291,
+    "page": 11
+  },
+  "Vadodara": {
+    "region": "Gujarat",
+    "prior": 3103,
+    "current": 3237,
+    "page": 10
+  },
+  "Varanasi": {
+    "region": "Uttar Pradesh",
+    "prior": 1319,
+    "current": 1314,
+    "page": 11
+  },
+  "Vellore": {
+    "region": "Tamil Nadu",
+    "prior": 1209,
+    "current": 1195,
+    "page": 11
+  },
+  "Vijayawada": {
+    "region": "Andhra Pradesh",
+    "prior": 1171,
+    "current": 1162,
+    "page": 10
+  },
+  "Visakhapatnam": {
+    "region": "Andhra Pradesh",
+    "prior": 953,
+    "current": 1047,
+    "page": 10
+  }
+}

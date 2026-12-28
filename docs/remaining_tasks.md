@@ -2,6 +2,11 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Public market data · 28 December
+
+- [x] Match [104 monthly sector observations and 63 location pairs](scorecard.md#public-market-indicators) to the November 2026 JobSpeak tables. Keep both series separate from signed-in application metrics.
+- [ ] Have the evidence editor review any new edition and confirm permitted use before a commercial launch. Follow the [source and comparison checks](lifecycle_plan.md#operating-the-release).
+
 ## Isolated V031 verification · 28 December
 
 - [x] Compare the [signed-in progression export](qa_v031.md#progression-export) to the fresh restricted API report. Cover five inline SQL cohorts and exercise blocked and mismatched downloads using browser fixtures.

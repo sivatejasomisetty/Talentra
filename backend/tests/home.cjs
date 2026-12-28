@@ -53,15 +53,78 @@ async function run() {
       true,
     );
     assert.match(await chart.innerText(), /\+13\.7%/);
+    const cities = page.getByRole("region", { name: "City comparison" });
+    const base = cities.getByLabel("Base location");
+    const peer = cities.getByLabel("Comparison location");
+    const dots = cities.locator(".locationDots button");
+    assert.equal(await dots.count(), 63);
+    assert.deepEqual(
+      await cities.locator(".locationChoice strong").allTextContents(),
+      ["+2.5%", "+5.5%"],
+    );
+    assert.match(await cities.innerText(), /3\.1 percentage points/);
+    await cities.getByRole("button", { name: /^Nellore,/ }).click();
+    assert.equal(await peer.inputValue(), "Nellore");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Enter");
+    assert.equal(await peer.inputValue(), "Hubli");
+    assert.equal(
+      await cities.locator(".locationChoice strong").last().innerText(),
+      "-19.9%",
+    );
+    await base.selectOption("Hubli");
+    assert.equal(await peer.inputValue(), "Bengaluru");
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (url) => {
+            window.copiedPair = url;
+          },
+        },
+      });
+    });
+    await cities.getByRole("button", { name: /Copy view link/ }).click();
+    await cities.getByRole("button", { name: /Link copied/ }).waitFor();
+    const shared = await page.evaluate(() => window.copiedPair);
+    assert.equal(shared, origin + "/?base=Hubli&peer=Bengaluru#cities");
+    await page.goto(shared, { waitUntil: "networkidle" });
+    assert.equal(await base.inputValue(), "Hubli");
+    assert.equal(await peer.inputValue(), "Bengaluru");
+    await page.goto(origin, { waitUntil: "networkidle" });
     for (const width of [320, 360, 390, 768, 1050, 1440]) {
       await page.setViewportSize({ width, height: 930 });
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth),
         width,
       );
-      if (width === 390)
+      await cities.locator(".locationDots").scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => {
+        const buttons = document.querySelectorAll(".locationDots button");
+        return [...buttons].every((button) => {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          return (
+            width >= 24 &&
+            height >= 24 &&
+            x >= 0 &&
+            x + width <= window.innerWidth &&
+            (y < 0 ||
+              y + height > window.innerHeight ||
+              document.elementFromPoint(x + width / 2, y + height / 2) ===
+                button)
+          );
+        });
+      });
+      if (width === 390) {
+        await page.evaluate(() =>
+          window.scrollTo({ top: 0, behavior: "instant" }),
+        );
         await page.screenshot({
           path: path.join(os.tmpdir(), "talentra-home-phone.png"),
+        });
+      }
+      if (width === 390 || width === 1440)
+        await cities.screenshot({
+          path: path.join(os.tmpdir(), "talentra-cities-" + width + ".png"),
         });
     }
     const paths = page

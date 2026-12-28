@@ -249,12 +249,12 @@
       "id": "FR-005",
       "title": "Keep external market indicators separate from first-party outcomes",
       "statement": "As a public visitor or analyst, I can tell which information is a cited external market signal and which is a Talentra tenant outcome.",
-      "rationale": "A public industry index does not represent Talentra users, applications, hires, or customer data.",
+      "rationale": "Industry and location indices measure market activity. Neither measures Talentra users, applications, hires or customer data.",
       "priority": "must",
       "trigger": "A public or authenticated page displays external market information.",
       "preconditions": ["The external observation has a public source, period, and documented reuse basis."],
       "mainFlow": ["The UI shows source and as-of period.", "First-party metrics remain behind authenticated, authorized routes."],
-      "postconditions": ["External industry trends are not added to Talentra's own counts."],
+      "postconditions": ["External trends stay separate from Talentra counts.", "The monthly industry and two-month location series retain their own comparison windows."],
       "businessRuleIds": ["BR-001", "BR-004"],
       "dataRequirements": [
         {
@@ -270,12 +270,12 @@
           "id": "AC-009",
           "given": "A public market index is available but Talentra first-party data is not.",
           "when": "The homepage renders market information.",
-          "then": "It labels the index as external and does not display it as Talentra hiring volume or placement performance."
+          "then": "It identifies the source and period of each series, keeps industry and location comparisons separate and excludes the index from Talentra hiring and placement totals."
         }
       ],
       "traceability": {
-        "sourceReferences": ["frontend/app/home.jsx", "frontend/app/market.json", "docs/analytics_product_research.md"],
-        "impactedComponents": ["frontend/app/home.jsx", "frontend/app/market.json"]
+        "sourceReferences": ["docs/lifecycle_plan.md", "docs/analytics_product_research.md", "tests/test_market_extract.py", "frontend/cities.test.mjs", "backend/tests/home.cjs"],
+        "impactedComponents": ["scripts/market_extract.py", "frontend/app/home.jsx", "frontend/app/market.json", "frontend/app/cities.jsx", "frontend/app/cities.mjs", "frontend/app/cities.json"]
       }
     },
     {

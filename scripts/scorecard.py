@@ -186,6 +186,14 @@ def scorecard(data):
     if len(sectors) != 8 or any(len(row) != 13 or any(type(n) is not int or n <= 0 for n in row)
                                 for row in sectors.values()):
         raise ValueError("Review market coverage before publishing")
+    locations = json.loads((ROOT / "frontend/app/cities.json").read_text(encoding="utf8"))
+    if len(locations) != 63 or any(
+        row["page"] not in (10, 11) or not row["region"]
+        or any(type(row[k]) is not int or row[k] <= 0 for k in ("prior", "current"))
+        or row["prior"] == row["current"] for row in locations.values()
+    ):
+        raise ValueError("Review location coverage and changes before publishing")
+    gains = sum(row["current"] > row["prior"] for row in locations.values())
     from collections import Counter
     from datetime import datetime
     from math import isfinite
@@ -246,6 +254,8 @@ def scorecard(data):
         "| --- | ---: | ---: | ---: |",
         *(f"| {key} | {row[0]:,} | {row[-1]:,} | {row[-1]/row[0]-1:+.1%} |"
           for key, row in sorted(sectors.items(), key=lambda item: item[1][-1]/item[1][0], reverse=True)),
+        "",
+        f"Across [the {len(locations)} location pairs](../frontend/app/cities.json), hiring activity rose in {gains} and fell in {len(locations)-gains} from October–November 2025 to October–November 2026. Each location counts once. The [city tables on pages 10–11](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=10) include a separate November column that the comparison excludes. These index changes cannot establish a national hiring rate or a count of Talentra applications.",
         "",
         "## Synthetic PostgreSQL benchmark",
         "",

@@ -164,8 +164,8 @@
         "BR-004"
       ],
       "owner": "Guest",
-      "expected": "It labels the index as external and does not display it as Talentra hiring volume or placement performance.",
-      "coverage": "Homepage separates dated index observations from benchmark counts",
+      "expected": "It identifies the source and period of each series, keeps industry and location comparisons separate and excludes the index from Talentra hiring and placement totals.",
+      "coverage": "Homepage separates monthly industry and two-month location comparisons from benchmark counts",
       "remaining": "Obtain editorial review for the next dated edition."
     },
     {

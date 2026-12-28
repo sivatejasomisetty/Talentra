@@ -32,6 +32,8 @@ The [homepage extract](../frontend/app/market.json) contains monthly index point
 | Hospitality and travel | 2,268 | 1,681 | -25.9% |
 | Education | 5,973 | 3,855 | -35.5% |
 
+Across [the 63 location pairs](../frontend/app/cities.json), hiring activity rose in 31 and fell in 32 from October–November 2025 to October–November 2026. Each location counts once. The [city tables on pages 10–11](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=10) include a separate November column that the comparison excludes. These index changes cannot establish a national hiring rate or a count of Talentra applications.
+
 ## Synthetic PostgreSQL benchmark
 
 | Measure | Observed | Reference | Interpretation |

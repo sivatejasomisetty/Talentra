@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { Wordmark } from "./report-header";
 import { roles } from "./login/roles";
 import market from "./market.json";
+import Cities from "./cities.jsx";
 import "./home.css";
 
 const Workspace = dynamic(() => import("./dashboard"), {
@@ -13,8 +14,9 @@ const Workspace = dynamic(() => import("./dashboard"), {
     </main>
   ),
 });
-const citation =
-  "https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8";
+const source =
+  "https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf";
+const citation = source + "#page=8";
 const sectors = Object.keys(market);
 const months = [
   "Nov 2025",
@@ -154,6 +156,9 @@ function Industries({ sector, choose }) {
           Compare each industry with the same month last year. Select a row to
           explore its monthly history above.
         </p>
+        <a className="cityJump" href="#cities">
+          Compare locations ↓
+        </a>
         <details>
           <summary>How to read the index</summary>
           <p>
@@ -166,6 +171,10 @@ function Industries({ sector, choose }) {
             headline combines October and November. Categories have been
             shortened for display.
           </p>
+          <p>
+            JobSpeak excludes gig work, hyperlocal hiring and campus placements.
+            The addition of free listings can temporarily lift activity.
+          </p>
           <a href={citation} target="_blank" rel="noreferrer">
             Read the source table · page 8 ↗
           </a>
@@ -174,8 +183,8 @@ function Industries({ sector, choose }) {
       <div className="industryRows">
         <div className="industryHead">
           <span>Industry</span>
-          <span>Yearly change</span>
-          <span>Nov ’26</span>
+          <span>Nov ’25 → Nov ’26</span>
+          <span>Change</span>
         </div>
         {ranking.map((k) => (
           <button
@@ -294,6 +303,7 @@ export default function Home({ connected }) {
       </div>
       <Directory />
       <Industries sector={sector} choose={choose} />
+      <Cities source={source} />
       <aside className="careerSignal">
         <div>
           <div className="kicker">LinkedIn / India</div>
@@ -321,18 +331,14 @@ export default function Home({ connected }) {
         </h2>
         <div>
           <h3>{connected ? "Workspace" : "Try a workspace"}</h3>
-          <a href="/login">
-            {connected ? "Sign in" : "Explore sample roles"}
-          </a>
+          <a href="/login">{connected ? "Sign in" : "Explore sample roles"}</a>
           {connected && <a href="/insights">Workspace analytics</a>}
         </div>
         <div>
           <h3>Sample data</h3>
           <a href="/simulation">Hiring overview · synthetic</a>
           <a href="/studio?view=simulation">Job categories · synthetic</a>
-          {!connected && (
-            <a href="/insights">KPI explorer · synthetic</a>
-          )}
+          {!connected && <a href="/insights">KPI explorer · synthetic</a>}
         </div>
         <div>
           <h3>Engineering</h3>

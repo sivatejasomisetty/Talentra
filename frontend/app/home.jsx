@@ -320,10 +320,19 @@ export default function Home({ connected }) {
           Product <em>tour.</em>
         </h2>
         <div>
-          <h3>Sample analytics</h3>
-          <a href="/simulation">Hiring overview</a>
-          <a href="/studio?view=simulation">Job categories</a>
-          <a href="/insights">KPI explorer</a>
+          <h3>{connected ? "Workspace" : "Try a workspace"}</h3>
+          <a href="/login">
+            {connected ? "Sign in" : "Explore sample roles"}
+          </a>
+          {connected && <a href="/insights">Workspace analytics</a>}
+        </div>
+        <div>
+          <h3>Sample data</h3>
+          <a href="/simulation">Hiring overview · synthetic</a>
+          <a href="/studio?view=simulation">Job categories · synthetic</a>
+          {!connected && (
+            <a href="/insights">KPI explorer · synthetic</a>
+          )}
         </div>
         <div>
           <h3>Engineering</h3>

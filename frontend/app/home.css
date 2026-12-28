@@ -342,6 +342,9 @@
   padding: 40px 0 60px;
   border-top: 1px solid #222;
 }
+.home footer > h2 {
+  grid-column: 1 / -1;
+}
 .home footer a {
   display: table;
   line-height: 2.1;

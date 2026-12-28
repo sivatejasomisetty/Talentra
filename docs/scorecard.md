@@ -6,6 +6,11 @@
 
 [Lifecycle plan](lifecycle_plan.md) · [Historical QA assessment](qa_evidence.md)
 
+**Eight-phase DDD review** · See the [phase-gate scorecard](ddd/gate_scorecard.md),
+[requirement docket](ddd/talentra-requirements.json), [stakeholder register](ddd/stakeholder_register.csv),
+[competitor coverage](ddd/competitor_coverage.csv), and [NFR register](ddd/nfr_register.csv).
+These are evidence-based working artifacts, not independent jury sign-off.
+
 **28 Dec 2026 · [Isolated V031 verification](qa_v031.md).** All 31 migrations applied and replayed cleanly. The demo passed 14 SQL scripts and seven two-session rollback cases. A restricted API login using locally signed test identities lost recruiter access on the first request after role revocation. The scale figures below come from a separate capture.
 
 **[Browser access test](../frontend/app/evidence/browser-qa.json) · 28 Dec 2026 at 10:52 UTC.** Ten role views opened and three unauthorized requests returned 403 through Next.js, FastAPI and PostgreSQL. Eight demo accounts used a simulated identity provider. External sign-in remains open.

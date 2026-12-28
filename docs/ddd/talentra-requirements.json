@@ -1,0 +1,406 @@
+{
+  "schemaVersion": "1.0",
+  "document": {
+    "id": "REQDOC-TALENTRA-DDD",
+    "title": "Talentra Product Requirements Docket",
+    "purpose": "Create a source-traceable baseline for applying the eight-phase data-driven development lifecycle to Talentra.",
+    "sourceRevision": "09ac915; repository evidence reviewed 2026-12-28"
+  },
+  "scope": {
+    "inScope": [
+      "Public landing, guest discovery, authentication entry, and role-specific workspaces.",
+      "Tenant-scoped API and analytics with explicit authorization and freshness.",
+      "Candidate privacy, hiring, campus sharing, consultant sourcing, gig, and billing workflows.",
+      "Data provenance, metric definitions, scorecard, tests, and release evidence."
+    ],
+    "outOfScope": [
+      "Unapproved scraping or import of personal data from LinkedIn, Naukri, or other providers.",
+      "Production/main database writes, unapproved migrations, and benchmark seeding on shared infrastructure.",
+      "Claims of production readiness or global-scale performance without approved targets and measured evidence."
+    ]
+  },
+  "actors": [
+    {
+      "id": "ACT-GUEST",
+      "name": "Guest",
+      "goals": ["Understand Talentra and explore public, clearly labeled information."],
+      "permissions": ["Read public product and cited public market information."]
+    },
+    {
+      "id": "ACT-CANDIDATE",
+      "name": "Candidate or student",
+      "goals": ["Manage a profile, applications, and purpose-limited sharing."],
+      "permissions": ["Read and update own permitted profile data; grant or revoke own sharing."]
+    },
+    {
+      "id": "ACT-RECRUITER",
+      "name": "Recruiter",
+      "goals": ["Review and progress applications for assigned jobs."],
+      "permissions": ["Read or act only within active tenant membership and job assignment."]
+    },
+    {
+      "id": "ACT-WORKSPACE-ADMIN",
+      "name": "Employer or workspace administrator",
+      "goals": ["Manage authorized workspace hiring activity and team."],
+      "permissions": ["Act within the authenticated workspace and granted administrative role."]
+    },
+    {
+      "id": "ACT-PLACEMENT-OFFICER",
+      "name": "Placement officer",
+      "goals": ["Review eligible campus activity and candidate-shared applications."],
+      "permissions": ["Read only active, purpose-authorized, unblocked placement data."]
+    },
+    {
+      "id": "ACT-CONSULTANT",
+      "name": "Consultant",
+      "goals": ["Review eligible sourcing engagements and submit candidates."],
+      "permissions": ["Access candidate data only for accepted engagement and valid candidate permission."]
+    },
+    {
+      "id": "ACT-GIG-WORKER",
+      "name": "Gig worker",
+      "goals": ["Review own applications, assignments, availability, and reconciled provider outcomes."],
+      "permissions": ["Read own gig records and submit permitted worker actions."]
+    },
+    {
+      "id": "ACT-BILLING-ADMIN",
+      "name": "Billing administrator",
+      "goals": ["Reconcile workspace wallet, payments, and licensing."],
+      "permissions": ["Read and operate only authorized workspace billing functions."]
+    },
+    {
+      "id": "ACT-REVIEWER",
+      "name": "Independent product, security, or release reviewer",
+      "goals": ["Verify requirements, denials, evidence, and release gates."],
+      "permissions": ["Read approved evidence; review authority does not grant application data access."]
+    }
+  ],
+  "functionalRequirements": [
+    {
+      "id": "FR-001",
+      "title": "Separate public, demo, and authenticated experiences",
+      "statement": "As a guest or account holder, I can distinguish public information, synthetic demonstrations, and authenticated workspace data.",
+      "rationale": "A demo value must not be mistaken for a real Talentra user, tenant, or outcome.",
+      "priority": "must",
+      "trigger": "A visitor opens the landing page, an analytics route, or a workspace link.",
+      "preconditions": ["The route is configured for public demo or connected API mode."],
+      "mainFlow": ["The page identifies its data mode and source.", "Live workspace actions require authentication and server authorization."],
+      "postconditions": ["Demo data remains visibly synthetic.", "A connected analytics route uses the authenticated workspace flow."],
+      "businessRuleIds": ["BR-001"],
+      "dataRequirements": [
+        {
+          "field": "data_mode",
+          "type": "enum",
+          "required": true,
+          "classification": "public",
+          "constraints": ["Allowed values must distinguish live, synthetic, and public external market data."]
+        },
+        {
+          "field": "snapshot_at",
+          "type": "date-time",
+          "required": false,
+          "classification": "internal",
+          "constraints": ["Show only when supplied by the underlying source."]
+        }
+      ],
+      "acceptanceCriteria": [
+        {
+          "id": "AC-001",
+          "given": "The connected API configuration is enabled.",
+          "when": "A visitor opens the analytics route.",
+          "then": "The app enters the authenticated workspace flow and never presents the synthetic KPI snapshot as live data."
+        },
+        {
+          "id": "AC-002",
+          "given": "The app is in public demo mode.",
+          "when": "A visitor opens the sample analytics route.",
+          "then": "The page labels the data synthetic and keeps live credentials and workspace data inaccessible."
+        }
+      ],
+      "traceability": {
+        "sourceReferences": ["User request 2026-12-28", "frontend/app/insights/page.jsx", "frontend/app/home.jsx"],
+        "impactedComponents": ["frontend/app/insights", "frontend/app/home.jsx", "frontend/app/dashboard.jsx"]
+      }
+    },
+    {
+      "id": "FR-002",
+      "title": "Resolve access from identity and membership, not role selection",
+      "statement": "As an authenticated user, I can enter only workspaces and actions authorized by my verified identity and current membership.",
+      "rationale": "Choosing a role or opening a shared link is a navigation hint, not an access grant.",
+      "priority": "must",
+      "trigger": "A user signs in or selects a workspace.",
+      "preconditions": ["The OIDC token is verified by the backend.", "Current membership and permission checks are available."],
+      "mainFlow": ["The server resolves identity.", "The server lists or verifies authorized workspaces.", "The API applies tenant and resource authorization."],
+      "postconditions": ["Unauthorized workspace data is not returned.", "Sign-out and revocation remove access."],
+      "businessRuleIds": ["BR-002"],
+      "dataRequirements": [
+        {
+          "field": "authenticated_user_id",
+          "type": "uuid",
+          "required": true,
+          "classification": "restricted",
+          "constraints": ["Derived server-side from verified identity; never trusted from a browser-supplied owner ID."]
+        },
+        {
+          "field": "tenant_membership",
+          "type": "object",
+          "required": true,
+          "classification": "confidential",
+          "constraints": ["Must be active and scoped to the requested tenant."]
+        }
+      ],
+      "acceptanceCriteria": [
+        {
+          "id": "AC-003",
+          "given": "A user lacks active membership or role for a tenant.",
+          "when": "The user requests its analytics or protected workflow.",
+          "then": "The API denies the request without exposing tenant data."
+        },
+        {
+          "id": "AC-004",
+          "given": "A user's membership or assignment is revoked.",
+          "when": "The user retries a previously permitted request.",
+          "then": "The API rechecks current authorization and denies access."
+        }
+      ],
+      "traceability": {
+        "sourceReferences": ["docs/security_model.md", "backend/app/auth", "backend/app/api/v1/analytics.py"],
+        "impactedComponents": ["backend/app/auth", "backend/app/api/v1", "frontend/app/dashboard.jsx"]
+      }
+    },
+    {
+      "id": "FR-003",
+      "title": "Serve live analytics at authorized tenant scope",
+      "statement": "As an authorized workspace stakeholder, I can view current metrics only for data visible to my current role and tenant.",
+      "rationale": "Analytics must use real authorized first-party records without crossing tenant or job-assignment boundaries.",
+      "priority": "must",
+      "trigger": "An authorized user opens or refreshes a workspace report.",
+      "preconditions": ["Identity, role, tenant, and resource visibility are validated by the backend."],
+      "mainFlow": ["The backend queries the authorized scope.", "The response includes its scope and snapshot time.", "The UI validates and presents the response."],
+      "postconditions": ["Displayed data is attributable to a tenant and time.", "No unauthorized rows or PII are exposed."],
+      "businessRuleIds": ["BR-002", "BR-003"],
+      "dataRequirements": [
+        {
+          "field": "analytics_scope",
+          "type": "enum",
+          "required": true,
+          "classification": "internal",
+          "constraints": ["Must match the current authorization scope."]
+        },
+        {
+          "field": "snapshot_at",
+          "type": "date-time",
+          "required": true,
+          "classification": "internal",
+          "constraints": ["Must represent the source query or published aggregate time."]
+        }
+      ],
+      "acceptanceCriteria": [
+        {
+          "id": "AC-005",
+          "given": "Two tenants have distinct application records.",
+          "when": "A user authorized only for tenant A loads analytics.",
+          "then": "Every total and drill-down is restricted to tenant A and reconciles to its permitted source rows."
+        },
+        {
+          "id": "AC-006",
+          "given": "The analytics API is unavailable or returns malformed data.",
+          "when": "The user opens the report.",
+          "then": "The UI shows an explicit unavailable/error state and does not substitute synthetic values."
+        }
+      ],
+      "traceability": {
+        "sourceReferences": ["docs/architecture.md", "docs/security_model.md", "backend/app/api/v1/analytics.py"],
+        "impactedComponents": ["backend/app/api/v1/analytics.py", "frontend/app/dashboard.jsx", "frontend/app/data.js"]
+      }
+    },
+    {
+      "id": "FR-004",
+      "title": "Explain and reconcile every KPI",
+      "statement": "As a decision owner, I can inspect a metric's formula, unit, cohort, time window, source, freshness, and data limitations.",
+      "rationale": "A chart without a valid denominator, event definition, or source can mislead a hiring decision.",
+      "priority": "must",
+      "trigger": "A user views, filters, or exports a metric.",
+      "preconditions": ["The metric has an approved definition and an authorized source."],
+      "mainFlow": ["The report shows its formula and filters.", "The system compares the result with a reconciliation query or quality check."],
+      "postconditions": ["Applications and distinct people are not conflated.", "Missing evidence stays unavailable, not zero."],
+      "businessRuleIds": ["BR-003"],
+      "dataRequirements": [],
+      "acceptanceCriteria": [
+        {
+          "id": "AC-007",
+          "given": "A metric has no valid denominator or source events.",
+          "when": "The metric is rendered or exported.",
+          "then": "The result is unavailable and the reason is visible; no zero or invented observation is emitted."
+        },
+        {
+          "id": "AC-008",
+          "given": "A chart and its export use the same authorized query inputs.",
+          "when": "The report is reconciled to source rows.",
+          "then": "Counts match and cohort, timezone, window, and exclusions are recorded."
+        }
+      ],
+      "traceability": {
+        "sourceReferences": ["docs/scorecard.md", "docs/analytics_product_research.md", "frontend/app/insights/catalog.json"],
+        "impactedComponents": ["frontend/app/insights", "backend/app/api/v1/analytics.py", "docs/presentation/kpi_register.csv"]
+      }
+    },
+    {
+      "id": "FR-005",
+      "title": "Keep external market indicators separate from first-party outcomes",
+      "statement": "As a public visitor or analyst, I can tell which information is a cited external market signal and which is a Talentra tenant outcome.",
+      "rationale": "A public industry index does not represent Talentra users, applications, hires, or customer data.",
+      "priority": "must",
+      "trigger": "A public or authenticated page displays external market information.",
+      "preconditions": ["The external observation has a public source, period, and documented reuse basis."],
+      "mainFlow": ["The UI shows source and as-of period.", "First-party metrics remain behind authenticated, authorized routes."],
+      "postconditions": ["External industry trends are not added to Talentra's own counts."],
+      "businessRuleIds": ["BR-001", "BR-004"],
+      "dataRequirements": [
+        {
+          "field": "external_source_reference",
+          "type": "string",
+          "required": true,
+          "classification": "public",
+          "constraints": ["Must link to the cited public report or approved provider contract."]
+        }
+      ],
+      "acceptanceCriteria": [
+        {
+          "id": "AC-009",
+          "given": "A public market index is available but Talentra first-party data is not.",
+          "when": "The homepage renders market information.",
+          "then": "It labels the index as external and does not display it as Talentra hiring volume or placement performance."
+        }
+      ],
+      "traceability": {
+        "sourceReferences": ["frontend/app/home.jsx", "frontend/app/market.json", "docs/analytics_product_research.md"],
+        "impactedComponents": ["frontend/app/home.jsx", "frontend/app/market.json"]
+      }
+    },
+    {
+      "id": "FR-006",
+      "title": "Ingest external data only under documented authorization",
+      "statement": "As a data owner, I can connect an approved external source using a documented contract, permitted field list, and server-side credentials.",
+      "rationale": "A public webpage or product feature description does not authorize scraping or access to personal candidate data.",
+      "priority": "must",
+      "trigger": "A provider integration or import is proposed.",
+      "preconditions": ["The exact provider product, data owner, lawful basis, contract, and permitted fields are approved."],
+      "mainFlow": ["The connector authenticates through a secret manager.", "Records are validated, mapped, deduplicated, and quarantined on error.", "Source and loaded counts reconcile."],
+      "postconditions": ["Every ingested record has provenance and permission scope.", "Retry is idempotent and rejected records have reasons."],
+      "businessRuleIds": ["BR-004", "BR-005"],
+      "dataRequirements": [
+        {
+          "field": "source_record_id",
+          "type": "string",
+          "required": true,
+          "classification": "confidential",
+          "constraints": ["Scoped to provider and tenant; do not assume globally unique."]
+        },
+        {
+          "field": "source_permissions",
+          "type": "object",
+          "required": true,
+          "classification": "restricted",
+          "constraints": ["Must carry approved source, permitted field, purpose, and retention boundaries."]
+        }
+      ],
+      "acceptanceCriteria": [
+        {
+          "id": "AC-010",
+          "given": "An external API product or field permission is not documented.",
+          "when": "An ingestion job is configured.",
+          "then": "The job remains disabled and no external personal data is requested or loaded."
+        },
+        {
+          "id": "AC-011",
+          "given": "A permitted batch contains accepted and invalid records.",
+          "when": "The batch is processed.",
+          "then": "Loaded plus quarantined/rejected equals source count, every rejection has a reason, and replay creates no duplicates."
+        }
+      ],
+      "traceability": {
+        "sourceReferences": ["docs/analytics_product_research.md", "docs/security_model.md", "AGENTS.md"],
+        "impactedComponents": ["future provider adapter", "private worker", "integration source mapping"]
+      }
+    }
+  ],
+  "nonFunctionalRequirements": [],
+  "businessRules": [
+    {
+      "id": "BR-001",
+      "statement": "Public/demo data, external public market data, and first-party tenant data must be explicitly distinguished.",
+      "sourceReferences": ["docs/analytics_product_research.md", "frontend/app/home.jsx"],
+      "enforcement": "api",
+      "testIds": ["AC-001", "AC-002", "AC-009"]
+    },
+    {
+      "id": "BR-002",
+      "statement": "Tenant and actor authorization is evaluated on the server for every protected request; a UI role selection or link grants no access.",
+      "sourceReferences": ["docs/security_model.md", "backend/app/api/v1/analytics.py"],
+      "enforcement": "database",
+      "testIds": ["AC-003", "AC-004", "AC-005"]
+    },
+    {
+      "id": "BR-003",
+      "statement": "Analytics must preserve actor scope, source time, denominator, application-versus-person grain, and explicit unavailable states.",
+      "sourceReferences": ["docs/scorecard.md", "docs/analytics_product_research.md"],
+      "enforcement": "api",
+      "testIds": ["AC-005", "AC-006", "AC-007", "AC-008"]
+    },
+    {
+      "id": "BR-004",
+      "statement": "External integrations require documented authorization, source attribution, field-level permission, and approved retention before ingestion.",
+      "sourceReferences": ["docs/security_model.md", "User request 2026-12-28"],
+      "enforcement": "operational",
+      "testIds": ["AC-009", "AC-010"]
+    },
+    {
+      "id": "BR-005",
+      "statement": "Ingestion is idempotent, validates records, quarantines failures with reasons, and reconciles source counts.",
+      "sourceReferences": ["Talencia Global DDD Playbook, steps 22–28"],
+      "enforcement": "worker",
+      "testIds": ["AC-011"]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "ASM-001",
+      "statement": "Synthetic data remains the only approved safe fixture until exact third-party source rights and allowed fields are documented.",
+      "validationMethod": "Product owner and privacy reviewer approve the source register and permitted field list.",
+      "owner": "Product owner and privacy reviewer (not yet named)"
+    },
+    {
+      "id": "ASM-002",
+      "statement": "The existing editorial Talentra visual identity remains the design baseline.",
+      "validationMethod": "Review a responsive prototype with the identified user roles.",
+      "owner": "Product/design owner (not yet named)"
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "Q-001",
+      "question": "Which LinkedIn or Naukri product/API contract is actually available to this team, who owns it, and which data fields and purposes are permitted?",
+      "blocking": true,
+      "owner": "Product owner and data provider"
+    },
+    {
+      "id": "Q-002",
+      "question": "Which missing hackathon KPI sections, volume targets, response-time targets, availability objectives, RPO, and RTO are authoritative?",
+      "blocking": true,
+      "owner": "Hackathon organisers and product owner"
+    },
+    {
+      "id": "Q-003",
+      "question": "What event or policy defines offer acceptance, and what is the same-job reapplication rule?",
+      "blocking": true,
+      "owner": "Hiring product owner"
+    },
+    {
+      "id": "Q-004",
+      "question": "Who are the named independent gate reviewers, privacy reviewer, and database operator?",
+      "blocking": true,
+      "owner": "Project owner"
+    }
+  ]
+}

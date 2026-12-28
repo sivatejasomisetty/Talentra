@@ -4,6 +4,10 @@ Start with the person affected by a decision. A dashboard audience is never an a
 
 ## Identify stakeholders in five steps
 
+Use the [DDD stakeholder register](ddd/stakeholder_register.csv) to record a stable
+stakeholder ID, decision, minimum data, success measure, denied case, and approval
+state for each role.
+
 1. **Trace one record.** Start with the person who creates it, the person it describes and the workspace accountable for it. A candidate owns a profile. An employer owns the application to its job. A university receives revocable visibility.
 2. **Identify the decision.** Ask who can act, who could be harmed, who supplies evidence and who can veto release. A provider owns fulfilment outcomes. A gig requester chooses the worker. Finance reconciles settled value.
 3. **Specify the least information needed.** Record the actor, workspace, purpose, time window, permitted fields, expiry and revocation conditions. Deny unknown identities and unassigned jobs. Record the negative case before coding.

@@ -1,0 +1,337 @@
+"use client";
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { Wordmark } from "./report-header";
+import { roles } from "./login/roles";
+import market from "./market.json";
+import "./home.css";
+
+const Workspace = dynamic(() => import("./dashboard"), {
+  loading: () => (
+    <main className="shell">
+      <p role="status">Opening your workspace…</p>
+    </main>
+  ),
+});
+const citation =
+  "https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8";
+const sectors = Object.keys(market);
+const months = [
+  "Nov 2025",
+  "Dec 2025",
+  "Jan 2026",
+  "Feb 2026",
+  "Mar 2026",
+  "Apr 2026",
+  "May 2026",
+  "Jun 2026",
+  "Jul 2026",
+  "Aug 2026",
+  "Sep 2026",
+  "Oct 2026",
+  "Nov 2026",
+];
+const n = (value) => value.toLocaleString("en-US");
+const delta = (key) => (market[key][12] / market[key][0] - 1) * 100;
+const change = (key) =>
+  delta(key).toLocaleString("en-US", {
+    signDisplay: "exceptZero",
+    maximumFractionDigits: 1,
+  }) + "%";
+const groups = [
+  ["Find work", ["candidate", "student", "gig_worker"]],
+  [
+    "Hire & place",
+    ["recruiter", "employer_admin", "consultant", "placement_officer"],
+  ],
+  [
+    "Manage access & billing",
+    ["tenant_admin", "billing_admin", "platform_admin"],
+  ],
+];
+
+function Pulse({ sector, choose, month, pick }) {
+  const series = market[sector];
+  const limit = Math.ceil(Math.max(...series) / 100) * 100;
+  return (
+    <section
+      id="market"
+      className="marketPulse"
+      aria-label="India hiring activity"
+    >
+      <div className="pulseTop">
+        <span>India · Hiring activity</span>
+        <select
+          aria-label="Industry"
+          value={sector}
+          onChange={(e) => choose(e.target.value)}
+        >
+          {sectors.map((key) => (
+            <option key={key}>{key}</option>
+          ))}
+        </select>
+      </div>
+      <div className="marketReadout" aria-live="polite">
+        <strong>{n(series[month])}</strong>
+        <span>
+          {months[month]}
+          <br />
+          Index points
+        </span>
+      </div>
+      <div className="marketBars" role="group" aria-label="Monthly index">
+        {series.map((value, i) => (
+          <button
+            key={i}
+            aria-pressed={i === month}
+            aria-label={months[i] + ", " + n(value) + " index points"}
+            onClick={() => pick(i)}
+            onFocus={() => pick(i)}
+            onPointerMove={(e) => {
+              if (e.pointerType === "mouse" && (e.movementX || e.movementY))
+                pick(i);
+            }}
+          >
+            <span style={{ height: (100 * value) / limit + "%" }} />
+          </button>
+        ))}
+      </div>
+      <div className="marketAxis">
+        <span>Nov ’25</span>
+        <span>May ’26</span>
+        <span>Nov ’26</span>
+      </div>
+      <div className="marketFoot">
+        <a href={citation} target="_blank" rel="noreferrer">
+          Naukri JobSpeak ↗
+        </a>
+        <span>
+          Nov ’26 vs Nov ’25 <b>{change(sector)}</b>
+        </span>
+      </div>
+    </section>
+  );
+}
+
+function Directory() {
+  return (
+    <nav aria-label="Workspaces" id="workspaces" className="homeDirectory">
+      {groups.map(([label, keys]) => (
+        <div key={label}>
+          <h3>{label}</h3>
+          {keys.map((key) => {
+            const [, name, desc] = roles.find(([id]) => id === key);
+            return (
+              <a key={key} aria-label={name} href={"/login#join?role=" + key}>
+                <strong>
+                  {name} <span aria-hidden="true">↗</span>
+                </strong>
+                <span>{desc}</span>
+              </a>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function Industries({ sector, choose }) {
+  const ranking = [...sectors].sort((a, b) => delta(b) - delta(a));
+  const scale = Math.max(...ranking.map((k) => Math.abs(delta(k))));
+  return (
+    <section
+      id="industries"
+      className="industrySection"
+      aria-label="Industry comparison"
+    >
+      <div>
+        <div className="kicker">India / November 2026</div>
+        <h2>
+          Hiring by <em>industry.</em>
+        </h2>
+        <p>
+          Compare each industry with the same month last year. Select a row to
+          explore its monthly history above.
+        </p>
+        <details>
+          <summary>How to read the index</summary>
+          <p>
+            Naukri combines job postings and recruiter searches. July 2008 is
+            the base of 1,000. These points measure activity. They cannot tell
+            us how many people applied or were hired.
+          </p>
+          <p>
+            We calculate change from November’s monthly values. The report’s
+            headline combines October and November. Categories have been
+            shortened for display.
+          </p>
+          <a href={citation} target="_blank" rel="noreferrer">
+            Read the source table · page 8 ↗
+          </a>
+        </details>
+      </div>
+      <div className="industryRows">
+        <div className="industryHead">
+          <span>Industry</span>
+          <span>Yearly change</span>
+          <span>Nov ’26</span>
+        </div>
+        {ranking.map((k) => (
+          <button
+            key={k}
+            aria-pressed={sector === k}
+            onClick={() => {
+              choose(k);
+              document
+                .getElementById("market")
+                .querySelector("select")
+                .focus({ preventScroll: true });
+              document
+                .getElementById("market")
+                .scrollIntoView({ block: "center" });
+            }}
+          >
+            <span>{k}</span>
+            <span className="industryTrack" aria-hidden="true">
+              <i
+                style={{
+                  width: (Math.abs(delta(k)) * 50) / scale + "%",
+                  [delta(k) < 0 ? "right" : "left"]: "50%",
+                  background: delta(k) < 0 ? "#d95022" : "#5146cf",
+                }}
+              />
+            </span>
+            <b>{change(k)}</b>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export default function Home({ connected }) {
+  const [workspace, open] = useState(false);
+  const [sector, setSector] = useState("Software");
+  const [month, pick] = useState(12);
+  function choose(key) {
+    setSector(key);
+    pick(12);
+  }
+  useEffect(() => {
+    // Existing provider return URLs and shared report links both use the root.
+    // Stay mounted when the provider callback clears its fragment.
+    if (
+      connected &&
+      (/[&#](code|error)=/.test(location.hash) ||
+        /^#[a-z]+\?workspace=/.test(location.hash))
+    ) {
+      open(true);
+    } else if (
+      !connected &&
+      ["days", "source", "status", "month"].some((k) =>
+        new URLSearchParams(location.search).has(k),
+      )
+    ) {
+      const legacy = new URLSearchParams(location.search);
+      const params = new URLSearchParams();
+      for (const key of ["days", "source", "status", "month"])
+        if (legacy.has(key)) params.set(key, legacy.get(key));
+      location.replace("/simulation?" + params);
+    }
+  }, [connected]);
+  if (workspace) return <Workspace />;
+  return (
+    <main className="shell home">
+      <header className="topbar">
+        <Wordmark />
+        <nav aria-label="Main">
+          <a href="#workspaces">Workspaces</a>
+          <a href="#industries">Market trends</a>
+          <a href="#tour">Product tour</a>
+        </nav>
+        <a className="homeSign" href="/login">
+          {connected ? "Sign in" : "Try a workspace"} ↗
+        </a>
+      </header>
+      <div className="homeHero">
+        <section>
+          <div className="kicker">
+            <i /> Talentra / Hiring &amp; careers
+          </div>
+          <h1>
+            Find work.
+            <br />
+            <em>Find talent.</em>
+          </h1>
+          <p>
+            Track applications, hire for your team or manage campus placements.
+          </p>
+          <div className="homeActions">
+            <a className="primaryHome" href="/login">
+              {connected ? "Sign in to Talentra" : "Explore demo roles"}{" "}
+              <span>→</span>
+            </a>
+            <a href="#workspaces">Choose your role</a>
+          </div>
+          <small>
+            {connected
+              ? "Your organisation verifies your access."
+              : "Public demo · Sample workspaces only"}
+          </small>
+        </section>
+        <Pulse sector={sector} choose={choose} month={month} pick={pick} />
+      </div>
+      <div className="directoryTitle">
+        <h2>
+          Your <em>workspace.</em>
+        </h2>
+        <p>
+          {connected
+            ? "Choose a starting view. Your account determines what you can access."
+            : "Choose a role to explore a sample workspace."}
+        </p>
+      </div>
+      <Directory />
+      <Industries sector={sector} choose={choose} />
+      <aside className="careerSignal">
+        <div>
+          <div className="kicker">LinkedIn / India</div>
+          <strong>+55%</strong>
+        </div>
+        <div>
+          <h3>Entry-level hiring for AI engineers</h3>
+          <p>
+            LinkedIn reported this year-over-year increase for India in its
+            October 2026 research. This tracks hiring in one occupation,
+            separate from Naukri’s industry index.
+          </p>
+        </div>
+        <a
+          href="https://news.linkedin.com/2026/linkedin-data-shows-where-opportunity-is-emerging-as-work-changes"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Read the research ↗
+        </a>
+      </aside>
+      <footer id="tour">
+        <h2>
+          Product <em>tour.</em>
+        </h2>
+        <div>
+          <h3>Sample analytics</h3>
+          <a href="/simulation">Hiring overview</a>
+          <a href="/studio">Job categories</a>
+          <a href="/insights">KPI explorer</a>
+        </div>
+        <div>
+          <h3>Engineering</h3>
+          <a href="/benchmark">Synthetic benchmark</a>
+          <a href="/evidence">Evidence &amp; scorecard</a>
+          <a href="/studio?view=schema">Schema explorer</a>
+        </div>
+      </footer>
+    </main>
+  );
+}

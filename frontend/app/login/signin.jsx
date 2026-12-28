@@ -23,14 +23,16 @@ export default function Login({ demo = false, start, ready, message }) {
     ([k]) => k === role,
   );
   useEffect(() => {
-    if (!demo) {
-      if (location.hash.startsWith("#join?")) {
-        const role = new URLSearchParams(location.hash.slice(6)).get("role");
-        if (roles.some(([key]) => key === role && key !== "platform_admin"))
-          choose(role);
-      }
-      return;
+    if (location.hash.startsWith("#join?")) {
+      const params = new URLSearchParams(location.hash.slice(6));
+      const role = params.get("role");
+      if (
+        roles.some(([key]) => key === role) &&
+        !(role === "platform_admin" && params.has("workspace"))
+      )
+        choose(role);
     }
+    if (!demo) return;
     fetch("/login/test-session", { cache: "no-store" })
       .then((r) => r.json())
       .then((c) => lock(c.enabled === true))
@@ -102,7 +104,7 @@ export default function Login({ demo = false, start, ready, message }) {
             Sign out
           </button>
         ) : (
-          <a href="/studio">Explore job categories ↗</a>
+          <a href="/#industries">Market trends ↗</a>
         )}
       </header>
       {active && demo && ["placement_officer", "student"].includes(role) ? (
@@ -162,7 +164,15 @@ export default function Login({ demo = false, start, ready, message }) {
           <section>
             <div className="kicker">01 / Choose your role</div>
             <h1>
-              Welcome <em>back.</em>
+              {demo ? (
+                <>
+                  Explore <em>Talentra.</em>
+                </>
+              ) : (
+                <>
+                  Welcome <em>back.</em>
+                </>
+              )}
             </h1>
             <div
               className="roleList"

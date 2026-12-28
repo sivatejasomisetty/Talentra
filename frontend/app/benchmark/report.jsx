@@ -132,13 +132,13 @@ function Report({ data }) {
     <>
       <div className="dataset">
         <span>{data.simulated ? "Illustrative hiring data · 12 months" : "Measured PostgreSQL load test · uniform seed"}</span>
-        <a href={data.simulated ? "/benchmark" : "/"}>{data.simulated ? "View database benchmark →" : "Explore hiring simulation →"}</a>
+        <a href={data.simulated ? "/benchmark" : "/simulation"}>{data.simulated ? "View database benchmark →" : "Explore hiring simulation →"}</a>
       </div>
       <div className="tools">
         <h1>
           Hiring <em>pulse.</em>
         </h1>
-        <Share path={(data.simulated ? "/" : "/benchmark") + (params.size ? "?" + params : "")} />
+        <Share path={(data.simulated ? "/simulation" : "/benchmark") + (params.size ? "?" + params : "")} />
         <select
           aria-label="Submission dates"
           value={days}
@@ -368,7 +368,7 @@ export default function Benchmark({ simulate = false }) {
       {!simulate && <nav className="tools checks" aria-label="Benchmark evidence">
         <span className="kicker">Technical checks</span>
         {["Integrity","Performance"].map(tab=><button key={tab} className="secondary" aria-pressed={view===tab} onClick={()=>select(view===tab?"Overview":tab)}>{tab}</button>)}
-        <a href="/">Back to hiring →</a>
+        <a href="/simulation">Back to simulation →</a>
       </nav>}
       <div hidden={view !== "Overview"}>
         <Report data={simulate ? demo : snapshot} />

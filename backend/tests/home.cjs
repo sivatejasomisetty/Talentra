@@ -1,0 +1,123 @@
+// TC-ENTRY, TC-MKT and TC-DEMO. Run against both deployment modes.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const path = require("node:path");
+const os = require("node:os");
+const origin = process.env.TEST_ORIGIN;
+const privateSite = process.env.TEST_PRIVATE === "1";
+async function run() {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 1024 },
+    });
+    page.setDefaultTimeout(10000);
+    const unexpected = [];
+    // This journey checks an unavailable provider. hiring.cjs exercises a
+    // successful callback, membership selection and the authenticated API.
+    if (privateSite)
+      await page.route("**/auth/browser", (route) =>
+        route.fulfill({ status: 503 }),
+      );
+    page.on("pageerror", (e) => unexpected.push(e.message));
+    page.on("request", (request) => {
+      const u = new URL(request.url());
+      if (u.origin !== origin || u.pathname.startsWith("/api/"))
+        unexpected.push(u.pathname);
+    });
+    await page.goto(origin, { waitUntil: "networkidle" });
+    const chart = page.getByRole("region", { name: "India hiring activity" });
+    await chart.getByText("3,091", { exact: true }).waitFor();
+    await page.screenshot({
+      path: path.join(os.tmpdir(), "talentra-home.png"),
+    });
+    await chart.getByLabel("Industry").selectOption("Hardware");
+    await chart.getByText("489", { exact: true }).waitFor();
+    assert.match(await chart.innerText(), /24\.4%/);
+    const bars = chart
+      .getByRole("group", { name: "Monthly index" })
+      .getByRole("button");
+    assert.equal(await bars.count(), 13);
+    await bars.first().focus();
+    await page.keyboard.press("Enter");
+    await chart.getByText("647", { exact: true }).waitFor();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Space");
+    await chart.getByText("689", { exact: true }).waitFor();
+    await page.getByRole("button", { name: /Consumer durables/ }).click();
+    await chart.getByText("1,069", { exact: true }).waitFor();
+    assert.equal(
+      await chart
+        .getByLabel("Industry")
+        .evaluate((el) => el === document.activeElement),
+      true,
+    );
+    assert.match(await chart.innerText(), /\+13\.7%/);
+    for (const width of [320, 360, 390, 768, 1050, 1440]) {
+      await page.setViewportSize({ width, height: 930 });
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        width,
+      );
+      if (width === 390)
+        await page.screenshot({
+          path: path.join(os.tmpdir(), "talentra-home-phone.png"),
+        });
+    }
+    const paths = page
+      .getByRole("navigation", { name: "Workspaces" })
+      .getByRole("link");
+    assert.equal(await paths.count(), 10);
+    assert.doesNotMatch(
+      await page.locator("main").innerText(),
+      /3,100,000|3\.1M|NaN|Infinity/,
+    );
+    assert.deepEqual(unexpected, []);
+    for (let i = 0; i < 10; i++) {
+      const link = paths.nth(i);
+      const name = await link.getAttribute("aria-label");
+      await link.click();
+      await page
+        .getByRole("button", { name, exact: true })
+        .and(page.locator('[aria-pressed="true"]'))
+        .waitFor();
+      await page
+        .getByText(privateSite ? "Workspace sign-in" : "Synthetic demo", {
+          exact: true,
+        })
+        .waitFor();
+      if (privateSite) {
+        await page.getByText(/Sign-in unavailable/).waitFor();
+        assert.equal(await page.locator(".enter").isDisabled(), true);
+        assert.equal(await page.locator(".feature").count(), 0);
+      }
+      await page.locator(".wordmark").click();
+      await chart.waitFor();
+    }
+    if (!privateSite) {
+      await page.locator('a[href="/simulation"]').first().click();
+      await page.getByText("Hiring simulation", { exact: true }).waitFor();
+      await page.getByText("View database benchmark", { exact: false }).click();
+      await page.getByText("Synthetic benchmark", { exact: true }).waitFor();
+      await page.goto(origin + "/?days=30&unknown=ignore");
+      await page.waitForURL(origin + "/simulation?days=30");
+      await page.waitForFunction(
+        () =>
+          document.querySelector('[aria-label="Submission dates"]')?.value ===
+          "30",
+      );
+    }
+    assert.deepEqual(unexpected, []);
+    assert.equal(await page.locator("main").count(), 1);
+    console.log(
+      "Market, ten role entry points and home layouts passed",
+      privateSite ? "private" : "public",
+    );
+  } finally {
+    await browser.close();
+  }
+}
+run().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

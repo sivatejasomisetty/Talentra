@@ -141,3 +141,9 @@ Provider snapshots replace per-assignment amounts. Duplicate events cannot add e
 V030 applies the documented India prefix rule independently to login and contact numbers. An existing contact with no country stays unknown. The editor requires an active country for new values. It never guesses the prefix from a person's address. The personal contact workflow uses a row version and stable ID to reject both a stale replacement and an edit from before a deletion and recreation. The person can remove a primary contact without changing sign-in details. Only the operation name goes into the personal activity record alongside actor and profile IDs.
 
 The current hiring API allows one application per person and job. It treats a prior submission as existing after withdrawal or rejection. The schema has an attempt number and a partial uniqueness constraint for active applications. No cooldown duration was supplied. Reopening a position under a new job ID remains independent. Changing the same-job rule requires a product decision.
+
+## ADR-022 — Separate national indicators, workspace outcomes and demonstrations
+
+REQ-MKT, REQ-ENTRY, REQ-SCOPE and REQ-DEMO in the [delivery plan](lifecycle_plan.md) govern the entry journey. Published Indian industry activity gives visitors evidence they can inspect without company access. The editor checks the dated extract against its source PDF. No browser needs a publisher account or database credentials. A static edition trades automatic freshness for reproducible source figures. Display the period and link to the publisher.
+
+Keep the existing root identity callback and shared report URLs. A role link selects a starting view, while the API still verifies the identity and workspace. The simulation has a dedicated route. Legacy filtered public links redirect there using only recognized filter names. Separate the measured benchmark so the volume of database test rows cannot imply customer adoption.

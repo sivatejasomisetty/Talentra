@@ -1,0 +1,461 @@
+.home {
+  --rule: 1px solid #c3c0b6;
+  --accent: #493ec4;
+  font-size: 16px;
+  color: #191815;
+  padding-bottom: 0;
+}
+.home a {
+  color: inherit;
+  text-decoration: none;
+}
+.home a:hover,
+.home summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.home .topbar {
+  min-height: 90px;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.home .topbar nav,
+.homeActions,
+.pulseTop,
+.marketFoot,
+.marketAxis,
+.directoryTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.home .topbar nav {
+  gap: clamp(18px, 3.5vw, 54px);
+  font-size: 15px;
+}
+.home .homeSign {
+  border: 1px solid #363531;
+  padding: 10px 18px;
+  border-radius: 5px;
+  font-size: 15px;
+}
+.homeHero,
+.industrySection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  gap: 5vw;
+  align-items: center;
+  padding: clamp(46px, 5.4vw, 88px) 0;
+  border-bottom: 1px solid #272721;
+}
+.home .kicker i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  background: #fb592a;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.home h1 {
+  font-size: clamp(68px, 7.5vw, 114px);
+  margin: 26px 0 21px;
+  line-height: 0.95;
+  letter-spacing: -0.065em;
+}
+.home p {
+  color: #55524c;
+  max-width: 44ch;
+  margin: 0;
+  line-height: 1.55;
+}
+.homeHero p {
+  font-size: clamp(17px, 1.35vw, 21px);
+  max-width: 39ch;
+}
+.homeActions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin: 31px 0 14px;
+  font-size: 15px;
+  gap: 18px 26px;
+}
+.home .primaryHome {
+  padding: 15px 22px;
+  color: white;
+  background: #201f1c;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  border-radius: 5px;
+}
+.home .primaryHome span {
+  font-size: 22px;
+  line-height: 1;
+}
+.home .primaryHome:hover,
+.home .homeSign:hover {
+  background: var(--accent);
+  color: white;
+  text-decoration: none;
+  border-color: var(--accent);
+}
+.homeActions a + a {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.home small {
+  color: #615d58;
+  font-size: 13px;
+}
+.marketPulse {
+  background: #4236bb;
+  color: #fff;
+  padding: clamp(24px, 2.5vw, 38px);
+  border-radius: 10px;
+  min-width: 0;
+}
+.pulseTop > span,
+.marketAxis,
+.industryHead {
+  font: 600 12px monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.pulseTop select {
+  color: white;
+  border: 1px solid #a8a1ea;
+  background: transparent;
+  font: 15px Arial;
+  border-radius: 4px;
+  padding: 9px;
+  max-width: 49%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.pulseTop option {
+  color: black;
+  background: white;
+}
+.home .marketPulse :focus-visible {
+  outline: 2px solid #ffdc98;
+  outline-offset: 3px;
+}
+.marketReadout {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  margin: 24px 0;
+}
+.marketReadout strong {
+  font: normal clamp(60px, 5.5vw, 84px)/1 Arial;
+  letter-spacing: -0.065em;
+}
+.marketReadout span {
+  font-size: 14px;
+  color: #edeaff;
+}
+.marketBars {
+  display: flex;
+  height: clamp(140px, 13vw, 206px);
+  gap: clamp(4px, 0.55vw, 10px);
+  align-items: end;
+  background: repeating-linear-gradient(
+    to top,
+    #ffffff29 0 1px,
+    transparent 1px 25%
+  );
+  border-bottom: 1px solid #d8d3ff;
+}
+.marketBars button {
+  border: 0;
+  background: none;
+  flex: 1;
+  display: flex;
+  align-items: end;
+  height: 100%;
+  padding: 0;
+}
+.marketBars button span {
+  width: 100%;
+  background: #bbb4ff;
+  border-radius: 3px 3px 0 0;
+}
+.marketBars button[aria-pressed="true"] span {
+  background: #ffac73;
+}
+.marketAxis {
+  margin-top: 12px;
+  color: #e0dcff;
+  font-size: 11px;
+}
+.marketFoot {
+  font-size: 13px;
+  flex-wrap: wrap;
+  margin-top: 27px;
+  gap: 6px 12px;
+}
+.marketFoot b {
+  font-size: 15px;
+  margin-left: 5px;
+  color: #ffce9e;
+}
+.home h2 {
+  font: normal clamp(40px, 4.3vw, 70px)/1.1 Georgia;
+  letter-spacing: -0.055em;
+  margin: 0;
+}
+.directoryTitle {
+  margin: 52px 0 36px;
+}
+.directoryTitle p {
+  max-width: 35ch;
+}
+.homeDirectory,
+.home footer {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4vw;
+}
+.homeDirectory {
+  padding: 0 0 48px;
+  border-bottom: var(--rule);
+  scroll-margin-top: 24px;
+}
+.home h3 {
+  margin: 0 0 18px;
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.homeDirectory a {
+  border-top: var(--rule);
+  display: grid;
+  gap: 3px;
+  padding: 13px 2px;
+  align-content: start;
+}
+.homeDirectory a:hover {
+  color: var(--accent);
+  text-decoration: none;
+  background: #eeeafc;
+}
+.homeDirectory a > span {
+  font-size: 14px;
+  color: #5c5955;
+}
+.homeDirectory strong {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 500;
+  font-size: 17px;
+}
+.homeDirectory strong span {
+  color: var(--accent);
+}
+.industrySection {
+  border: 0;
+}
+.industrySection h2 {
+  margin: 16px 0 20px;
+}
+.industrySection details {
+  margin-top: 20px;
+}
+.industrySection details p {
+  margin: 12px 0;
+  font-size: 15px;
+}
+.industrySection summary,
+.industrySection details a {
+  color: var(--accent);
+}
+.industryRows button,
+.industryHead {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(70px, 1.2fr) 64px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 13px 8px;
+  background: none;
+  border: 0;
+  text-align: left;
+  color: inherit;
+}
+.industryRows button {
+  border-top: var(--rule);
+  font-size: 15px;
+  font-family: Arial;
+}
+.industryHead span:nth-child(2) {
+  text-align: center;
+}
+.industryRows b,
+.industryHead span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.industryRows button:is(:hover, [aria-pressed="true"]) {
+  background: #eae7f8;
+}
+.industryTrack {
+  background: linear-gradient(
+    to right,
+    transparent calc(50% - 0.5px),
+    #9b978f calc(50% - 0.5px) calc(50% + 0.5px),
+    transparent 50%
+  );
+  position: relative;
+  height: 24px;
+}
+.industryTrack i {
+  position: absolute;
+  top: 6px;
+  height: 12px;
+}
+.careerSignal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  background: #e9e6fa;
+  padding: 3vw;
+}
+.careerSignal strong {
+  font: normal 62px/1.2 Georgia;
+  letter-spacing: -0.055em;
+  color: var(--accent);
+}
+.careerSignal p {
+  max-width: 62ch;
+}
+.careerSignal h3 {
+  margin: 0 0 6px;
+}
+.careerSignal a {
+  white-space: nowrap;
+  color: var(--accent);
+}
+.home footer {
+  margin: 60px 0 0;
+  padding: 40px 0 60px;
+  border-top: 1px solid #222;
+}
+.home footer a {
+  display: table;
+  line-height: 2.1;
+}
+@media (max-width: 960px) {
+  .homeHero,
+  .industrySection {
+    gap: 28px;
+  }
+  .home h1 {
+    font-size: clamp(56px, 7.3vw, 70px);
+  }
+  .homeActions {
+    gap: 14px;
+  }
+  .home .primaryHome {
+    padding: 13px;
+    gap: 9px;
+  }
+  .careerSignal {
+    flex-wrap: wrap;
+  }
+  .homeDirectory {
+    gap: 24px;
+  }
+}
+@media (max-width: 760px) {
+  .home .topbar {
+    gap: 16px 8px;
+    padding: 19px 0;
+  }
+  .home .topbar nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    font-size: 14px;
+    gap: 6px;
+  }
+  .home .homeSign {
+    padding: 9px 12px;
+    font-size: 14px;
+  }
+  .homeHero,
+  .industrySection,
+  .homeDirectory,
+  .home footer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding: 36px 0;
+  }
+  .home h1 {
+    font-size: clamp(55px, 14.7vw, 90px);
+    margin: 20px 0;
+  }
+  .home p {
+    font-size: 16px;
+  }
+  .directoryTitle {
+    margin: 36px 0 0;
+    align-items: start;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .marketPulse,
+  .careerSignal {
+    padding: 20px;
+  }
+  .marketReadout strong {
+    font-size: 58px;
+  }
+  .marketFoot {
+    margin-top: 18px;
+  }
+  .pulseTop {
+    gap: 6px;
+  }
+  .homeActions {
+    margin-top: 24px;
+    font-size: 14px;
+  }
+  .industryHead {
+    font-size: 10px;
+  }
+  .industryRows button,
+  .industryHead {
+    padding: 11px 3px;
+    grid-template-columns: minmax(110px, 1fr) minmax(65px, 1fr) 55px;
+    gap: 6px;
+  }
+  .industryRows button {
+    font-size: 14px;
+  }
+  .home footer {
+    margin-top: 38px;
+  }
+}
+@media (max-width: 390px) {
+  .home .wordmark {
+    font-size: 23px;
+  }
+  .home .topbar nav,
+  .home .homeSign {
+    font-size: 13px;
+  }
+  .home .homeSign {
+    padding: 8px;
+  }
+  .homeActions {
+    font-size: 13px;
+  }
+  .pulseTop > span {
+    font-size: 10px;
+  }
+  .marketAxis {
+    gap: 4px;
+  }
+}

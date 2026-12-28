@@ -41,7 +41,8 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 
 ### Security and workflows
 
-- [ ] Map the 12 recorded local QA steps on talentra_restore_qa through V026 to assertions. The capture records execution, including audit, RLS, gig, campus and application mart scripts. Confirm actual runtime roles and cover any missing denials for cross-tenant access, unassigned recruiters, profile creation, blocking, consultant engagement and university grants.
+- [x] [Map the twelve historical V026 steps](qa_evidence.md) to setup, observations and assertions. The capture alone cannot prove current runtime access.
+- [ ] Confirm actual runtime roles and cover any missing denials for cross-tenant access, unassigned recruiters, profile creation, blocking, consultant engagement and university grants.
 - [ ] Verify gig function execution, restricted error logs, global audit visibility and append-only permissions as the runtime role. Capture independent concurrent sessions for gig capacity and overlap, wallet retries, subscription overlap and device limits.
 - [ ] Verify V030 country and contact constraints, owner-only edits, verification resets and concurrent creation on an approved disposable database. [Rollout](gate_review.md#private-phone-rollout).
 - [ ] Confirm the reapplication policy with the product owner. The current API refuses another submission to the same job after withdrawal or rejection. No cooldown period has been agreed.

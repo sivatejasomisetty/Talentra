@@ -93,7 +93,7 @@ def serve(build, env):
 
 
 def verify_public(port):
-    for path in ("/", "/benchmark", "/evidence", "/insights", "/studio", "/login"):
+    for path in ("/", "/simulation", "/benchmark", "/evidence", "/insights", "/studio", "/login"):
         if get(port, path)[0] != 200:
             raise RuntimeError(f"Public page failed at {path}")
     status, config = get(port, "/auth/browser")
@@ -145,6 +145,8 @@ def build_and_test(env, private):
         run("node", NEXT, "build", "--webpack", cwd=build, env=config)
         verify_routes(build, private)
         with serve(build, config) as port:
+            run("node", API / "tests/home.cjs", env={**env, "TEST_ORIGIN": f"http://{HOST}:{port}",
+                                                     "TEST_PRIVATE": "1" if private else "0"})
             if private:
                 run("node", API / "tests/hiring.cjs", env={**env, "TALENTRA_TEST_PORT": str(port)})
             else:

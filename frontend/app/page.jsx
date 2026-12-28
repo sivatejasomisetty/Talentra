@@ -1,9 +1,4 @@
-import Dashboard from "./dashboard";
-import Benchmark from "./benchmark/report";
+import Home from "./home";
 export default function Page() {
-  return process.env.TALENTRA_API_ORIGIN ? (
-    <Dashboard authenticatedOnly />
-  ) : (
-    <Benchmark simulate />
-  );
+  return <Home connected={Boolean(process.env.TALENTRA_API_ORIGIN)} />;
 }

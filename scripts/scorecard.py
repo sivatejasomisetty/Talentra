@@ -128,6 +128,10 @@ def stakeholder_guide(data):
 
 
 def scorecard(data):
+    sectors = json.loads((ROOT / "frontend/app/market.json").read_text(encoding="utf8"))
+    if len(sectors) != 8 or any(len(row) != 13 or any(type(n) is not int or n <= 0 for n in row)
+                                for row in sectors.values()):
+        raise ValueError("Review market coverage before publishing")
     from collections import Counter
     from datetime import datetime
     from math import isfinite
@@ -166,7 +170,18 @@ def scorecard(data):
         "",
         "[Stakeholder guide](stakeholders.md) · [Captured aggregates](../frontend/app/benchmark/results.json) · [Planning register](presentation/kpi_register.csv) · [Verification procedure](gate_review.md)",
         "",
-        "## What the evidence supports",
+        "[Lifecycle plan](lifecycle_plan.md) · [Historical QA assessment](qa_evidence.md)",
+        "",
+        "## Public market indicators",
+        "",
+        "The [homepage extract](../frontend/app/market.json) contains monthly index points from [Naukri JobSpeak, November 2026, page 8](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Compare each industry with itself. The publisher's combined October–November headline has a different denominator.",
+        "",
+        "| Industry | Nov 2025 | Nov 2026 | Annual change |",
+        "| --- | ---: | ---: | ---: |",
+        *(f"| {key} | {row[0]:,} | {row[-1]:,} | {row[-1]/row[0]-1:+.1%} |"
+          for key, row in sorted(sectors.items(), key=lambda item: item[1][-1]/item[1][0], reverse=True)),
+        "",
+        "## Synthetic PostgreSQL benchmark",
         "",
         "| Measure | Observed | Reference | Interpretation |",
         "| --- | ---: | ---: | --- |",

@@ -233,7 +233,7 @@ Some tests use the demo IDs and are not designed to run after a large benchmark 
 
 Follow the [Vercel deployment guide](docs/vercel_deployment.md) to publish the Next.js dashboard separately from ChartDB.
 
-Next.js serves the measured synthetic PostgreSQL report directly at /benchmark. The homepage uses a simulation when no workspace API is configured. The 22 December snapshot contains 3,100,000 applications, 100,000 jobs and 1,000,000 profiles. See frontend/README.md for the release workflow.
+Start at `/` for the role directory and published Indian hiring trends. `/login` offers a labelled demonstration on public builds or organisation sign-in on API-backed builds. `/simulation` hosts the illustrative hiring report. `/benchmark` holds the measured synthetic PostgreSQL snapshot from 22 December with 3,100,000 applications, 100,000 jobs and 1,000,000 profiles. See the [46-step lifecycle plan](docs/lifecycle_plan.md) for market sources, requirements, tests and open gates, and [frontend setup](frontend/README.md) for the release workflow.
 
 
 See the [analytics research and metric definitions](docs/analytics_product_research.md), [local import monitoring guide](docs/team_access.md) and [reusable website design prompt](docs/website_design_prompt.md). The source comparison uses the current joined status in each submission cohort. The scale generator correlates status with source, so its source rankings are unsuitable as business evidence.

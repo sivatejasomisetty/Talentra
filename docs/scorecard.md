@@ -4,7 +4,24 @@
 
 [Stakeholder guide](stakeholders.md) · [Captured aggregates](../frontend/app/benchmark/results.json) · [Planning register](presentation/kpi_register.csv) · [Verification procedure](gate_review.md)
 
-## What the evidence supports
+[Lifecycle plan](lifecycle_plan.md) · [Historical QA assessment](qa_evidence.md)
+
+## Public market indicators
+
+The [homepage extract](../frontend/app/market.json) contains monthly index points from [Naukri JobSpeak, November 2026, page 8](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Compare each industry with itself. The publisher's combined October–November headline has a different denominator.
+
+| Industry | Nov 2025 | Nov 2026 | Annual change |
+| --- | ---: | ---: | ---: |
+| Consumer durables | 940 | 1,069 | +13.7% |
+| Automotive | 1,306 | 1,303 | -0.2% |
+| Banking and finance | 3,535 | 3,315 | -6.2% |
+| Healthcare | 7,164 | 6,364 | -11.2% |
+| Software | 3,565 | 3,091 | -13.3% |
+| Hardware | 647 | 489 | -24.4% |
+| Hospitality and travel | 2,268 | 1,681 | -25.9% |
+| Education | 5,973 | 3,855 | -35.5% |
+
+## Synthetic PostgreSQL benchmark
 
 | Measure | Observed | Reference | Interpretation |
 | --- | ---: | ---: | --- |

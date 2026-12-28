@@ -11,7 +11,7 @@ import { hiring, roles } from "./login/roles";
 import Categories from "./studio/categories";
 import { Mix, Share } from "./visuals";
 import { useState, useEffect } from "react";
-import { previewData, validateOverview } from "./data";
+import { validateOverview } from "./data";
 const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const colors = [
   "#5c55e8",
@@ -502,11 +502,11 @@ function Reports({ data, user }) {
     </>
   );
 }
-export default function Dashboard({ authenticatedOnly = false }) {
+export default function Dashboard() {
   const [candidateScope, openScope] = useState("");
   const [intent, setIntent] = useState("");
   const [workspace, chooseWorkspace] = useState("");
-  const [data, show] = useState(authenticatedOnly ? null : previewData),
+  const [data, show] = useState(null),
     [message, say] = useState(""),
     [manager, configure] = useState(null),
     [user, signIn] = useState(null),
@@ -520,10 +520,7 @@ export default function Dashboard({ authenticatedOnly = false }) {
       const response = await fetch("/auth/browser", { cache: "no-store" });
       if (!response.ok) throw Error();
       const config = await response.json();
-      if (!config.client_id) {
-        if (callback || authenticatedOnly) throw Error();
-        return;
-      }
+      if (!config.client_id) throw Error();
       const oidc = await import("oidc-client-ts");
       if (disposed) return;
       const auth = new oidc.UserManager({
@@ -627,7 +624,7 @@ export default function Dashboard({ authenticatedOnly = false }) {
       loading(false);
     }
   }
-  if (authenticatedOnly && !user)
+  if (!user)
     return (
       <Login
         ready={!!manager}
@@ -680,10 +677,8 @@ export default function Dashboard({ authenticatedOnly = false }) {
           talentra
         </a>
         {data && (
-          <span className="report-badge demo">
-            {data === previewData
-              ? "Synthetic preview"
-              : new Date(data.snapshot_at).toLocaleString()}
+          <span className="report-badge">
+            Workspace · {new Date(data.snapshot_at).toLocaleString()}
           </span>
         )}
         {user && (
@@ -840,13 +835,6 @@ export default function Dashboard({ authenticatedOnly = false }) {
         ) : (
           <Reports key={data.tenant_id} data={data} user={user} />
         ))}
-      {data === previewData && (
-        <footer className="tools">
-          <a href="/benchmark" className="secondary">
-            Open benchmark report ↗
-          </a>
-        </footer>
-      )}
     </main>
   );
 }

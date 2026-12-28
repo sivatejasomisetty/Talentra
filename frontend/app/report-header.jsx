@@ -1,10 +1,10 @@
 const sections = [
-  ["Overview", "/"],
+  ["Overview", "/simulation"],
   ["Analytics", "/insights"],
   ["Job categories", "/studio"],
   ["Schema explorer", "/studio?view=schema"],
   ["PostgreSQL", "/evidence"],
-  ["Sign in", "/login"],
+  ["Workspaces", "/login"],
 ];
 
 export default function ReportHeader({ view, select, simulate, at, schemaVersion }) {

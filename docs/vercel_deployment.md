@@ -1,6 +1,6 @@
 # Deploy Talentra on Vercel
 
-For the hackathon, publish the benchmark first. It opens immediately with the measured synthetic results. The laptop can be offline during the presentation. Use a separate Vercel project from the existing ChartDB deployment.
+The public site opens with a role directory and a dated [market report](lifecycle_plan.md). The product tour groups sample analytics and engineering evidence separately. The laptop can be offline during the presentation. Use a separate Vercel project from the existing ChartDB deployment.
 
 ## 1. Publish the dashboard
 
@@ -26,8 +26,10 @@ For the hackathon, publish the benchmark first. It opens immediately with the me
 
 | Check | Expected result for the December 22 capture |
 |---|---|
-| / and /benchmark | Hiring pulse renders with no file picker |
-| Overview | 3,100,000 applications, 1,000,000 distinct applicants, 100,000 jobs |
+| / | Select Software and Hardware. Verify the monthly chart, publisher link and ten role destinations. |
+| /login | Public build offers sample workspaces. Private build uses the identity provider. |
+| /simulation | Illustrative report with shareable filters |
+| /benchmark | 3,100,000 synthetic applications, 1,000,000 distinct applicants, 100,000 jobs |
 | Filter by month and source | Charts update. Reset filters restores 3,100,000 |
 | Integrity | Zero invalid links, missing histories and jobs without a team |
 | Performance | 12 queries, five measured runs each, selectable p50, p95 and p99 |
@@ -51,7 +53,7 @@ Wait for all 12 timings before building. The build checks that capture timestamp
 
 ## 4. Enable authenticated workspaces later
 
-The public benchmark stays available at /benchmark. With the API origin configured, / shows the workspace sign-in flow. Use a separate staging project or stable preview domain to test first.
+The public benchmark stays available at /benchmark. With the API origin configured, select **Sign in** or a role on / to open /login. Keep the root callback URL unchanged. The authenticated app handles identity returns and shared reports there. Use a separate staging project or stable preview domain to test first.
 
 1. Deploy FastAPI on a host that can reach the shared integration PostgreSQL instance privately. Give Vercel a reachable HTTPS API endpoint. A laptop loopback address cannot serve this purpose.
 2. On the **backend only**, configure DATABASE_URL for the restricted talentra_app role and set OIDC_ISSUER, OIDC_AUDIENCE, OIDC_JWKS_URL and OIDC_BROWSER_CLIENT_ID. Install the backend Python dependencies and run npm ci in backend so the browser configuration endpoint can detect its client library. Follow [team access](team_access.md) for account linking and role grants.

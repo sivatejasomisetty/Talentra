@@ -238,6 +238,11 @@
     #headline,#seen {display:block;font:500 clamp(56px,7.7vw,122px)/1.12 Arial;letter-spacing:-.075em;overflow-wrap:anywhere}
     .feature p {font-size:17px;color:#53514e;line-height:1.5;margin:14px 0 24px;max-width:34ch}
     .kicker,.report-badge,.metric-label {font:600 12px monospace;letter-spacing:.07em;text-transform:uppercase;color:#514f49}
+    .topbar > .report-badge:not(.demo) {
+      max-width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere;
+      text-wrap:balance; line-height:1.4; border-radius:14px;
+    }
+    .topbar > .report-badge::before {flex-shrink:0}
     .report-badge.demo {background:#ffdfcb;color:#78390f;border:0;border-radius:3px}
     .connection-message.demo,.connection-message.connected,.metric-icon,.metric-card:after,.chart-tag {display:none}
     .secondary,.tools select,.tools input {border-radius:4px;color:#22211d;background:transparent;border-color:#b7b4a8}

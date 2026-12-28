@@ -1035,6 +1035,20 @@ const origin = "http://127.0.0.1:" + port,
     await login("Recruiter");
     await p.getByText("Nila Analytics", { exact: true }).first().waitFor();
     await p.getByText(/Assigned jobs only/).waitFor();
+    // A localised timestamp and a wider monospace font must fit on small phones.
+    await p.setViewportSize({ width: 320, height: 720 });
+    assert.ok(
+      await p.locator(".topbar .report-badge").evaluate((badge) => {
+        const bounds = badge.getBoundingClientRect();
+        return (
+          bounds.left >= 0 &&
+          bounds.right <= innerWidth &&
+          badge.scrollWidth <= badge.clientWidth
+        );
+      }),
+      "Recruiter scope and timestamp overflow the mobile header",
+    );
+    await p.setViewportSize({ width: 390, height: 890 });
     assert.equal(
       await p.getByText("Active affiliations", { exact: true }).count(),
       0,

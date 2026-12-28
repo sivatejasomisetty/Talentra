@@ -52,6 +52,8 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 
 ### Documentation and judging
 
+- [x] Generate the website's structural map from V001–V030 and the migration ledger. Show composite keys, row security and workflow paths. [Scope and checks](erd/README.md).
+
 - [x] Separate current release evidence from the historical compliance report. The acceptance matrix parses as five fields per row and the presentation KPI register as eleven fields per row.
 - [ ] Link live results to the exact database, revision and date. Keep those results separate from simulated release checks.
 - [ ] Audit V001–V030 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.

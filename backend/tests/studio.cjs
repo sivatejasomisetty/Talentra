@@ -64,6 +64,41 @@ const fs = require("node:fs/promises");
     await p.getByText("Schema explorer", { exact: true }).click();
     await p.locator(".network").waitFor();
     await sharedHeader("Schema explorer");
+    const trace = p.getByLabel("Trace a relationship");
+    await p.getByRole("button", { name: "Job ownership" }).click();
+    const keys = p.locator(".keyTrace li");
+    assert.equal(await keys.count(), 1);
+    assert.match(
+      await keys.first().textContent(),
+      /application \(job_requirement_id, tenant_id\).*job_requirement \(id, tenant_id\)/,
+    );
+    await trace.selectOption("support.faq_article");
+    await p.getByText(/No foreign key path/).waitFor();
+    await trace.selectOption("recruitment.application");
+    await p.getByText(/already viewing/).waitFor();
+    for (const label of ["Campus access", "Gig fulfilment", "Reporting"]) {
+      await p.getByRole("button", { name: label }).click();
+      assert.ok((await keys.count()) > 0);
+      assert.equal(
+        await p.evaluate(() => document.documentElement.scrollWidth),
+        390,
+      );
+    }
+    const find = p.getByLabel("Find a table or column");
+    await find.fill("analytics.agg_job_source_day");
+    await p.locator(".atlas aside button").click();
+    await p.getByText(/View output columns/).waitFor();
+    assert.equal(await trace.count(), 0);
+    await find.fill("phone_country_code");
+    await p
+      .locator(".atlas aside button")
+      .filter({ hasText: "profile.candidate_contact" })
+      .click();
+    await p
+      .locator(".atlas section div")
+      .filter({ hasText: "row_version" })
+      .waitFor();
+    assert.match(await p.locator(".securityState").textContent(), /enabled/);
     await p.locator(".coverage summary").click();
     for (const site of ["Naukri", "Monster", "LinkedIn"]) {
       await p.getByLabel("Platform", { exact: true }).selectOption(site);
@@ -94,6 +129,7 @@ const fs = require("node:fs/promises");
       await p.locator(".network strong").textContent(),
       "audit_event",
     );
+    assert.match(await p.locator(".securityState").textContent(), /forced/);
     assert.equal(
       await p.evaluate(() => document.documentElement.scrollWidth),
       390,

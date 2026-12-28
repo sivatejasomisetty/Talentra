@@ -99,7 +99,7 @@ def test_placement_script_requires_ordered_schema():
 @pytest.mark.parametrize("version", [26, 27, 28, 29, 30])
 def test_qa_only_runs_compatible_checks_without_benchmark_or_export(monkeypatch, version):
     calls = {}
-    for key in ("connect", "getpass", "hiring_workflow", "save", "verify_qa", "run_pair"):
+    for key in ("connect", "getpass", "hiring_workflow", "save", "verify_qa", "run_pair", "check_catalog"):
         calls[key] = MagicMock()
         monkeypatch.setattr(f, key, calls[key])
     monkeypatch.setattr(f.os, "environ", {})
@@ -110,6 +110,7 @@ def test_qa_only_runs_compatible_checks_without_benchmark_or_export(monkeypatch,
     assert [c.args[0] for c in calls["connect"].call_args_list] == [f.QA, f.QA]
     calls["save"].assert_not_called()
     calls["hiring_workflow"].assert_called_once()
+    assert calls["check_catalog"].call_count == int(version == 30)
     scripts = {c.args[1] for c in calls["verify_qa"].call_args_list}
     pairs = {c.args[2] for c in calls["run_pair"].call_args_list}
     assert f.CASES.keys() <= pairs

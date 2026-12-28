@@ -97,6 +97,64 @@
   font: 36px Arial;
   letter-spacing: -0.05em;
 }
+.traceExamples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 24px;
+}
+.traceExamples span {
+  margin-right: 12px;
+}
+.traceExamples button[aria-pressed="true"] {
+  background: #5146cf;
+  color: white;
+}
+.atlas h3,
+.keyList,
+.keyTrace {
+  overflow-wrap: anywhere;
+}
+.atlas .securityState {
+  margin: 12px 0 18px;
+  font: 14px/1.5 Arial;
+}
+.keyTrace {
+  background: #eeecfa;
+  padding: 16px;
+  margin-bottom: 18px;
+}
+.keyTrace label {
+  display: block;
+  font: 600 14px Arial;
+}
+.keyTrace select {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+.keyTrace p {
+  margin: 14px 0 4px;
+  font: 16px Georgia;
+}
+.keyList {
+  padding-left: 20px;
+  margin: 12px 0;
+  font: 13px/1.55 monospace;
+}
+.keyList li {
+  padding: 9px 0;
+  border-top: 1px solid #cbc8d6;
+}
+.keyList li::marker,
+.keyList strong {
+  color: #37309d;
+}
+.keyList span {
+  color: #5146cf;
+  font-size: 16px;
+}
 .atlas {
   display: grid;
   grid-template-columns: 21% minmax(0, 1fr) 23%;

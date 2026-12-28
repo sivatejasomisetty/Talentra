@@ -12,6 +12,7 @@ from uuid import UUID
 import psycopg
 from benchmark_runner import load_queries, percentile
 from index_trials import measure
+from schema_parity import check_catalog
 from qa_contention import CAMPUS, CASES, GIG, PHONE, run_pair
 from local_report import query
 
@@ -273,6 +274,7 @@ def rollback_checks(demo, password, version, run):
         scripts.append("gig_decisions")
         pairs.append(GIG)
     if version >= "V030":
+        run("Website schema parity", lambda: check_catalog(demo, version))
         scripts.append("private_phone")
         pairs.append(PHONE)
     run("Hiring lifecycle", lambda: hiring_workflow(password))

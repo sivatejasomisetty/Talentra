@@ -7,7 +7,7 @@ const sections = [
   ["Sign in", "/login"],
 ];
 
-export default function ReportHeader({ view, select, simulate, at }) {
+export default function ReportHeader({ view, select, simulate, at, schemaVersion }) {
   const schema = view === "Schema explorer";
   return (
     <>
@@ -44,7 +44,7 @@ export default function ReportHeader({ view, select, simulate, at }) {
       </header>
       {schema ? (
         <div className="stamp">
-          ChartDB export · Historical snapshot before V026
+          PostgreSQL design · Migration runner and V001–{schemaVersion} · Offline
         </div>
       ) : (
         <div className="stamp">

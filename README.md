@@ -16,7 +16,7 @@ Open `/studio` for a simulated category ranking, monthly trend, filtered CSV and
 
 Authenticated workspaces show the same chart under Demand. Deploy the API and frontend together. The API returns `category_months` grouped by UTC submission month and a first-match estimate from the current visible job title. A title change can reclassify previous applications. Unmatched titles remain unclassified. The separate published job breakdown uses the stored staffing category. Joined counts refer to current application status, not distinct people.
 
-Open `/studio?view=schema` for the public structural snapshot. Regenerate with `python scripts/studio_schema.py` after reviewing the ChartDB export. Review the public schema metadata before deployment. Run `node frontend/analytics-check.mjs` and point TEST_ORIGIN at the running Next.js server for `node backend/tests/studio.cjs`.
+Open `/studio?view=schema` to inspect migration-derived tables and views. Select **Job ownership** to see the tenant and job identifiers together, or **Campus access** to follow a visibility grant to the original application. The [schema build guide](docs/erd/README.md) describes regeneration, offline checks and the limits of the historical ChartDB export. Run `python scripts/verify_release.py` for browser checks.
 
 ## 1. Start with the right database branch
 

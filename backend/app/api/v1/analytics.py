@@ -151,11 +151,27 @@ def _progression_sql():
             AND a.submitted_at BETWEEN now()-:days * interval '24 hours' AND now()
         ), history AS (
           SELECT id,status,submitted_at,job_id,posted,count(event_id) AS events,
+                 min(changed_at) FILTER (WHERE stage='application_status.joined') AS joined_at,
                  min(changed_at) FILTER (WHERE previous_status_key IS NOT NULL
                      AND previous_status_key <> stage) AS first_change,
                  {arrivals}, {last}
           FROM ordered
           GROUP BY id,status,submitted_at,job_id,posted
+        ), firsts AS (
+          SELECT job_id, min(submitted_at) AS first_application, min(joined_at) AS first_join
+          FROM history WHERE submitted_at >= posted GROUP BY job_id
+        ), posting_times AS (
+          SELECT now()-j.posted AS age,
+                 f.first_application-j.posted AS to_application,
+                 f.first_join-j.posted AS to_join
+          FROM jobs j LEFT JOIN firsts f ON f.job_id=j.id WHERE j.posted IS NOT NULL
+        ), milestones AS (
+          SELECT d.day, count(t.age) AS eligible,
+                 count(*) FILTER (WHERE t.to_application <= d.day * interval '24 hours') AS applied,
+                 count(*) FILTER (WHERE t.to_join <= d.day * interval '24 hours') AS joined
+          FROM (VALUES (7),(14),(30),(60)) d(day)
+          LEFT JOIN posting_times t ON t.age >= d.day * interval '24 hours'
+          GROUP BY d.day
         ), classified AS (
           SELECT *, first_change IS NULL AND status='application_status.applied'
                     AND applied IS NOT NULL AS waiting
@@ -175,9 +191,17 @@ def _progression_sql():
           count(*) FILTER(WHERE waiting AND submitted_at < now()-interval '168 hours') AS overdue,
           max(extract(epoch FROM now()-submitted_at) / 3600.0)
             FILTER(WHERE waiting)::double precision AS oldest_hours,
-          (SELECT count(posted) FROM jobs) AS posted_jobs,
+          (SELECT count(*) FROM posting_times) AS posted_jobs,
           count(*) FILTER(WHERE submitted_at >= posted) AS post_applications,
-          count(DISTINCT job_id) FILTER(WHERE submitted_at >= posted) AS jobs_with_applications,
+          (SELECT count(*) FROM firsts) AS jobs_with_applications,
+          (SELECT json_build_object(
+             'joined_jobs', count(to_join),
+             'median_application_hours', percentile_cont(0.5) WITHIN GROUP (
+               ORDER BY extract(epoch FROM to_application) / 3600.0),
+             'median_join_hours', percentile_cont(0.5) WITHIN GROUP (
+               ORDER BY extract(epoch FROM to_join) / 3600.0),
+             'milestones', (SELECT json_agg(m ORDER BY m.day) FROM milestones m)
+           ) FROM posting_times) AS speed,
           {counts}
         FROM classified
     """)
@@ -203,6 +227,7 @@ def progression(
                      ("changed", "median_hours", "waiting", "overdue", "oldest_hours")},
         "postings": {key: record[key] for key in
                      ("posted_jobs", "post_applications", "jobs_with_applications")},
+        "speed": record["speed"],
         **{key: record[key] for key in ("as_of", "since", "submitted", "missing", "screen_to_shortlist",
                                         "shortlist_to_interview", "interview_to_offer", "offer_to_join")},
         "stages": [{"key":stage, "current":record[f"current_{stage}"], "reached":record[f"reached_{stage}"]}

@@ -4,6 +4,9 @@ Reviewed 23 December 2026 against revision b582867, the team pending list, [acce
 
 ## Isolated V031 verification · 28 December
 
+- [x] Verify [first application and first join per posting](qa_v031.md#hiring-speed-follow-up--28-december) in the recruiter and employer fixture. Exercise the 7, 14, 30 and 60 day deadlines.
+- [ ] Review republication dates and historical stage coverage on a representative tenant. Define an opening identifier before reporting per-position fulfilment.
+
 - [x] Apply and replay V001 through V031 on a fresh local cluster. Compare Studio to the catalog. Exercise 14 demo SQL files and seven rollback races. Verify recruiter revocation with the application login and signed local identities. [Evidence and limits](qa_v031.md).
 - [ ] Repeat the signed access tests using external staging identities and a representative workspace. The archived scale data and recovery status are unchanged.
 
@@ -16,7 +19,7 @@ The API-backed website has ten role selections. Students can use candidate workf
 - [x] Verify that the public Student and Placement officer samples agree after sharing and revoking. Check the authenticated UI with simulated API responses. [Release run for ab65ebd](https://github.com/sivatejasomisetty/Talentra/actions/runs/52141516378).
 - [x] On the V031 demo including V027, run the placement rollback and contention checks. Verify stale requests, blocked readers, affiliation dates, expiry, and continued access for the assigned employer recruiter after university access ends.
 - [ ] Run the V026 workflow verification on the original disposable QA machine. Verify access with actual provider identities, including a denied action for each role and role revocation during an active session.
-- [x] Check ordered conversions, response coverage, seven-day boundaries, and zero-application postings in four read-only [embedded SQL cases](../backend/tests/progression-sql.cjs).
+- [x] Check ordered conversions, response coverage, date boundaries, first joins and zero-application postings in five read-only [embedded SQL cases](../backend/tests/progression-sql.cjs).
 - [ ] Validate stage conversion, first changes and posting dates against recorded events for a representative workspace. Benchmark the history query over 10, 30, 90 and 365 days under the application role.
 - [x] Add questionnaire authoring, candidate preview and audited recruiter review. Exercise all four answer formats with mocked browser traffic.
 - [x] Execute the V028 workflow on an approved database. Check answer isolation across jobs, universities, blocked users and revoked recruiter assignments.

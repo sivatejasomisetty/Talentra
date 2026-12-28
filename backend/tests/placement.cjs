@@ -102,6 +102,25 @@ const assert = require("node:assert/strict");
     await click("Recruiter");
     await open();
     await page.getByText("128 visible applications").waitFor();
+    await click("Hiring speed");
+    const speed = page.getByRole("region", { name: "Hiring speed" });
+    await speed.getByText("1 of 1 posting", { exact: true }).waitFor();
+    await speed.getByText("18.5 days", { exact: true }).waitFor();
+    await click("Day 14");
+    await speed.getByText("1 of 2 postings", { exact: true }).waitFor();
+    for (const width of [320, 360, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        width,
+      );
+    }
+    await page.setViewportSize({ width: 360, height: 810 });
+    await click("Day 7");
+    await speed.getByText("0 of 2 postings", { exact: true }).waitFor();
+    await click("Day 60");
+    await speed.getByText(/No postings have reached day 60/).waitFor();
+    await click("Frontend engineer");
     await click("Next");
     await page.getByText(/Page 2 of 6/).waitFor();
     await click("Data analyst");

@@ -50,6 +50,7 @@ Use [Progression](backend_integration.md#hiring-progression) on the signed-in si
 | Owner and measure | Check | Decision if the check fails |
 | --- | --- | --- |
 | Recruiter · conversions #1, #4, #6 | A reversed pair does not convert. A later valid pair counts once. | Review event order and skipped stages before comparing teams. |
+| Hiring lead · first join per posting #2 | Start at publication. Include jobs old enough for each deadline. Keep the median over observed first joins separate. | Inspect publication dates, event coverage and recent postings. Do not infer that every opening was filled. |
 | Hiring lead · first change #9 | Changed + waiting + unknown equals submissions. Exactly 168 hours stays outside the overdue count. | Investigate missing events and aging applications before claiming faster review. |
 | Employer · applications per posting #10 | Count postings with zero responses. Exclude submissions before publication. | Check publication dates and reposts before changing sourcing spend. |
 

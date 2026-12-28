@@ -2,11 +2,37 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   sampleQueue,
+  sampleSpeed,
   changeHiring,
   initialHiring,
   remaining,
   personalId,
 } from "./app/login/hiring-demo.mjs";
+
+test("the recruiter sample uses one valid first join per posting and excludes young jobs", () => {
+  for (const job of initialHiring) {
+    for (const row of job.applications) {
+      assert.ok(Date.parse(row.submitted_at) >= Date.parse(job.published_at));
+      if (row.joined_at)
+        assert.ok(Date.parse(row.joined_at) >= Date.parse(row.submitted_at));
+    }
+  }
+  const { speed } = sampleSpeed(initialHiring);
+  assert.equal(speed.median_application_hours, 44);
+  assert.equal(speed.median_join_hours, 444);
+  assert.deepEqual(
+    speed.milestones.map((m) => [m.eligible, m.applied, m.joined]),
+    [
+      [2, 2, 0],
+      [2, 2, 1],
+      [1, 1, 1],
+      [0, 0, 0],
+    ],
+  );
+  const empty = sampleSpeed([{ ...initialHiring[0], applications: [] }]);
+  assert.equal(empty.speed.median_join_hours, null);
+  assert.equal(empty.speed.median_application_hours, null);
+});
 
 test("The two public job totals reconcile across the same pages as the recruiter queue", () => {
   assert.deepEqual(
@@ -38,6 +64,7 @@ test("One worker decision updates both roles and the last position can only be u
   );
   assert.equal(move(offered, other.id, 1, "withdrawn", "withdraw"), offered);
   const joined = move(offered, personalId, 2, "joined");
+  assert.deepEqual(sampleSpeed(joined), sampleSpeed(initialHiring));
   assert.equal(remaining(joined[0]), 0);
   assert.equal(move(joined, other.id, 1, "joined"), joined);
   assert.equal(move(joined, personalId, 3, "withdrawn", "withdraw"), joined);

@@ -20,6 +20,17 @@ const cohort = () => ({
     post_applications: 70,
     jobs_with_applications: 5,
   },
+  speed: {
+    joined_jobs: 3,
+    median_application_hours: 24,
+    median_join_hours: 340,
+    milestones: [
+      { day: 7, eligible: 7, applied: 4, joined: 0 },
+      { day: 14, eligible: 6, applied: 4, joined: 1 },
+      { day: 30, eligible: 4, applied: 3, joined: 2 },
+      { day: 60, eligible: 2, applied: 2, joined: 1 },
+    ],
+  },
   screen_to_shortlist: 40,
   shortlist_to_interview: 20,
   interview_to_offer: 8,
@@ -93,4 +104,38 @@ test("refuse crossed workspaces, stale time windows and impossible totals", () =
   const report = cohort();
   report.stages[0].key = "joined";
   assert.throws(() => rates(report, "workspace", 90));
+});
+
+test("publication milestones reconcile before display, even when older cohorts shrink", () => {
+  for (const patch of [
+    { joined_jobs: 6 },
+    { median_join_hours: null },
+    { median_join_hours: 2161 },
+    { median_application_hours: -1 },
+    { milestones: [] },
+    { joined_jobs: 0, median_join_hours: null },
+  ]) {
+    const report = cohort();
+    Object.assign(report.speed, patch);
+    assert.throws(() => rates(report, "workspace", 90));
+  }
+  for (const patch of [
+    { day: 15 },
+    { eligible: 8 },
+    { applied: 2 },
+    { joined: 5 },
+    { joined: -1 },
+    { eligible: 5.1 },
+  ]) {
+    const report = cohort();
+    Object.assign(report.speed.milestones[1], patch);
+    assert.throws(() => rates(report, "workspace", 90));
+  }
+  const report = cohort();
+  report.speed.median_application_hours = 0;
+  rates(report, "workspace", 90);
+  report.since = "2026-03-02T00:00:00Z";
+  assert.throws(() => rates(report, "workspace", 30));
+  Object.assign(report.speed.milestones[3], { eligible: 0, applied: 0, joined: 0 });
+  rates(report, "workspace", 30);
 });

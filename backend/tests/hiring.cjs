@@ -542,6 +542,17 @@ const origin = "http://127.0.0.1:" + port,
           as_of,
           since: new Date(+as_of - days * 86400000),
           submitted: full ? 100 : Number(unknown),
+          speed: {
+            joined_jobs: full ? 3 : 0,
+            median_application_hours: full ? 24 : null,
+            median_join_hours: full ? 340 : null,
+            milestones: [7, 14, 30, 60].map((day, i) => ({
+              day,
+              eligible: full ? [7, 6, 4, 2][i] : Number(day <= days),
+              applied: full ? [4, 4, 3, 2][i] : 0,
+              joined: full ? [0, 1, 2, 1][i] : 0,
+            })),
+          },
           response: full
             ? {
                 changed: 40,
@@ -1057,6 +1068,11 @@ const origin = "http://127.0.0.1:" + port,
       .getByText("8.75", { exact: true })
       .waitFor();
     await p.getByText("3 with no applications.").waitFor();
+    const speed = p.getByRole("region", { name: "Hiring speed" });
+    await speed.getByText("2 of 4 postings", { exact: true }).waitFor();
+    await speed.getByRole("button", { name: "Day 14" }).click();
+    await speed.getByText("1 of 6 postings", { exact: true }).waitFor();
+    await speed.getByText("14.2 days", { exact: true }).waitFor();
     await p.getByText("20 currently here · 20%").waitFor();
     await p.locator(".stageRow").filter({ hasText: "offered" }).click();
     await p.getByText("8 of 100 applications reached this stage.").waitFor();
@@ -1071,6 +1087,9 @@ const origin = "http://127.0.0.1:" + port,
       .click();
     await p.getByText("No submissions in this period.").waitFor();
     await p.getByText("2 with no applications.").waitFor();
+    await speed.getByText("0 of 1 posting", { exact: true }).waitFor();
+    await speed.getByRole("button", { name: "Day 60" }).click();
+    await speed.getByText(/No postings have reached day 60/).waitFor();
     await p
       .locator(".progression")
       .getByText("10 days", { exact: true })

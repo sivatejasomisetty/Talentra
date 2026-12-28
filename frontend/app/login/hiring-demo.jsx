@@ -2,7 +2,13 @@
 import { useState } from "react";
 import { QueueBreakdown } from "../queue.jsx";
 import { actions } from "../queue.mjs";
-import { sampleQueue, personalId, remaining } from "./hiring-demo.mjs";
+import {
+  sampleQueue,
+  sampleSpeed,
+  personalId,
+  remaining,
+} from "./hiring-demo.mjs";
+import PostingSpeed from "../posting-speed";
 import "../hiring.css";
 import "./hiring-demo.css";
 
@@ -11,6 +17,7 @@ export default function HiringDemo({ candidate, jobs, dispatch, switchTo }) {
     [focus, filter] = useState("all"),
     [offset, page] = useState(0);
   const [message, say] = useState("");
+  const [speed, viewSpeed] = useState(false);
   const job = jobs[index];
   const personal = jobs[0].applications.find((r) => r.id === personalId);
   function select(next) {
@@ -52,6 +59,7 @@ export default function HiringDemo({ candidate, jobs, dispatch, switchTo }) {
           className="secondary"
           onClick={() => {
             dispatch({ type: "reset" });
+            viewSpeed(false);
             pick(0);
             select("all");
           }}
@@ -83,8 +91,9 @@ export default function HiringDemo({ candidate, jobs, dispatch, switchTo }) {
               <button
                 className="secondary"
                 key={j.id}
-                aria-pressed={index === i}
+                aria-pressed={!speed && index === i}
                 onClick={() => {
+                  viewSpeed(false);
                   pick(i);
                   select("all");
                 }}
@@ -92,71 +101,86 @@ export default function HiringDemo({ candidate, jobs, dispatch, switchTo }) {
                 {j.title}
               </button>
             ))}
+            <button
+              className="secondary"
+              aria-pressed={speed}
+              onClick={() => viewSpeed(true)}
+            >
+              Hiring speed
+            </button>
           </div>
-          <p>
-            {places} of {job.positions} positions open.{" "}
-            {index === 0 &&
-              "Application FE-001 belongs to the Candidate sample. Switch roles to see your decision."}
-          </p>
-          <QueueBreakdown report={report} focus={focus} choose={select} />
-          {!report.items.length && <p>No applications match this filter.</p>}
-          {report.items.map((row) => (
-            <article key={row.id} aria-label={row.id}>
-              <span>{row.id}</span>
-              <span>Submitted {row.submitted_at.slice(0, 10)} UTC</span>
-              <b>{row.stage}</b>
-              {actions[row.stage] && (
-                <form
-                  key={row.row_version}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    update(row, e.currentTarget.elements.stage.value);
-                  }}
-                >
-                  <select
-                    name="stage"
-                    aria-label={"Next stage for " + row.id}
-                    defaultValue=""
-                    required
-                  >
-                    <option disabled value="">
-                      Next stage
-                    </option>
-                    {actions[row.stage].map((s) => (
-                      <option
-                        key={s}
-                        value={s}
-                        disabled={!places && s === "joined"}
-                      >
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                  <button className="secondary">Update</button>
-                </form>
+          {speed ? (
+            <PostingSpeed sample {...sampleSpeed(jobs)} />
+          ) : (
+            <>
+              <p>
+                {places} of {job.positions} positions open.{" "}
+                {index === 0 &&
+                  "Application FE-001 belongs to the Candidate sample. Switch roles to see your decision."}
+              </p>
+              <QueueBreakdown report={report} focus={focus} choose={select} />
+              {!report.items.length && (
+                <p>No applications match this filter.</p>
               )}
-            </article>
-          ))}
-          {(offset > 0 || report.selected > 25) && (
-            <div className="tools">
-              <button
-                className="secondary"
-                disabled={!offset}
-                onClick={() => page(offset - 25)}
-              >
-                Previous
-              </button>
-              Page {1 + offset / 25} of {Math.ceil(report.selected / 25)}
-              <button
-                className="secondary"
-                disabled={offset + 25 >= report.selected}
-                onClick={() => page(offset + 25)}
-              >
-                Next
-              </button>
-            </div>
+              {report.items.map((row) => (
+                <article key={row.id} aria-label={row.id}>
+                  <span>{row.id}</span>
+                  <span>Submitted {row.submitted_at.slice(0, 10)} UTC</span>
+                  <b>{row.stage}</b>
+                  {actions[row.stage] && (
+                    <form
+                      key={row.row_version}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        update(row, e.currentTarget.elements.stage.value);
+                      }}
+                    >
+                      <select
+                        name="stage"
+                        aria-label={"Next stage for " + row.id}
+                        defaultValue=""
+                        required
+                      >
+                        <option disabled value="">
+                          Next stage
+                        </option>
+                        {actions[row.stage].map((s) => (
+                          <option
+                            key={s}
+                            value={s}
+                            disabled={!places && s === "joined"}
+                          >
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                      <button className="secondary">Update</button>
+                    </form>
+                  )}
+                </article>
+              ))}
+              {(offset > 0 || report.selected > 25) && (
+                <div className="tools">
+                  <button
+                    className="secondary"
+                    disabled={!offset}
+                    onClick={() => page(offset - 25)}
+                  >
+                    Previous
+                  </button>
+                  Page {1 + offset / 25} of {Math.ceil(report.selected / 25)}
+                  <button
+                    className="secondary"
+                    disabled={offset + 25 >= report.selected}
+                    onClick={() => page(offset + 25)}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+              <a href="/studio">Explore simulated applications →</a>
+            </>
           )}
-          <a href="/studio">Explore simulated applications →</a>
         </>
       )}
       <p>This sample resets on sign-out or reload.</p>

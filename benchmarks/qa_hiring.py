@@ -179,6 +179,14 @@ def verify_hiring(driver, *, port=5432):
             expect(progression["missing"] == baseline["missing"])
             expect(progression["response"]["changed"] == baseline["response"]["changed"] + 1)
             expect(progression["response"]["waiting"] == baseline["response"]["waiting"])
+            # This job reached joined in the same database transaction as publication.
+            # It contributes to observed times but is too new for any deadline.
+            speed = progression["speed"]
+            expect(speed["joined_jobs"] == baseline["speed"]["joined_jobs"] + 1)
+            expect(speed["milestones"] == baseline["speed"]["milestones"])
+            expect(speed["median_application_hours"] >= 0 and speed["median_join_hours"] >= 0)
+            if not baseline["speed"]["joined_jobs"]:
+                expect(speed["median_join_hours"] == 0)
             for field in ("posted_jobs", "post_applications", "jobs_with_applications"):
                 expect(progression["postings"][field] == baseline["postings"][field] + 1)
             for metric in ("screen_to_shortlist", "shortlist_to_interview", "interview_to_offer", "offer_to_join"):

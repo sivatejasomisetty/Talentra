@@ -77,6 +77,36 @@ export function rates(data, tenant, days) {
     post_applications > data.submitted
   )
     fail();
+  // Each deadline uses only postings old enough for that full interval.
+  // Eligibility only shrinks. A job that met an earlier deadline either
+  // retains that result or becomes too young for the longer interval.
+  const speed = data.speed;
+  if (
+    !Array.isArray(speed?.milestones) ||
+    speed.milestones.length !== 4 ||
+    !count(speed.joined_jobs) ||
+    speed.joined_jobs > Math.min(jobs_with_applications, reached.joined) ||
+    !duration(jobs_with_applications, speed.median_application_hours) ||
+    !duration(speed.joined_jobs, speed.median_join_hours)
+  )
+    fail();
+  let previous = { eligible: posted_jobs, applied: 0, joined: 0 };
+  for (const [i, deadline] of [7, 14, 30, 60].entries()) {
+    const point = speed.milestones[i];
+    const { eligible, applied, joined } = point || {};
+    if (
+      point?.day !== deadline ||
+      ![eligible, applied, joined].every(count) ||
+      eligible > previous.eligible ||
+      (deadline > days && eligible !== 0) ||
+      applied > Math.min(eligible, jobs_with_applications) ||
+      joined > Math.min(applied, speed.joined_jobs) ||
+      eligible - applied > previous.eligible - previous.applied ||
+      eligible - joined > previous.eligible - previous.joined
+    )
+      fail();
+    previous = point;
+  }
   return pairs.map(([label, source, target, key]) => {
     const numerator = data[key],
       base = reached[source];

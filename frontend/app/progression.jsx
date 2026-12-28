@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { rates, percent } from "./progression.mjs";
+import PostingSpeed from "./posting-speed";
 import "./progression.css";
 
 const number = (n) => n.toLocaleString("en-US");
@@ -170,6 +171,7 @@ export default function Progression({ tenant, user }) {
             {date(data.as_of)}
           </p>
           <CohortSummary data={data} />
+          <PostingSpeed speed={data.speed} postings={data.postings} />
           {!data.submitted ? (
             <p>No submissions in this period.</p>
           ) : (

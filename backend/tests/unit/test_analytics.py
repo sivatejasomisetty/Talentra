@@ -210,6 +210,9 @@ def test_progression_scope_and_cutoff():
         record = dict(as_of="2026-04-01", since="2026-01-01", submitted=0, missing=0,
                       changed=0, waiting=0, overdue=0, median_hours=None, oldest_hours=None,
                       posted_jobs=2, post_applications=0, jobs_with_applications=0,
+                      speed=dict(joined_jobs=0, median_application_hours=None, median_join_hours=None,
+                                 milestones=[dict(day=d, eligible=2, applied=0, joined=0)
+                                             for d in [7, 14, 30, 60]]),
                       screen_to_shortlist=0, shortlist_to_interview=0, interview_to_offer=0, offer_to_join=0)
         for stage in STAGES:
             record["current_" + stage] = record["reached_" + stage] = 0
@@ -217,6 +220,7 @@ def test_progression_scope_and_cutoff():
         response = client.get(path, headers=headers)
         assert response.status_code == 200
         assert len(response.json()["stages"]) == len(STAGES)
+        assert response.json()["speed"] == record["speed"]
         assert response.json()["response"] == dict(changed=0, waiting=0, overdue=0,
                                                    median_hours=None, oldest_hours=None)
         assert response.json()["postings"] == dict(posted_jobs=2, post_applications=0,

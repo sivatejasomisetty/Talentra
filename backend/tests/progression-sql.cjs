@@ -20,7 +20,9 @@ WITH job_fixture AS (
     (1,1,true,'closed',210,false), (2,1,true,'published',240,false),
     (3,1,true,'draft',230,false), (4,1,false,'published',220,false),
     (5,1,true,'published',220,true), (6,2,true,'published',200,false),
-    (7,1,true,'published',241,false), (8,1,true,'published',-1,false)
+    (7,1,true,'published',241,false), (8,1,true,'published',-1,false),
+    (9,4,true,'published',168,false), (10,4,true,'published',167,false),
+    (11,4,true,'closed',720,false), (12,4,true,'closed',1440,false)
   ) j(id,tenant_id,assigned,status,age_h,deleted)
 ), app_fixture AS (
   SELECT id,tenant_id,job_requirement_id,'application_status.'||status AS application_status_key,
@@ -30,7 +32,9 @@ WITH job_fixture AS (
     (4,1,1,'applied',168), (5,1,1,'applied',220), (6,1,1,'applied',10),
     (7,1,1,'joined',7), (8,1,1,'withdrawn',3), (9,1,3,'applied',9),
     (10,1,7,'applied',9), (11,1,1,'applied',-1), (12,1,1,'applied',241),
-    (13,1,4,'applied',1), (14,1,5,'applied',1), (15,2,6,'applied',1)
+    (13,1,4,'applied',1), (14,1,5,'applied',1), (15,2,6,'applied',1),
+    (16,4,9,'joined',168), (17,4,10,'joined',166),
+    (18,4,11,'joined',721), (19,4,11,'joined',384), (20,4,12,'joined',1100)
   ) a(id,tenant_id,job_requirement_id,status,age_h)
 ), event_fixture AS (
   SELECT e.id,application_id,submitted_at+delay_h*interval '1 hour' AS changed_at,
@@ -47,7 +51,10 @@ WITH job_fixture AS (
     (12,3,9,'offered','joined'), (13,3,10,'joined','offered'), (14,3,11,'offered','joined'),
     (15,4,0,null,'applied'), (16,4,4,'applied','applied'), (17,5,0,null,'applied'),
     (18,6,-1,null,'applied'), (19,6,11,'applied','joined'),
-    (20,7,0,null,'joined'), (21,8,0,null,'applied'), (22,8,1,'applied','withdrawn')
+    (20,7,0,null,'joined'), (21,8,0,null,'applied'), (22,8,1,'applied','withdrawn'),
+    (23,16,168,'offered','joined'), (24,17,1,'offered','joined'),
+    (25,18,3,'offered','joined'), (26,19,-1,'offered','joined'),
+    (27,19,385,'offered','joined'), (28,20,380,'offered','joined')
   ) e(id,application_id,delay_h,prior,stage)
   JOIN app_fixture a ON a.id=application_id
 ), jobs AS (`;
@@ -70,8 +77,13 @@ async function main() {
       const { rows } = await db.query(sql, params);
       assert.equal(rows.length, 1);
       for (const [key, value] of Object.entries(expected))
-        assert.equal(rows[0][key], value, key);
+        assert.deepEqual(rows[0][key], value, key);
     };
+    const milestones = (...points) =>
+      [7, 14, 30, 60].map((day, i) => {
+        const [eligible, applied, joined] = points[i] || [0, 0, 0];
+        return { day, eligible, applied, joined };
+      });
     await check([1, true, 10], {
       submitted: 10,
       missing: 3,
@@ -91,12 +103,24 @@ async function main() {
       posted_jobs: 2,
       post_applications: 7,
       jobs_with_applications: 1,
+      speed: {
+        median_application_hours: 10,
+        median_join_hours: 12,
+        joined_jobs: 1,
+        milestones: milestones([2, 1, 1]),
+      },
     });
     await check([1, false, 10], {
       submitted: 11,
       posted_jobs: 3,
       post_applications: 8,
       jobs_with_applications: 2,
+      speed: {
+        median_application_hours: 114.5,
+        median_join_hours: 12,
+        joined_jobs: 1,
+        milestones: milestones([3, 1, 1]),
+      },
     });
     await check([2, true, 10], {
       submitted: 1,
@@ -109,12 +133,31 @@ async function main() {
     await check([3, true, 10], {
       submitted: 0,
       posted_jobs: 0,
+      speed: {
+        median_application_hours: null,
+        median_join_hours: null,
+        joined_jobs: 0,
+        milestones: milestones(),
+      },
       post_applications: 0,
       changed: 0,
       median_hours: null,
     });
+    // The 167-hour-old job already has a join but cannot contribute to day 7.
+    // The job with only pre-submission and future events has no qualifying join.
+    await check([4, true, 90], {
+      posted_jobs: 4,
+      post_applications: 4,
+      jobs_with_applications: 4,
+      speed: {
+        median_application_hours: 168.5,
+        median_join_hours: 168,
+        joined_jobs: 3,
+        milestones: milestones([3, 1, 1], [2, 1, 0], [2, 2, 1], [1, 1, 1]),
+      },
+    });
     await db.exec("ROLLBACK");
-    console.log("Progression SQL passed 4 read-only inline cohorts in PGlite.");
+    console.log("Progression SQL passed 5 read-only inline cohorts in PGlite.");
   } finally {
     await db.close();
   }

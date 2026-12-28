@@ -1,0 +1,133 @@
+.postingSpeed {
+  border-block: 1px solid #bcb7ad;
+  margin: 24px 0 40px;
+  padding: 26px 0 16px;
+}
+.speedTitle,
+.speedTitle [role="group"],
+.speedBars > div > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.postingSpeed .speedTitle h3 {
+  font:
+    normal clamp(28px, 3.3vw, 48px)/1.12 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+  margin: 8px 0 0;
+}
+.speedTitle [role="group"] {
+  gap: 4px;
+}
+.speedTitle button {
+  min-height: 44px;
+  padding: 0 clamp(6px, 1vw, 16px);
+  border: 1px solid #bcb7ad;
+  background: transparent;
+  color: #26241f;
+  font:
+    14px Arial,
+    sans-serif;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.speedTitle button:hover {
+  background: #e4dff5;
+}
+.speedTitle button[aria-pressed="true"] {
+  color: #fff;
+  background: #5146cf;
+  border-color: #5146cf;
+}
+.speedChart,
+.speedMedians {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: clamp(20px, 5vw, 80px);
+}
+.speedChart {
+  background: #edeaf9;
+  color: #282440;
+  align-items: center;
+  margin: 20px 0;
+  padding: clamp(16px, 3.5vw, 42px);
+  font:
+    16px/1.5 Arial,
+    sans-serif;
+}
+.speedChart > p {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.speedLead strong {
+  display: block;
+  color: #493fc0;
+  font:
+    normal clamp(42px, 5vw, 76px)/1.2 Georgia,
+    serif;
+  letter-spacing: -0.05em;
+}
+.speedBars strong {
+  font: 600 14px monospace;
+}
+.speedTrack {
+  margin: 7px 0 14px;
+  background: #d9d4ed;
+}
+.speedTrack i {
+  display: block;
+  height: 12px;
+  background: #5146cf;
+}
+.speedBars > div + div i {
+  background: #c7451d;
+}
+.speedBars > span,
+.speedMedians span {
+  font:
+    14px/1.5 Arial,
+    sans-serif;
+  color: #534e61;
+}
+.speedMedians {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.speedMedians strong {
+  display: block;
+  font:
+    normal clamp(24px, 3vw, 42px)/1.2 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 4px 0;
+}
+.postingSpeed summary {
+  cursor: pointer;
+  color: #4339af;
+  font:
+    15px Arial,
+    sans-serif;
+  padding: 18px 0 8px;
+}
+@media (max-width: 760px) {
+  .speedChart {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .speedTitle [role="group"] {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+  }
+  .speedBars > div > div:first-child {
+    font-size: 14px;
+    gap: 5px;
+  }
+}
+@media (max-width: 420px) {
+  .speedMedians {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

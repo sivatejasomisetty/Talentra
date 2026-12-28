@@ -1,6 +1,6 @@
 # Talentra Database Data Dictionary
 
-> Generated from checked-in ERD metadata and schema SQL (schema bundle: V001 to V019; repository migrations: V001 to V024).
+> Generated from checked-in ERD metadata and schema SQL (schema bundle: V001 to V019; repository migrations: V001 to V030).
 > This is a checked-in snapshot, not a live Neon introspection. Confirm the target branch migration ledger before relying on it.
 
 ## Overview
@@ -25,7 +25,7 @@
 ## Domain Rules and Review Notes
 
 - Phone numbers are stored as E.164 values, including the international dialing prefix. When `phone_country_code` is `IN` (ISO 3166-1 alpha-2), `phone_e164` must start with `+91`; store `IN` in the country field, not `91` or `+91`. Do not apply the India prefix rule to users whose country is not `IN`.
-- The current `identity.user_account` check validates generic E.164 syntax but does not check the country/prefix pair. `profile.candidate_contact.contact_value` is free text and has no phone-specific database validation. The India rule is documented policy, not yet a database-enforced constraint.
+- V030 adds the India prefix check on accounts and candidate phone contacts. The historical column inventory predates `profile.candidate_contact.phone_country_code` and `row_version`. Verify the migration ledger before relying on those fields.
 - Nullable reasons and sensitivity labels are generated using column metadata and naming heuristics. They are present for each documented column, but a domain owner must review their meaning; generated annotations are not proof of policy compliance.
 
 ## Rules and Analytics
@@ -43,7 +43,7 @@
 | Subscription periods do not overlap | Active subscription periods for a licence are prevented from overlapping. | GiST exclusion constraint | licensing.subscription_period; migration V005 |
 | Campus records stay tenant-scoped | Campus records are scoped to a university tenant; linked jobs retain their employer owner, and placement eligibility requires an active affiliation, live placement-purpose consent, and no candidate block. | Composite foreign keys, authorization trigger, and RLS policies | campus schema; migrations V021-V023 |
 | Job and gig lifecycle transitions | Job updates require the next row version and a legal status transition; gig assignments allow only legal transitions, release capacity on cancellation, and may be rated only after completion. | Optimistic-lock and lifecycle triggers | recruitment.job_requirement; gig.gig_assignment; gig.gig_rating; migrations V023-V024 |
-| India phone format | For country code IN, phone values must use E.164 with the +91 dialing prefix. IN is the ISO country code, not the dialing prefix. | Documented policy only; country-to-prefix match is not enforced by the current DDL | identity.user_account.phone_country_code, phone_e164; profile.candidate_contact.contact_value |
+| India phone format | For country code IN, phone values must use E.164 with the +91 dialing prefix. IN is the ISO country code, not the dialing prefix. | V030 adds checks for declared India numbers on accounts and candidate phone contacts. The earlier ERD snapshot predates this change. | identity.user_account.phone_country_code, phone_e164; profile.candidate_contact.contact_value |
 
 ### Analytics
 
@@ -56,7 +56,7 @@ The HTML table inspector shows captured schema metadata only. Row counts and dis
 | `analytics.v_application_pipeline` | Application counts by job and status, with first and latest submission timestamps. | `application_count, first_application_at, latest_application_at` |
 | `analytics.v_gig_request_capacity` | Gig request state, time window, capacity, accepted workers, and remaining capacity. | `capacity, accepted_count, remaining_capacity` |
 
-> **Snapshot coverage:** column details come from schema bundle V001 to V019; repository migrations currently run through V001 to V024. Refresh the ERD snapshot before treating objects added after the bundle as covered.
+> **Snapshot coverage:** column details come from schema bundle V001 to V019; repository migrations currently run through V001 to V030. Refresh the ERD snapshot before treating objects added after the bundle as covered.
 
 ## Schemas
 
@@ -524,7 +524,7 @@ Person-owned canonical candidate profile, contacts, education, experience, skill
 | `profile` | `candidate_contact` | `id` | `UUID` | NO | gen_random_uuid() | PK, DEFAULT `gen_random_uuid()` | — | — | — | 00000000-0000-4000-8000-000000000001 | Surrogate `UUID` primary key for `profile.candidate_contact`. | `Internal` |
 | `profile` | `candidate_contact` | `candidate_profile_id` | `UUID` | NO | — | FK | profile.candidate_profile(id) | RESTRICT | — | 00000000-0000-4000-8000-000000000001 | Reference to the person-owned canonical candidate profile in `profile.candidate_profile`. | `Personal` |
 | `profile` | `candidate_contact` | `contact_type_key` | `TEXT` | NO | — | FK | master.lookup_value(lookup_key) | NO ACTION | — | contact_type.email | Foreign key linking `contact type key` to `master.lookup_value(lookup_key)`. | `Internal` |
-| `profile` | `candidate_contact` | `contact_value` | `VARCHAR(254)` | NO | — | — | — | — | — | candidate@example.invalid | Contact detail value; when the contact type is phone, policy requires E.164 format and the `+91` prefix for country `IN`. The current column has no phone-specific database validation. | `Internal` |
+| `profile` | `candidate_contact` | `contact_value` | `VARCHAR(254)` | NO | — | — | — | — | — | candidate@example.invalid | Contact detail value; when the contact type is phone, policy requires E.164 format and the `+91` prefix for country `IN`. V030 adds the number-country field and phone constraint after the original ERD export. | `Personal` |
 | `profile` | `candidate_contact` | `is_primary` | `BOOLEAN` | NO | false | DEFAULT `false` | — | — | — | true | Boolean flag controlling or indicating whether is primary. | `Internal` |
 | `profile` | `candidate_contact` | `is_verified` | `BOOLEAN` | NO | false | DEFAULT `false` | — | — | — | true | Boolean flag controlling or indicating whether is verified. | `Internal` |
 | `profile` | `candidate_contact` | `visibility_key` | `TEXT` | NO | 'visibility.private'::text | FK, DEFAULT `'visibility.private'::text` | master.lookup_value(lookup_key) | NO ACTION | — | visibility.granted | Foreign key linking `visibility key` to `master.lookup_value(lookup_key)`. | `Internal` |

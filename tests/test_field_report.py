@@ -23,7 +23,7 @@ def test_guarded_targets_and_rollback(monkeypatch):
     c.execute.assert_not_called()
     c.info.dbname = f.QA
     for test in ("application_mart", "assignment_revocation", "licence_boundaries", "campus_integrity_smoke",
-                 "campus_sharing", "audit_event_isolation", "gig_overlap_test", "gig_decisions", "concurrency_and_integrity",
+                 "campus_sharing", "audit_event_isolation", "gig_overlap_test", "gig_decisions", "private_phone", "concurrency_and_integrity",
                  "business_workflow_smoke"):
         f.verify_qa(c, test)
         assert c.execute.call_args_list[-2].args == ("ROLLBACK",)
@@ -90,11 +90,13 @@ def test_placement_script_requires_ordered_schema():
     demo.execute.return_value.append(("V029",))
     assert f.check_version(demo) == "V029"
     demo.execute.return_value.append(("V030",))
+    assert f.check_version(demo) == "V030"
+    demo.execute.return_value.append(("V031",))
     with pytest.raises(ValueError):
         f.check_version(demo)
 
 
-@pytest.mark.parametrize("version", [26, 27, 28, 29])
+@pytest.mark.parametrize("version", [26, 27, 28, 29, 30])
 def test_qa_only_runs_compatible_checks_without_benchmark_or_export(monkeypatch, version):
     calls = {}
     for key in ("connect", "getpass", "hiring_workflow", "save", "verify_qa", "run_pair"):
@@ -113,3 +115,4 @@ def test_qa_only_runs_compatible_checks_without_benchmark_or_export(monkeypatch,
     assert f.CASES.keys() <= pairs
     assert ("campus_sharing" in scripts) == (f.CAMPUS in pairs) == (version >= 27)
     assert ("gig_decisions" in scripts) == (f.GIG in pairs) == (version >= 29)
+    assert ("private_phone" in scripts) == (f.PHONE in pairs) == (version >= 30)

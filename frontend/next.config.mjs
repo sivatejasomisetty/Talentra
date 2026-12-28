@@ -15,6 +15,7 @@ export default {
             "/api/v1/employer/:path*",
             "/api/v1/campus/:path*",
             "/api/v1/candidates/me",
+            "/api/v1/candidates/me/phone",
             "/api/v1/applications/:path*",
             "/api/v1/jobs/:path*",
             "/api/v1/recruiter/jobs/:path*",

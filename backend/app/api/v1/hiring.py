@@ -93,6 +93,64 @@ def edit_profile(body: Profile, session: Session = STAFF_SESSION):
     """), body.model_dump()))
 
 
+class PhoneEdit(Input):
+    action: Literal["save", "remove"]
+    contact_id: UUID | None = None
+    row_version: int | None = Field(default=None, strict=True, gt=0, le=9223372036854775807)
+    country: str | None = Field(default=None, pattern="^[A-Z]{2}$")
+    number: str | None = Field(default=None, pattern=r"^[+][1-9][0-9]{7,14}$", repr=False)
+
+    @model_validator(mode="after")
+    def check_operation(self):
+        if (self.contact_id is None) != (self.row_version is None):
+            raise ValueError("Contact ID and version must be paired")
+        if self.action == "remove":
+            if self.contact_id is None or self.country is not None or self.number is not None:
+                raise ValueError("Removal requires just the current contact and version")
+        elif not self.country or not self.number or (self.country == "IN" and not self.number.startswith("+91")):
+            raise ValueError("Check the country and international number")
+        return self
+
+
+def phone_enabled(session):
+    return session.execute(text("""
+        SELECT to_regprocedure('profile.edit_private_phone(text,uuid,bigint,text,text)') IS NOT NULL
+    """)).scalar_one() is True
+
+
+@router.get("/candidates/me/phone")
+def private_phone(session: Session = STAFF_SESSION):
+    if not phone_enabled(session):
+        return {"available": False}
+    return required(session.execute(text("""
+        SELECT true AS available,
+            (SELECT jsonb_agg(jsonb_build_object('code',country_code,'name',country_name)
+                               ORDER BY country_name,country_code)
+             FROM master.country WHERE is_active) AS countries,
+            CASE WHEN c.id IS NOT NULL THEN jsonb_build_object(
+                'contact_id',c.id,'row_version',c.row_version,'country',c.phone_country_code,
+                'ending',right(c.contact_value,4),'verified',c.is_verified,
+                'private',c.visibility_key='visibility.private') END AS phone
+        FROM profile.candidate_profile p
+        LEFT JOIN profile.candidate_contact c ON c.candidate_profile_id=p.id
+          AND c.contact_type_key='contact_type.phone' AND c.is_primary
+        WHERE p.user_account_id=security.current_user_id() AND p.deleted_at IS NULL
+          AND p.profile_status_key='profile_status.active'
+    """)))
+
+
+@router.post("/candidates/me/phone")
+def edit_phone(body: PhoneEdit, session: Session = STAFF_SESSION):
+    if not phone_enabled(session):
+        raise AppError(503, "phone_unavailable", "Phone editing requires V030")
+    status = session.execute(text("""
+        SELECT profile.edit_private_phone(:action,:contact_id,:row_version,:country,:number)
+    """), body.model_dump()).scalar_one()
+    if status not in ("added", "updated", "removed", "unchanged"):
+        raise AppError(409, "conflict", "Refresh the contact and check the selected country")
+    return {"status": status}
+
+
 OPEN_JOB = """
     FROM recruitment.job_requirement j
     JOIN profile.candidate_profile p ON p.user_account_id=security.current_user_id()

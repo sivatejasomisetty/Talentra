@@ -155,3 +155,35 @@
   border: 1px solid #bab5ac;
   border-radius: 4px;
 }
+
+.phoneEditor {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: clamp(20px, 5vw, 72px);
+  padding: 24px 0;
+  border-top: 1px solid #cbc6bb;
+}
+.phoneEditor h3 {
+  margin-top: 12px;
+  font-size: clamp(28px, 3vw, 42px);
+}
+.phoneEditor form label:first-child {
+  margin-top: 0;
+}
+.phoneEditor select,
+.phoneEditor input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  margin-top: 6px;
+  padding: 12px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #bab5ac;
+  border-radius: 4px;
+  font-size: 16px;
+}
+.phoneEditor [role="alert"] {
+  color: #9d3614;
+}

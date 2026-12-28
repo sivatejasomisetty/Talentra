@@ -26,7 +26,7 @@ The [GitHub workflow](../.github/workflows/release-checks.yml) runs the same com
 
 ## Quick role verification
 
-For the signed-in workflows alone, run this from PowerShell on the machine with an approved V026, V027, V028 or V029 demo database and backend dependencies. V028 adds a four-question publication and a restricted review with negative checks for mismatched jobs, blocked access, placement visibility and revoked assignments.
+For the signed-in workflows alone, run this from PowerShell on the machine with an approved V026, V027, V028, V029 or V030 demo database and backend dependencies. V028 adds a four-question publication and a restricted review with negative checks for mismatched jobs, blocked access, placement visibility and revoked assignments.
 
 ```powershell
 python D:/Downloads/Talentra/benchmarks/field_report.py --workflows-only
@@ -52,7 +52,7 @@ python D:/Downloads/Talentra/benchmarks/field_report.py
 
 V029 adds [gig decisions](../tests/gig_decisions.sql) and two-session acceptance versus withdrawal to the full report. Use a fresh disposable demo fixture with a future seed shift and no provider binding or active dispatcher. The SQL fixture simulates a provider inside the rollback transaction. The quick role command covers only local cancellation, release and withdrawal for V029. It cannot certify provider delivery.
 
-The script targets local port 5432 as postgres. It requires the existing synthetic talentra_bench and the disposable, already seeded talentra_restore_qa through V026, V027, V028 or V029 with restricted talentra_app grants. From V027 onward the full report adds placement revocation and two-session contention checks. It creates no database, applies no migration and never resumes the loader. The benchmark session is read-only. QA workflow fixtures run with rollback. As with other PostgreSQL rollback tests, sequence values may advance.
+The script targets local port 5432 as postgres. It requires the existing synthetic talentra_bench and the disposable, already seeded talentra_restore_qa through V026, V027, V028, V029 or V030 with restricted talentra_app grants. From V027 onward the full report adds placement revocation and two-session contention checks. It creates no database, applies no migration and never resumes the loader. The benchmark session is read-only. QA workflow fixtures run with rollback. As with other PostgreSQL rollback tests, sequence values may advance.
 
 Open **PostgreSQL** in the local Next.js site and choose **Refresh report**. For later sessions, run the following from the frontend folder after installing dependencies and building. Keep this mode bound to loopback.
 
@@ -111,3 +111,9 @@ Keep applications unpartitioned until plans show time pruning would help. Existi
 | Notifications, community and analytics | Restrict delivery addresses, redact errors and moderate public fields. Exclude raw recipients and message bodies from reporting. Review small groups for reidentification risk. |
 
 These are release requirements. Validate encryption and key custody, provider controls, MFA, retention and the audit trail independently. A successful demo is insufficient for production sign-off.
+
+## Private phone rollout
+
+On an approved disposable target through V029, review `psql -X -v ON_ERROR_STOP=1 -f benchmarks/phone_preflight.sql` under the migration owner with the target selected securely. The read-only query refuses partial RLS visibility. All three counts must be zero before applying V030. Resolve legacy exceptions with the owner. Never export numbers or infer countries to force a migration through.
+
+Use the team's migration runner for the approved version. Recheck role grants with the approved setup process. Run `python benchmarks/field_report.py --qa-only` on the matching seeded local QA target. V030 includes [rollback checks](../tests/private_phone.sql), candidate API operations and two competing attempts to create a primary number. A successful run requires the second session to block and recover after the first transaction rolls back. Verify the actual mobile and desktop session separately, including a stale edit from two tabs.

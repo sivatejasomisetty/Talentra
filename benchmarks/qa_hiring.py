@@ -53,6 +53,22 @@ def verify_hiring(driver):
                 SELECT NOT rolsuper AND NOT rolbypassrls AND row_security_active('recruitment.application')
                 FROM pg_roles WHERE rolname=current_user
             """)).scalar_one())
+            set_request_context(session, demo(7), None)
+            if hiring.phone_enabled(session):
+                original = hiring.private_phone(session)
+                expect(original["available"] and original["phone"] is None)
+                phone = hiring.PhoneEdit(action="save", country="IN", number="+919999000456")
+                expect(hiring.edit_phone(phone, session)["status"] == "added")
+                contact = hiring.private_phone(session)["phone"]
+                expect(contact["ending"] == "0456" and contact["private"] and not contact["verified"])
+                conflict(lambda: hiring.edit_phone(phone, session))
+                remove = hiring.PhoneEdit(action="remove", contact_id=contact["contact_id"],
+                                          row_version=contact["row_version"])
+                set_request_context(session, demo(5), demo(102))
+                conflict(lambda: hiring.edit_phone(remove, session))
+                set_request_context(session, demo(7), None)
+                expect(hiring.edit_phone(remove, session)["status"] == "removed")
+                expect(hiring.private_phone(session)["phone"] is None)
             set_request_context(session, demo(4), demo(102))
             admin = Principal("fixture", "admin", internal_user_id=demo(4))
             baseline = analytics.progression(90, session, admin, demo(102))

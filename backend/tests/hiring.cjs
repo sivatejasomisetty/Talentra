@@ -122,6 +122,8 @@ const origin = "http://127.0.0.1:" + port,
       row_version: 1,
       submitted_at: previewData.snapshot_at,
     };
+    let phone = null,
+      phoneWrites = 0;
     let corruptQueue = false;
     let responses,
       published = false,
@@ -208,6 +210,51 @@ const origin = "http://127.0.0.1:" + port,
         assert.deepEqual(req.postDataJSON(), { granted_at: grantedAt });
         shared = false;
         return send({ applications_revoked: 1 });
+      }
+      if (u.pathname === "/api/v1/candidates/me/phone") {
+        assert.equal(req.headers()["x-tenant-id"], undefined);
+        assert.equal(u.search, "");
+        if (req.method() === "GET")
+          return send({
+            available: true,
+            phone,
+            countries: [
+              { code: "IN", name: "India" },
+              { code: "US", name: "United States" },
+            ],
+          });
+        const edit = req.postDataJSON();
+        phoneWrites++;
+        if (edit.action === "remove") {
+          assert.deepEqual(edit, {
+            action: "remove",
+            contact_id: phone.contact_id,
+            row_version: phone.row_version,
+          });
+          phone = null;
+          return send({ status: "removed" });
+        }
+        assert.equal(edit.action, "save");
+        if (phone) {
+          assert.equal(edit.row_version, phone.row_version);
+          assert.equal(edit.contact_id, phone.contact_id);
+          phone.row_version++;
+          return send({}, 409);
+        }
+        assert.deepEqual(edit, {
+          action: "save",
+          number: "+919999000456",
+          country: "IN",
+        });
+        phone = {
+          ending: "0456",
+          contact_id: randomUUID(),
+          row_version: 1,
+          country: "IN",
+          verified: false,
+          private: true,
+        };
+        return send({ status: "added" });
       }
       if (u.pathname === "/api/v1/candidates/me") {
         assert.equal(req.headers()["x-tenant-id"], undefined);
@@ -848,6 +895,28 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByLabel("Full name").waitFor();
     await p.getByText("Save profile", { exact: true }).click();
     await p.getByText("Profile saved.").waitFor();
+    await p.getByRole("button", { name: "Private phone", exact: true }).click();
+    await p.getByLabel("Number country").selectOption("IN");
+    await p.getByLabel("International phone").fill("+14155550100");
+    await p.getByText("Save private phone").click();
+    await p.getByText(/Use .91 followed/).waitFor();
+    assert.equal(phoneWrites, 0);
+    await p.getByLabel("International phone").fill("+919999000456");
+    await p.getByText("Save private phone").click();
+    await p.getByText("Ending in 0456").waitFor();
+    assert.equal(await p.getByLabel("International phone").inputValue(), "");
+    assert.ok(!(await p.locator("body").innerText()).includes("9999000456"));
+    await p.getByLabel("International phone").fill("+919999000789");
+    await p.getByText("Replace phone").click();
+    await p.getByText(/This contact changed/).waitFor();
+    await p.locator(".workbench").getByText("Refresh", { exact: true }).click();
+    await p.getByText("Remove phone").click();
+    await p.getByText("Add a phone number").waitFor();
+    assert.equal(phoneWrites, 3);
+    assert.equal(phone, null);
+    console.log(
+      "Private contact validation, redaction, stale write and removal passed",
+    );
     await login("Recruiter");
     await p.getByLabel("Workspace ID", { exact: true }).fill(tenant);
     await p.getByText("Load workspace", { exact: true }).click();

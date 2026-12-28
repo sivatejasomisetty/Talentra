@@ -47,7 +47,7 @@ Neon project
   benchmark                 -> disposable large-volume test branch (or local PostgreSQL)
 ```
 
-**Never edit a migration after it has been applied anywhere.** Compare the repository with `public.tal_schema_migration` on the approved development branch before applying a new version. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory ends at V029. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for later objects.
+**Never edit a migration after it has been applied anywhere.** Compare the repository with `public.tal_schema_migration` on the approved development branch before applying a new version. The runner stores SHA-256 checksums and stops if an applied migration has changed. The migration directory ends at V030. The checked-in ERD metadata snapshot ends at V019, so refresh it before relying on dictionary coverage for later objects.
 
 Open [the interactive data dictionary](docs/data_dictionary.html) in a browser to browse the captured columns and open a table-details dialog with its keys, indexes, checks, and RLS status. It is a static schema snapshot; row counts and storage size are intentionally not presented as live values.
 
@@ -129,6 +129,9 @@ The migration runner needs `psql` and `sha256sum`. Do not paste `apply_migration
 | V027 | Time-limited placement sharing, withdrawal and stricter cross-tenant application reads |
 | V028 | Screening questions at publication, job-specific answers and restricted response visibility |
 | V029 | Gig decisions, worker cancellation and tenant-bound provider handoff |
+| V030 | Private candidate phone, India calling prefix, verification reset and guarded edits |
+
+For V030 review the [phone preflight](benchmarks/phone_preflight.sql) and [deployment checks](docs/gate_review.md#private-phone-rollout) first. In an authenticated Candidate or Student workspace, **Private phone** manages a personal contact. Number changes never replace login information.
 
 [Gig decisions and provider earnings](docs/backend_integration.md#gig-decisions-and-provider-earnings) describes which actions require V029 and how a pending cancellation affects capacity. A separate provider adapter and approved database verification are still required.
 

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import "./hiring.css";
+import { PrivatePhone } from "./private-phone";
 import { QueueBreakdown } from "./queue.jsx";
 import { actions, validateQueue } from "./queue.mjs";
 
@@ -208,6 +209,7 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
     assigned: "/recruiter/jobs",
     jobs: "/jobs",
     profile: "/candidates/me",
+    phone: "/candidates/me/phone",
     mine: "/applications/me",
     detail: "/jobs/" + job?.id,
     queue: "/recruiter/jobs/" + job?.id + "/applications",
@@ -216,7 +218,7 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
     (page === "queue"
       ? "/recruiter/jobs/" + job.id + "/pipeline"
       : paths[page]) +
-    (page === "detail" || page === "profile"
+    (page === "detail" || page === "profile" || page === "phone"
       ? ""
       : "?offset=" +
         offset +
@@ -229,7 +231,9 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
     if (user.expired) throw Error("401");
     const headers = {
       Authorization: "Bearer " + user.access_token,
-      ...(url === "/candidates/me" ? {} : { "X-Tenant-Id": tenant }),
+      ...(url === paths.profile || url === paths.phone
+        ? {}
+        : { "X-Tenant-Id": tenant }),
     };
     if (body) headers["Content-Type"] = "application/json";
     const response = await fetch("/api/v1" + url, {
@@ -287,7 +291,13 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
       onChanged();
     } catch (e) {
       if (e.message !== "422") display(null);
-      warn(issue(e.message));
+      warn(
+        page === "phone" && e.message === "422"
+          ? "Check the country and international phone format."
+          : page === "phone" && e.message === "409"
+            ? "This contact changed or the country is unavailable. Refresh before trying again."
+            : issue(e.message),
+      );
     } finally {
       save(false);
     }
@@ -309,6 +319,7 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
                 jobs: "Find jobs",
                 mine: "My applications",
                 profile: "My profile",
+                phone: "Private phone",
               },
         ).map(([key, label]) => (
           <button
@@ -548,6 +559,13 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
             </form>
           )}
         </div>
+      )}
+      {page === "phone" && result && (
+        <PrivatePhone
+          data={result}
+          saving={saving}
+          submit={(body, msg) => write(paths.phone, "POST", body, msg)}
+        />
       )}
       {result && page === "profile" && (
         <form

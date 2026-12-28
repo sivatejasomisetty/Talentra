@@ -12,7 +12,7 @@ from uuid import UUID
 import psycopg
 from benchmark_runner import load_queries, percentile
 from index_trials import measure
-from qa_contention import CAMPUS, CASES, GIG, run_pair
+from qa_contention import CAMPUS, CASES, GIG, PHONE, run_pair
 from local_report import query
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -252,8 +252,8 @@ def check_version(demo):
     if demo.info.dbname != QA:
         raise ValueError("Expected disposable QA database")
     versions = [v for v, in demo.execute("SELECT version FROM public.tal_schema_migration ORDER BY version")]
-    if len(versions) not in range(26, 30) or versions != [f"V{i:03}" for i in range(1, len(versions)+1)]:
-        raise ValueError("Expected contiguous migrations from V001 through V026, V027, V028 or V029")
+    if len(versions) not in range(26, 31) or versions != [f"V{i:03}" for i in range(1, len(versions)+1)]:
+        raise ValueError("Expected contiguous migrations from V001 through V026, V027, V028, V029 or V030")
     return versions[-1]
 
 
@@ -269,9 +269,12 @@ def rollback_checks(demo, password, version, run):
     if version >= "V027":
         scripts.append("campus_sharing")
         pairs.append(CAMPUS)
-    if version == "V029":
+    if version >= "V029":
         scripts.append("gig_decisions")
         pairs.append(GIG)
+    if version >= "V030":
+        scripts.append("private_phone")
+        pairs.append(PHONE)
     run("Hiring lifecycle", lambda: hiring_workflow(password))
     for test in scripts:
         run(test, lambda test=test: verify_qa(demo, test))

@@ -275,3 +275,49 @@ def test_pipeline_filters_only_after_visibility_and_reports_one_snapshot(client)
     assert "LIMIT" not in before and "LIMIT 25 OFFSET" in after
     assert "168 hours" in after and "statement_timestamp()" in after
     assert all(field not in sql for field in ["email", "phone", "cover_note", "answer_text"])
+
+
+def test_phone_is_personal_and_masked(client):
+    http, db = client
+    path = "/api/v1/candidates/me/phone"
+    with TestClient(create_app()) as guest:
+        assert guest.get(path).status_code == 401
+        assert guest.post(path, json={"action": "remove"}).status_code == 401
+    db.execute.return_value.scalar_one.return_value = False
+    assert http.get(path).json() == {"available": False}
+    sample = {"action": "save", "number": "+919999000456", "country": "IN"}
+    assert http.post(path, json=sample).status_code == 503
+    db.execute.return_value.scalar_one.return_value = True
+    data = {"available": True, "phone": {"ending": "0456", "row_version": 1,
+            "contact_id": str(uuid4()), "private": True, "verified": False},
+            "countries": [{"code": "IN", "name": "India"}]}
+    db.execute.return_value.mappings.return_value.one_or_none.return_value = data
+    response = http.get(path)
+    assert response.json() == data and response.headers["cache-control"] == "no-store"
+    sql = str(db.execute.call_args.args[0])
+    assert "right(c.contact_value,4)" in sql and "p.user_account_id=security.current_user_id()" in sql
+    assert "current_tenant_id" not in sql and "c.is_primary" in sql
+
+
+def test_phone_validation_and_stale_edits(client):
+    http, db = client
+    path = "/api/v1/candidates/me/phone"
+    sample = {"action":"save","number":"+919999000456","country":"IN"}
+    for bad in [{"number":"+14155550100"}, {"number":"+91 00000000"}, {"number":"+9100"},
+                {"number":"+9112345678901234"}, {"country":"91"}, {"country":"in"}, {"country":None},
+                {"contact_id":str(uuid4())}, {"row_version":1}, {"is_verified": True},
+                {"visibility_key":"visibility.granted"}, {"actor":str(uuid4())}, {"action":"remove"}]:
+        response = http.post(path, json={**sample,**bad})
+        assert response.status_code == 422 and "number" not in response.text
+        assert (bad.get("number") or sample["number"]) not in response.text
+    db.execute.assert_not_called()
+    db.execute.return_value.scalar_one.side_effect=[True,"added",True,"updated",True,None,True,"removed"]
+    assert http.post(path,json=sample).json()=={"status":"added"}
+    version = {"contact_id":str(uuid4()),"row_version":1}
+    changed = {**sample,**version,"country":"US","number":"+14155550100"}
+    assert http.post(path,json=changed).json()=={"status":"updated"}
+    assert http.post(path,json=changed).status_code==409
+    assert http.post(path,json={**version,"row_version":2,"action":"remove"}).json()=={"status":"removed"}
+    query, params = db.execute.call_args.args
+    assert "profile.edit_private_phone" in str(query)
+    assert params["country"] is None and params["number"] is None and params["row_version"]==2

@@ -15,7 +15,7 @@ def test_local_qa_stops_at_v026(tmp_path):
     (tmp_path / "migrations").mkdir()
     runner = Path(__file__).resolve().parents[1] / "scripts/apply_migrations.sh"
     shutil.copyfile(runner, tmp_path / "scripts/apply_migrations.sh")
-    for n in range(1, 30):
+    for n in range(1, 31):
         (tmp_path / f"migrations/V{n:03}__sample.sql").write_text("-- fixture\n", encoding="ascii")
     stub = """
     psql() {
@@ -25,7 +25,7 @@ def test_local_qa_stops_at_v026(tmp_path):
     """
     env = {k: v for k, v in os.environ.items() if k.upper() in {"SYSTEMROOT", "PATH", "TEMP", "TMP"}}
     env["DATABASE_URL"] = "fixture"
-    for args, expected in [(("--through", "V026"), 26), ((), 29), (("--through", "V099"), 0),
+    for args, expected in [(("--through", "V026"), 26), ((), 30), (("--through", "V099"), 0),
                            (("--through", "26"), 0), (("--through",), 0)]:
         res = subprocess.run([bash, "--noprofile", "--norc", "-c", stub, "fixture", *args],
                              env=env, cwd=tmp_path, capture_output=True, text=True, timeout=90)

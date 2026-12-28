@@ -125,7 +125,7 @@ DOMAIN_RULES: list[dict[str, str]] = [
     {
         "title": "India phone format",
         "rule": "For country code IN, phone values must use E.164 with the +91 dialing prefix. IN is the ISO country code, not the dialing prefix.",
-        "enforcement": "Documented policy only; country-to-prefix match is not enforced by the current DDL",
+        "enforcement": "V030 adds checks for declared India numbers on accounts and candidate phone contacts. The earlier ERD snapshot predates this change.",
         "evidence": "identity.user_account.phone_country_code, phone_e164; profile.candidate_contact.contact_value",
     },
 ]
@@ -678,6 +678,9 @@ def classify_sensitivity(schema: str, table: str, col_name: str) -> str:
     t = table.lower()
     s = schema.lower()
 
+    if (s, t, c) == ("profile", "candidate_contact", "contact_value"):
+        return "Personal"
+
     # Explicitly Sensitive
     sensitive_tokens = (
         "password",
@@ -867,7 +870,7 @@ def describe_column(schema: str, table: str, col: dict[str, Any], is_pk: bool, f
     if c == "id" and is_pk:
         return f"Surrogate `{format_data_type(col)}` primary key for `{schema}.{table}`."
     if schema == "profile" and table == "candidate_contact" and c == "contact_value":
-        return "Contact detail value; when the contact type is phone, policy requires E.164 format and the `+91` prefix for country `IN`. The current column has no phone-specific database validation."
+        return "Contact detail value; when the contact type is phone, policy requires E.164 format and the `+91` prefix for country `IN`. V030 adds the number-country field and phone constraint after the original ERD export."
     if is_pk:
         return f"Primary key identifying a row in `{schema}.{table}`."
     if fk_target:
@@ -977,7 +980,7 @@ def build_dictionary() -> tuple[dict[str, Any], str]:
         "## Domain Rules and Review Notes",
         "",
         "- Phone numbers are stored as E.164 values, including the international dialing prefix. When `phone_country_code` is `IN` (ISO 3166-1 alpha-2), `phone_e164` must start with `+91`; store `IN` in the country field, not `91` or `+91`. Do not apply the India prefix rule to users whose country is not `IN`.",
-        "- The current `identity.user_account` check validates generic E.164 syntax but does not check the country/prefix pair. `profile.candidate_contact.contact_value` is free text and has no phone-specific database validation. The India rule is documented policy, not yet a database-enforced constraint.",
+        "- V030 adds the India prefix check on accounts and candidate phone contacts. The historical column inventory predates `profile.candidate_contact.phone_country_code` and `row_version`. Verify the migration ledger before relying on those fields.",
         "- Nullable reasons and sensitivity labels are generated using column metadata and naming heuristics. They are present for each documented column, but a domain owner must review their meaning; generated annotations are not proof of policy compliance.",
         "",
         "## Rules and Analytics",

@@ -80,3 +80,14 @@ def test_worker_withdrawal_waits_on_employer_acceptance():
     a.execute.assert_any_call(CASES["Gig acceptance"])
     b.execute.assert_any_call(WORKER)
     b.execute.assert_any_call(WITHDRAW)
+
+
+def test_primary_phone_creation_runs_as_candidate_and_requires_serialization():
+    from qa_contention import ADD_PHONE, PERSONAL, PHONE
+    a, b = session(1), session(2)
+    run_pair(a, b, PHONE)
+    for conn in (a, b):
+        conn.execute.assert_any_call("SET LOCAL ROLE talentra_app")
+        conn.execute.assert_any_call(PERSONAL)
+        conn.execute.assert_any_call(ADD_PHONE)
+        conn.transaction.assert_called_once_with(force_rollback=True)

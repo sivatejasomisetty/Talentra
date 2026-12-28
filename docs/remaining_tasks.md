@@ -41,7 +41,8 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 
 - [ ] Map the 12 recorded local QA steps on talentra_restore_qa through V026 to assertions. The capture records execution, including audit, RLS, gig, campus and application mart scripts. Confirm actual runtime roles and cover any missing denials for cross-tenant access, unassigned recruiters, profile creation, blocking, consultant engagement and university grants.
 - [ ] Verify gig function execution, restricted error logs, global audit visibility and append-only permissions as the runtime role. Capture independent concurrent sessions for gig capacity and overlap, wallet retries, subscription overlap and device limits.
-- [ ] Resolve the India phone prefix validation gap and document the agreed reapplication cooldown.
+- [ ] Verify V030 country and contact constraints, owner-only edits, verification resets and concurrent creation on an approved disposable database. [Rollout](gate_review.md#private-phone-rollout).
+- [ ] Confirm the reapplication policy with the product owner. The current API refuses another submission to the same job after withdrawal or rejection. No cooldown period has been agreed.
 
 ### API and demo
 
@@ -53,7 +54,7 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 
 - [x] Separate current release evidence from the historical compliance report. The acceptance matrix parses as five fields per row and the presentation KPI register as eleven fields per row.
 - [ ] Link live results to the exact database, revision and date. Keep those results separate from simulated release checks.
-- [ ] Audit V001–V029 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.
+- [ ] Audit V001–V030 dictionary coverage, nullability rationale, PII tags, reserved words, naming, exceptions and ERD parity. Confirm architecture decisions and module ownership.
 - [ ] Confirm missing KPI and recovery targets, the meaning of “minimum 7”, and outstanding policy decisions with organisers. Rehearse the 5–7 minute demo.
 
 ## Production follow-up

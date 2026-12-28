@@ -135,3 +135,9 @@ The queue lists application summaries. Opening responses separately permits a fr
 V029 enqueues a handoff in the assignment transaction. The first delivery lease marks the boundary after which a provider may have acted. A worker can suppress an unclaimed delivery and release a place atomically. After dispatch a cancellation remains pending until the provider reports its decision or work progresses. V024 remains responsible for releasing capacity. The original application keeps its acceptance history. A cancelled assignment determines the worker-facing status.
 
 Provider snapshots replace per-assignment amounts. Duplicate events cannot add earnings. A changed body under a reused event ID is refused and earlier observations cannot overwrite current values. One worker report groups the latest amounts by currency with independent coverage counts. PostgreSQL execution and external delivery verification remain pending.
+
+## ADR-021 - Keep contact numbers separate from sign-in
+
+V030 applies the documented India prefix rule independently to login and contact numbers. An existing contact with no country stays unknown. The editor requires an active country for new values. It never guesses the prefix from a person's address. The personal contact workflow uses a row version and stable ID to reject both a stale replacement and an edit from before a deletion and recreation. The person can remove a primary contact without changing sign-in details. Only the operation name goes into the personal activity record alongside actor and profile IDs.
+
+The current hiring API allows one application per person and job. It treats a prior submission as existing after withdrawal or rejection. The schema has an attempt number and a partial uniqueness constraint for active applications. No cooldown duration was supplied. Reopening a position under a new job ID remains independent. Changing the same-job rule requires a product decision.

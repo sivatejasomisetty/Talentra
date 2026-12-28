@@ -73,6 +73,14 @@ GRANT EXECUTE ON FUNCTION security.set_request_context(uuid,uuid),security.curre
  gig.accept_gig_application(uuid,uuid),sourcing.respond_to_engagement(uuid,boolean) TO talentra_app;
 
 DO $$ BEGIN
+ IF to_regprocedure('profile.edit_private_phone(text,uuid,bigint,text,text)') IS NOT NULL THEN
+  REVOKE INSERT,UPDATE,DELETE ON profile.candidate_contact FROM talentra_app;
+  GRANT INSERT(candidate_profile_id,contact_type_key,contact_value,is_primary,visibility_key,phone_country_code),
+        UPDATE(contact_type_key,contact_value,is_primary,visibility_key,phone_country_code)
+        ON profile.candidate_contact TO talentra_app;
+  REVOKE INSERT,UPDATE,DELETE ON profile.candidate_activity_event FROM talentra_app;
+  GRANT EXECUTE ON FUNCTION profile.edit_private_phone(text,uuid,bigint,text,text) TO talentra_app;
+ END IF;
  IF to_regprocedure('gig.decide_application(uuid,text,uuid)') IS NOT NULL THEN
   GRANT EXECUTE ON FUNCTION gig.decide_application(uuid,text,uuid),gig.worker_shift(uuid) TO talentra_app;
  END IF;

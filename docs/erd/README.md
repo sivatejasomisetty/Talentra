@@ -6,7 +6,7 @@ The dictionary generator reads `talentra_chartdb.json` and `talentra_schema.sql`
 
 ## Known baseline gap
 
-The ERD metadata and SQL bundle are stale relative to V020-V024. The migrations after V019 are not represented in the snapshot assets. The local `talentra_bench` ledger has been verified through V024; the ERD assets still need a separate refresh from the complete migration set before being treated as final schema documentation.
+The ERD metadata and SQL bundle are stale relative to V020-V030. The migrations after V019 are not represented in the snapshot assets. The local `talentra_bench` ledger has been verified through V024; the ERD assets still need a separate refresh from the complete migration set before being treated as final schema documentation.
 
 ## Files
 

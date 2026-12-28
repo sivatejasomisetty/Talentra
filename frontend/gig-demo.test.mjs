@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { changeSchedule, day, initialSchedule } from "./app/login/gig-demo.mjs";
+
+function play(steps) {
+  return steps.reduce(
+    (s, [id, action]) => changeSchedule(s, { id, action }),
+    initialSchedule,
+  );
+}
+test("Adjacent bookings fit. Confirmed cancellations release one reservation. Pending requests and denials keep it.", () => {
+  const start = day(initialSchedule);
+  assert.deepEqual(start.capacity, { places: 4, shifts: 3, reserved: 2 });
+  assert.equal(start.rows[1].conflicts[0].id, "event");
+  assert.equal(start.rows[2].available, true);
+  const adjacent = day(
+    play([
+      ["close", "apply"],
+      ["close", "accept"],
+    ]),
+  );
+  assert.equal(adjacent.hours, 8);
+  assert.deepEqual(
+    adjacent.rows[1].conflicts.map((s) => s.id),
+    ["event", "close"],
+  );
+  assert.equal(play([["stock", "apply"]]), initialSchedule);
+  const request = [["event", "cancel"]];
+  for (const steps of [request, [...request, ["event", "deny"]]]) {
+    const s = play([...steps, ["stock", "apply"]]);
+    assert.equal(s.stock, "open");
+    assert.equal(day(s).capacity.reserved, 2);
+    assert.equal(day(s).hours, 4);
+  }
+  const released = play([
+    ...request,
+    ["event", "confirm"],
+    ["event", "confirm"],
+  ]);
+  assert.equal(day(released).capacity.reserved, 1);
+  assert.equal(day(released).hours, 0);
+  assert.equal(day(released).rows[1].available, true);
+});
+test("Review rechecks conflicts even when both applications came in before an assignment", () => {
+  const pending = [
+    ["event", "cancel"],
+    ["event", "confirm"],
+    ["stock", "apply"],
+    ["close", "apply"],
+  ];
+  for (const [chosen, other] of [
+    ["stock", "close"],
+    ["close", "stock"],
+  ]) {
+    const result = play([...pending, [chosen, "accept"], [other, "accept"]]);
+    assert.equal(result[other], "applied");
+    assert.equal(day(result).capacity.reserved, 2);
+    assert.equal(
+      day(result).rows.find((s) => s.id === other).conflicts[0].id,
+      chosen,
+    );
+    assert.equal(changeSchedule(result, { action: "reset" }), initialSchedule);
+  }
+});
+test("Withdrawal, rejection and acceptance cannot be undone by stale commands", () => {
+  for (const [action, status] of [
+    ["withdraw", "withdrawn"],
+    ["reject", "rejected"],
+    ["accept", "assigned"],
+  ]) {
+    const result = play([
+      ["close", "apply"],
+      ["close", action],
+      ["close", "withdraw"],
+      ["close", "apply"],
+      ["close", "accept"],
+    ]);
+    assert.equal(result.close, status);
+    assert.equal(day(result).hours, status === "assigned" ? 8 : 4);
+  }
+});

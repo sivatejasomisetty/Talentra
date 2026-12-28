@@ -28,10 +28,8 @@ export const roles = [
   [
     "gig_worker",
     "Gig worker",
-    "Check assignments and upcoming shifts.",
+    "Review shifts, schedule conflicts and provider earnings.",
     "My shifts",
-    ["Event support", "Friday · 09:00–13:00"],
-    ["Inventory check", "Saturday · 14:00–18:00"],
   ],
   [
     "employer_admin",

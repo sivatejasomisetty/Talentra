@@ -10,6 +10,15 @@ Open **Analytics** at `/insights`. The 50 IDs follow the [presentation register]
 4. Choose Financial, then Net collections. Reconcile gross payments less refunds and export the filtered CSV. The amount measures cash flow. Revenue recognition needs separate accounting rules.
 5. Open calculation notes to review the proposed source and outstanding evidence for any KPI. Use the benchmark link for the separate measured synthetic database capture.
 
+## Demonstrate a gig cancellation
+
+Open **Gig worker** at `/login` on the public build. This sample runs entirely in the current tab. The private workspace uses authenticated API calls and keeps provider actions outside the browser.
+
+1. Compare the reserved 09:00–13:00 shift with the orange overlap at noon. A 13:00 start is allowed.
+2. Request cancellation. Inventory check stays blocked until you simulate confirmation. A decline keeps the booking. Reset shifts to try the other outcome.
+3. After confirmation, apply for both remaining shifts. Switch to the **Employer admin** sample and open it. One of four places is already held by another worker. Assign Inventory check. Two places are now held. Closing crew overlaps and cannot be assigned to this worker.
+4. Return to **Gig worker**. Compare the earlier earnings in INR and USD. A zero has a reporting record. A dash means no reported amount. The new booking contributes no earnings. Signing out resets the schedule.
+
 ## Evidence and delivery
 
 The demonstration uses 365 deterministic UTC days anchored to the release date. Hiring stages and channel counts come from the overview scenario. Other inputs, including operational snapshots, monetary values and duration histograms, are illustrative. They do not model a reconciled transaction ledger. Role selection narrows the catalog only. This public route never reads private workspace records.

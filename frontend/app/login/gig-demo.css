@@ -1,0 +1,161 @@
+.gigHeadline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gigHeadline h2 {
+  font:
+    400 clamp(32px, 4.3vw, 60px)/1.08 Georgia,
+    serif;
+  letter-spacing: -0.05em;
+  margin: 0.25em 0;
+}
+.gigHeadline em {
+  color: #5146cf;
+}
+.gigSchedule {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 32px;
+  border-bottom: 1px solid #bcb7ad;
+}
+.gigSchedule li,
+.gigAxis {
+  display: grid;
+  grid-template-columns: minmax(165px, 1fr) minmax(180px, 2.25fr) minmax(
+      196px,
+      1fr
+    );
+  align-items: center;
+  gap: 24px;
+}
+.gigAxis {
+  margin-top: 36px;
+}
+.gigAxis > div:last-child {
+  display: flex;
+  justify-content: space-between;
+  margin-inline: -2.5ch;
+}
+.gigSchedule li {
+  border-top: 1px solid #cbc6bb;
+  padding: 20px 0;
+  min-height: 96px;
+}
+.gigSchedule span,
+.gigAxis {
+  font: 13px/1.6 monospace;
+  color: #5a534a;
+}
+.gigTrack {
+  position: relative;
+  height: 48px;
+  border-inline: 1px solid #cdc8bc;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(20% - 1px),
+    #ded9ce calc(20% - 1px) 20%
+  );
+}
+.gigTrack span,
+.gigTrack i {
+  position: absolute;
+  inset-block: 10px;
+  background: #e0ddf7;
+  box-sizing: border-box;
+  border: 1px solid #9186d7;
+  border-radius: 3px;
+}
+.gigSchedule
+  :is([data-state="assigned"], [data-state="declined"])
+  .gigTrack
+  span {
+  background: #5146cf;
+  border-color: #5146cf;
+}
+.gigSchedule [data-state="cancelling"] .gigTrack span {
+  background: repeating-linear-gradient(
+    135deg,
+    #5146cf 0 6px,
+    #796fe1 6px 12px
+  );
+}
+.gigSchedule [data-state="applied"] .gigTrack span {
+  border: 2px dashed #5146cf;
+}
+.gigSchedule
+  :is(
+    [data-state="rejected"],
+    [data-state="cancelled"],
+    [data-state="withdrawn"]
+  )
+  .gigTrack
+  span {
+  border: 1px dashed #888176;
+  background: transparent;
+}
+.gigTrack i {
+  background: #ff8454;
+  border-color: #bc542b;
+}
+.gigAction {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+}
+.gigAction b {
+  font: 600 14px/1.4 Arial;
+  text-transform: none;
+}
+.gigSchedule [data-state="conflict"] .gigAction b {
+  color: #9d3614;
+}
+.gigAction button {
+  margin: 3px 5px 3px 0;
+}
+.gigProvider span {
+  display: block;
+}
+@media (max-width: 850px) {
+  .gigSchedule li {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  .gigTrack {
+    grid-column: 1/-1;
+    grid-row: 1;
+    height: 40px;
+  }
+  .gigAxis {
+    display: block;
+    margin: 24px 2.5ch 0;
+  }
+  .gigSchedule h3 {
+    font-size: 21px;
+  }
+  .gigAction button {
+    width: 100%;
+    margin-right: 0;
+    min-height: 42px;
+    padding: 8px;
+    white-space: normal;
+  }
+  .gigAction {
+    min-width: 0;
+  }
+}
+@media (max-width: 470px) {
+  .gigAxis {
+    font-size: 10px;
+  }
+  .gigSchedule span {
+    font-size: 12px;
+  }
+  .gigSchedule li {
+    min-height: 0;
+    padding: 10px 0 18px;
+  }
+}

@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { roles, emailFor } from "./roles";
 import { Wordmark } from "../report-header";
 import PlacementDemo from "./placement-demo.jsx";
+import GigDemo from "./gig-demo.jsx";
+import { changeSchedule, initialSchedule } from "./gig-demo.mjs";
 import "./signin.css";
 
 export default function Login({ demo = false, start, ready, message }) {
@@ -10,6 +12,7 @@ export default function Login({ demo = false, start, ready, message }) {
     [active, open] = useState(false);
   const [touch, feedback] = useState(false);
   const [sharing, change] = useState(false);
+  const [schedule, dispatch] = useReducer(changeSchedule, initialSchedule);
   const [locked, lock] = useState(null),
     [error, say] = useState(""),
     [busy, wait] = useState(false);
@@ -88,6 +91,7 @@ export default function Login({ demo = false, start, ready, message }) {
             className="secondary"
             onClick={() => {
               change(false);
+              dispatch({ action: "reset" });
               switchTo(role);
             }}
           >
@@ -110,26 +114,36 @@ export default function Login({ demo = false, start, ready, message }) {
           <h1>
             {name} <em>workspace.</em>
           </h1>
-          <div className="deskBody">
-            <div>
-              <h2>{title}</h2>
-              <p>{description}</p>
+          {demo && ["gig_worker", "employer_admin"].includes(role) && (
+            <GigDemo
+              worker={role === "gig_worker"}
+              schedule={schedule}
+              dispatch={dispatch}
+              switchTo={switchTo}
+            />
+          )}
+          {role !== "gig_worker" && (
+            <div className="deskBody">
+              <div>
+                <h2>{title}</h2>
+                <p>{description}</p>
+              </div>
+              <div>
+                {items.map(([label, value]) => (
+                  <div key={label}>
+                    <span>{label}</span>
+                    <strong>{value}</strong>
+                  </div>
+                ))}
+                {role === "platform_admin" && (
+                  <a href="/benchmark">Open benchmark checks →</a>
+                )}
+                {role === "recruiter" && (
+                  <a href="/studio">Explore simulated applications →</a>
+                )}
+              </div>
             </div>
-            <div>
-              {items.map(([label, value]) => (
-                <div key={label}>
-                  <span>{label}</span>
-                  <strong>{value}</strong>
-                </div>
-              ))}
-              {role === "platform_admin" && (
-                <a href="/benchmark">Open benchmark checks →</a>
-              )}
-              {role === "recruiter" && (
-                <a href="/studio">Explore simulated applications →</a>
-              )}
-            </div>
-          </div>
+          )}
           <button className="secondary" onClick={() => switchTo(role)}>
             Switch role
           </button>

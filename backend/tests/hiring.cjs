@@ -122,6 +122,7 @@ const origin = "http://127.0.0.1:" + port,
       row_version: 1,
       submitted_at: previewData.snapshot_at,
     };
+    let corruptQueue = false;
     let responses,
       published = false,
       sent = false,
@@ -566,11 +567,29 @@ const origin = "http://127.0.0.1:" + port,
           })),
         });
       }
-      if (
-        path === "/applications/me" ||
-        path === "/recruiter/jobs/" + job.id + "/applications"
-      )
-        return send(sent ? [record] : []);
+      if (path === "/applications/me") return send(sent ? [record] : []);
+      if (path === "/recruiter/jobs/" + job.id + "/pipeline") {
+        const focus = u.searchParams.get("focus");
+        const aged = record.stage === "applied";
+        const matches =
+          focus === "all" ||
+          focus === record.stage ||
+          (focus === "aged" && aged);
+        return send({
+          tenant_id: tenant,
+          job_id: job.id,
+          job_stage: job.stage,
+          focus,
+          page_offset: Number(u.searchParams.get("offset")),
+          as_of: new Date(
+            Date.parse(record.submitted_at) + 8 * 86400000,
+          ).toISOString(),
+          counts: { [record.stage]: 1 },
+          total: corruptQueue ? 2 : 1,
+          aged: aged ? 1 : 0,
+          items: matches ? [record] : [],
+        });
+      }
       if (
         path.endsWith("/applications/" + record.id) &&
         req.method() === "PATCH"
@@ -832,7 +851,23 @@ const origin = "http://127.0.0.1:" + port,
     await login("Recruiter");
     await p.getByLabel("Workspace ID", { exact: true }).fill(tenant);
     await p.getByText("Load workspace", { exact: true }).click();
+    corruptQueue = true;
     await p.getByText(/Review applications/).click();
+    await p.getByText(/Application totals could not be verified/).waitFor();
+    assert.equal(await p.getByText("Review responses").count(), 0);
+    corruptQueue = false;
+    await p.locator(".workbench").getByText("Refresh", { exact: true }).click();
+    const pipeline = p.getByRole("region", {
+      name: "Visible applications by current stage",
+    });
+    await pipeline.getByText(/Applied 7.*days ago/).click();
+    await pipeline.getByText(/1 matching.*Applied/).waitFor();
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await pipeline.getByText("All stages").click();
     assert.equal(await p.getByText("My portfolio").count(), 0);
     await p.getByText("Review responses").click();
     for (const answer of [
@@ -874,6 +909,13 @@ const origin = "http://127.0.0.1:" + port,
       .filter({ hasText: "screening" })
       .waitFor();
     assert.equal(record.row_version, 2);
+    await pipeline.getByRole("button", { name: /screening.*1/i }).click();
+    await pipeline.getByText(/1 matching.*screening/).waitFor();
+    assert.ok(
+      await pipeline
+        .getByRole("button", { name: /Applied 7.*days ago/ })
+        .isDisabled(),
+    );
     await p.getByRole("link", { name: "Progression", exact: true }).click();
     await p.getByText("62.5%", { exact: true }).waitFor();
     await p.getByText("20 currently here · 20%").waitFor();

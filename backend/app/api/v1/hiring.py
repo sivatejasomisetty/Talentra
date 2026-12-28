@@ -292,17 +292,57 @@ def assigned_jobs(offset: int = Query(0, ge=0), session: Session = STAFF_SESSION
     """, {"offset": offset})
 
 
-@router.get("/recruiter/jobs/{job_id}/applications")
-def queue(job_id: UUID, offset: int = Query(0, ge=0), session: Session = STAFF_SESSION):
-    return rows(session, """
+QUEUE_ROWS = """
         SELECT a.id,a.row_version,a.submitted_at,split_part(a.application_status_key,'.',2) AS stage,
                p.headline
         FROM recruitment.application a
         JOIN recruitment.job_requirement j ON (j.id,j.tenant_id)=(a.job_requirement_id,a.tenant_id)
         JOIN profile.candidate_profile p ON p.id=a.candidate_profile_id AND p.deleted_at IS NULL
         WHERE j.id=:job AND """ + ASSIGNED + " AND " + VISIBLE + """
-        ORDER BY a.submitted_at DESC,a.id LIMIT 25 OFFSET :offset
-    """, {"job": job_id, "offset": offset})
+"""
+
+
+@router.get("/recruiter/jobs/{job_id}/applications")
+def queue(job_id: UUID, offset: int = Query(0, ge=0), session: Session = STAFF_SESSION):
+    return rows(session, QUEUE_ROWS + " ORDER BY a.submitted_at DESC,a.id LIMIT 25 OFFSET :offset",
+                {"job": job_id, "offset": offset})
+
+
+QueueFilter = Literal["all", "aged", "applied", "screening", "shortlisted", "interview",
+                      "offered", "joined", "rejected", "withdrawn"]
+
+
+@router.get("/recruiter/jobs/{job_id}/pipeline")
+def pipeline(job_id: UUID, offset: int = Query(0, ge=0), focus: QueueFilter = "all",
+             session: Session = STAFF_SESSION):
+    # Count the visible job once, before filtering or pagination. Both the
+    # selected rows and all counts must use the same PostgreSQL snapshot.
+    result = session.execute(text("""
+        WITH visible AS MATERIALIZED (
+    """ + QUEUE_ROWS + """
+        ), summary AS (
+            SELECT stage, count(*) AS n,
+                count(*) FILTER (WHERE stage='applied'
+                  AND submitted_at <= statement_timestamp()-interval '168 hours') AS aged
+            FROM visible GROUP BY stage
+        ), selected AS (
+            SELECT * FROM visible
+            WHERE CAST(:focus AS text)='all' OR stage=:focus
+               OR (:focus='aged' AND stage='applied'
+                   AND submitted_at <= statement_timestamp()-interval '168 hours')
+            ORDER BY submitted_at DESC,id LIMIT 25 OFFSET :offset
+        )
+        SELECT j.id AS job_id, j.tenant_id, statement_timestamp() AS as_of,
+            split_part(j.job_status_key,'.',2) AS job_stage,
+            CAST(:focus AS text) AS focus, CAST(:offset AS bigint) AS page_offset,
+            (SELECT count(*) FROM visible) AS total,
+            coalesce((SELECT jsonb_object_agg(stage,n) FROM summary),'{}'::jsonb) AS counts,
+            coalesce((SELECT sum(aged)::bigint FROM summary),0) AS aged,
+            coalesce((SELECT jsonb_agg(s ORDER BY s.submitted_at DESC,s.id)
+                      FROM selected s),'[]'::jsonb) AS items
+        FROM recruitment.job_requirement j WHERE j.id=:job AND """ + ASSIGNED),
+        {"job": job_id, "offset": offset, "focus": focus})
+    return required(result)
 
 
 @router.post("/recruiter/jobs/{job_id}/applications/{application_id}/review")

@@ -112,13 +112,24 @@ def verify_hiring(driver):
             app = hiring.apply(key, submission, session)
             conflict(lambda: hiring.apply(key, hiring.JobSubmission(), session))
             expect(any(r["id"] == app["id"] for r in hiring.my_applications(0, session)))
+            def denied_pipeline():
+                try:
+                    hiring.pipeline(key, 0, "all", session)
+                except AppError as exc:
+                    expect(exc.status_code == 404)
+                else:
+                    raise ValueError("Unassigned actor received recruiter totals")
+
             expect(not hiring.queue(key, 0, session))
+            denied_pipeline()
             if screening:
                 current = hiring.Version(row_version=app["row_version"])
                 conflict(lambda: hiring.review(key, app["id"], current, session))
 
             set_request_context(session, demo(5), demo(102))
             expect(hiring.queue(key, 0, session)[0]["id"] == app["id"])
+            pipeline = hiring.pipeline(key, 0, "aged", session)
+            expect(pipeline["counts"] == {"applied": 1} and pipeline["aged"] == 0 and not pipeline["items"])
             if screening:
                 conflict(lambda: hiring.review(demo(401), app["id"], current, session))
                 result = hiring.review(key, app["id"], current, session)
@@ -131,6 +142,9 @@ def verify_hiring(driver):
                 result = hiring.decide(key, app["id"], decision, session)
                 expect(result["stage"] == stage and result["row_version"] == version + 1)
                 version += 1
+                pipeline = hiring.pipeline(key, 0, stage, session)
+                expect(pipeline["counts"] == {stage: 1} and pipeline["total"] == 1)
+                expect(pipeline["items"][0]["id"] == str(app["id"]))
                 if stage == "screening":
                     stale = hiring.Decision(stage="shortlisted", row_version=version-1)
                     conflict(lambda: hiring.decide(key, app["id"], stale, session))
@@ -177,6 +191,8 @@ def verify_hiring(driver):
                         VALUES(:candidate,:recruiter,security.current_user_id())
                     """), {"candidate": demo(301), "recruiter": demo(5)})
                     set_request_context(session, demo(5), demo(102))
+                    hidden = hiring.pipeline(key, 0, "all", session)
+                    expect(hidden["total"] == 0 and not hidden["counts"] and not hidden["items"])
                     expect(answer_count() == 0)
                     conflict(lambda: hiring.review(key, app["id"], hiring.Version(row_version=version), session))
                 finally:
@@ -195,6 +211,7 @@ def verify_hiring(driver):
                         RETURNING id
                     """), {"job": key, "recruiter": demo(5)}).scalar_one())
                     set_request_context(session, demo(5), demo(102))
+                    denied_pipeline()
                     expect(answer_count() == 0)
                     conflict(lambda: hiring.review(key, app["id"], hiring.Version(row_version=version), session))
                 finally:

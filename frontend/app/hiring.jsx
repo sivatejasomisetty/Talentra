@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import "./hiring.css";
+import { QueueBreakdown } from "./queue.jsx";
+import { validateQueue } from "./queue.mjs";
 
 const actions = {
   applied: ["screening", "shortlisted", "rejected"],
@@ -21,6 +23,8 @@ const issue = (status) =>
     404: "This item is no longer available.",
     409: "The record changed or the action is unavailable. Refresh before continuing.",
     422: "Check the form and workspace ID.",
+    queue:
+      "Application totals could not be verified. Refresh before reviewing.",
   })[status] ||
   "Service unavailable. Refresh to check the latest status before retrying.";
 
@@ -206,6 +210,7 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
     [error, warn] = useState(""),
     [message, notify] = useState(""),
     [saving, save] = useState(false);
+  const [focus, filter] = useState("all");
   const paths = {
     assigned: "/recruiter/jobs",
     jobs: "/jobs",
@@ -215,12 +220,18 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
     queue: "/recruiter/jobs/" + job?.id + "/applications",
   };
   const path =
-    paths[page] +
+    (page === "queue"
+      ? "/recruiter/jobs/" + job.id + "/pipeline"
+      : paths[page]) +
     (page === "detail" || page === "profile"
       ? ""
       : "?offset=" +
         offset +
-        (page === "jobs" ? "&q=" + encodeURIComponent(query) : ""));
+        (page === "jobs"
+          ? "&q=" + encodeURIComponent(query)
+          : page === "queue"
+            ? "&focus=" + focus
+            : ""));
   async function request(url, method, body, signal) {
     if (user.expired) throw Error("401");
     const headers = {
@@ -245,14 +256,20 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
     warn("");
     request(path, "GET", null, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) display(data);
+        if (!controller.signal.aborted)
+          display(
+            page === "queue"
+              ? validateQueue(data, job.id, tenant, focus, offset)
+              : data,
+          );
       })
       .catch((e) => {
         if (!controller.signal.aborted) warn(issue(e.message));
       });
     return () => controller.abort();
   }, [path, revision, tenant, user]);
-  function go(name, item = null, start = 0) {
+  function go(name, item = null, start = 0, selected = focus) {
+    filter(name === "queue" ? selected : "all");
     display(null);
     warn("");
     notify("");
@@ -268,7 +285,11 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
     notify("");
     try {
       await request(url, method, body);
-      go(next, next === page ? job : null, next === page ? offset : 0);
+      go(
+        next,
+        next === page ? job : null,
+        next === page && page !== "queue" ? offset : 0,
+      );
       notify(success);
       onChanged();
     } catch (e) {
@@ -278,7 +299,13 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
       save(false);
     }
   }
-  const list = Array.isArray(result);
+  const entries = page === "queue" ? result?.items : result;
+  const list = Array.isArray(entries);
+  const more =
+    list &&
+    (page === "queue"
+      ? offset + entries.length < result.selected
+      : entries.length === 25);
   return (
     <section className="workbench" aria-label="Hiring actions">
       <div className="tools">
@@ -332,9 +359,17 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
         </form>
       )}
       {page === "queue" && <h2>{job.title}</h2>}
-      {list && result.length === 0 && <p>No matching records on this page.</p>}
+      {page === "queue" && result && (
+        <QueueBreakdown
+          report={result}
+          focus={focus}
+          choose={(next) => go("queue", job, 0, next)}
+          busy={saving}
+        />
+      )}
+      {list && entries.length === 0 && <p>No matching records on this page.</p>}
       {list &&
-        result.map((row) => (
+        entries.map((row) => (
           <article key={row.id}>
             <div>
               <h3>
@@ -394,7 +429,7 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
             )}
             {page === "queue" &&
               actions[row.stage] &&
-              job.stage === "published" && (
+              result.job_stage === "published" && (
                 <form
                   className="tools"
                   onSubmit={(e) => {
@@ -445,7 +480,7 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
             )}
           </article>
         ))}
-      {list && (offset > 0 || result.length === 25) && (
+      {list && (offset > 0 || more) && (
         <div className="tools">
           <button
             className="secondary"
@@ -457,7 +492,7 @@ export default function Hiring({ user, recruiter, tenant, onChanged, share }) {
           <span>Page {offset / 25 + 1}</span>
           <button
             className="secondary"
-            disabled={saving || result.length < 25}
+            disabled={saving || !more}
             onClick={() => go(page, job, offset + 25)}
           >
             Next

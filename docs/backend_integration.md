@@ -128,6 +128,14 @@ Use `POST /api/v1/recruiter/jobs/{job_id}/applications/{application_id}/review` 
 
 The browser test exercises all four types using mock API responses. The V028 workflow in `benchmarks/qa_hiring.py` checks a real posting and submission under the restricted role with rollback. It still needs an approved live run.
 
+## Recruiter pipeline
+
+`GET /api/v1/recruiter/jobs/{job_id}/pipeline?focus=all&offset=0` returns the visible job total, counts by current stage, an aged subset, the selected page and its workspace, job, offset, filter and statement time. Use the existing staff session and workspace header. The original applications list remains available. The report and list share the same job membership, recruiter, profile, grant and blocking predicates. An inaccessible job returns 404. A permitted job with no visible applications returns zero and an empty list.
+
+The report groups one job in one database statement before paging. A stage filter narrows the returned rows. The `aged` filter selects applications currently in Applied with a submission timestamp at least 168 hours before the statement. It does not establish how long a record spent in the stage. The page limit is 25 with descending submission time and application ID as a tiebreaker. Changing filters resets pagination. The UI refuses mismatched identities, inconsistent stage totals and invalid pages.
+
+The full-tenant Q05 benchmark ranks jobs by volume. It cannot establish the latency of this assigned-job report. Measure large single-job cohorts under runtime RLS before setting a response-time target.
+
 ## Gig decisions and provider earnings
 
 In the authenticated website, **Gig worker** opens the employer workspace and selects **My applications**. A pending application can be withdrawn once. A future reservation has a separate cancellation control. Each request takes an empty JSON object. The API derives the actor and workspace from the authenticated session. A second submission to the same gig remains unavailable after withdrawal.

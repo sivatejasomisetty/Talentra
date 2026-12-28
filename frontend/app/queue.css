@@ -1,0 +1,59 @@
+.queueBreakdown {
+  margin: 16px 0 24px;
+  padding: 22px 0;
+  border-top: 1px solid #b7b2a6;
+}
+.queueBreakdown .tools h3 {
+  margin-right: auto;
+}
+.queueBars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  gap: 4px 28px;
+}
+.queueBars button {
+  display: grid;
+  grid-template-columns: 100px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  text-transform: capitalize;
+  min-height: 46px;
+  padding: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #242321;
+  font: 15px Arial;
+  cursor: pointer;
+}
+.queueBars button[aria-pressed="true"] {
+  border-color: #5146cf;
+  background: #eeebff;
+}
+.queueBars button:enabled:hover {
+  background: #e4e1f7;
+}
+.queueBars button strong {
+  font: 600 14px monospace;
+}
+.queueTrack {
+  background: #e4ded4;
+  height: 8px;
+}
+.queueTrack i {
+  display: block;
+  height: 100%;
+  background: #5146cf;
+}
+.queueBars button[aria-pressed="true"] i {
+  background: #e75320;
+}
+@media (max-width: 520px) {
+  .queueBars button {
+    grid-template-columns: 88px 1fr auto;
+    gap: 8px;
+  }
+  .queueBreakdown .tools h3 {
+    width: 100%;
+  }
+}

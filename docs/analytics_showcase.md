@@ -10,6 +10,12 @@ Open **Analytics** at `/insights`. The 50 IDs follow the [presentation register]
 4. Choose Financial, then Net collections. Reconcile gross payments less refunds and export the filtered CSV. The amount measures cash flow. Revenue recognition needs separate accounting rules.
 5. Open calculation notes to review the proposed source and outstanding evidence for any KPI. Use the benchmark link for the separate measured synthetic database capture.
 
+## Review a recruiter's live queue
+
+In the API-backed site, open **Recruiter**, load an authorized workspace and choose **Review applications** on an assigned job. Select a stage bar to see its applications. **Applied 7+ days ago** focuses on records still in Applied at least 168 hours after submission. A record that moves into Screening leaves that group. **All stages** restores the full visible job queue. Refresh checks access again.
+
+These bars count current applications across all pages. A person who has joined contributes to Joined alone. The separate progression view answers how many applications reached a stage over time. The queue omits records the recruiter cannot see and may differ from the employer's report. An empty queue cannot establish that nobody applied.
+
 ## Demonstrate a gig cancellation
 
 Open **Gig worker** at `/login` on the public build. This sample runs entirely in the current tab. The private workspace uses authenticated API calls and keeps provider actions outside the browser.

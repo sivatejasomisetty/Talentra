@@ -245,3 +245,33 @@ def test_job_questions_are_validated_in_the_submission_transaction(client):
     assert "audit_event" in queries[3]
     db.execute.return_value.all.side_effect = [[1, 2, 3, 4], [1, 2]]
     assert http.post(path, json={"answers": answers}).status_code == 409
+
+
+def test_pipeline_filters_only_after_visibility_and_reports_one_snapshot(client):
+    http, db = client
+    job = uuid4()
+    path = f"/api/v1/recruiter/jobs/{job}/pipeline"
+    with TestClient(create_app()) as anonymous:
+        assert anonymous.get(path).status_code == 401
+    for query in ["?focus=other", "?offset=-1"]:
+        assert http.get(path+query).status_code == 422
+    db.execute.assert_not_called()
+    result = db.execute.return_value.mappings.return_value
+    result.one_or_none.return_value = None
+    assert http.get(path).status_code == 404
+    result.one_or_none.return_value = dict(total=28, counts={"applied": 28}, aged=27, items=[])
+    db.execute.reset_mock()
+    response = http.get(path+"?focus=aged&offset=25")
+    assert response.json()["aged"] == 27
+    db.execute.assert_called_once()
+    query, params = db.execute.call_args.args
+    assert params == {"job":job, "offset":25,"focus":"aged"}
+    sql = str(query)
+    before, after = sql.split("), summary AS")
+    for guard in ["j.id=:job", "current_tenant_id", "is_assigned_job_member", "organisation_membership",
+                  "has_candidate_grant","is_blocked_from_candidate","can_access_candidate_profile",
+                  "p.deleted_at IS NULL"]:
+        assert guard in before
+    assert "LIMIT" not in before and "LIMIT 25 OFFSET" in after
+    assert "168 hours" in after and "statement_timestamp()" in after
+    assert all(field not in sql for field in ["email", "phone", "cover_note", "answer_text"])

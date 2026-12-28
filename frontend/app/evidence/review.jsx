@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import ReportHeader from "../report-header";
 import Scorecard from "./scorecard.jsx";
+import Recruiter from "./recruiter.jsx";
 import "./review.css";
 const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const sum = (rows, k = 3) => rows.reduce((s, r) => s + r[k], 0);
@@ -169,7 +170,7 @@ function Matrix({ market }) {
     </section>
   );
 }
-export default function Review({ report, warning, enabled }) {
+export default function Review({ report, warning, enabled, trial, history }) {
   const { audit: a, market, checks, plans, modules } = report;
   const router = useRouter();
   const n = a.applications;
@@ -268,6 +269,7 @@ export default function Review({ report, warning, enabled }) {
           )}
         </div>
       </section>
+      <Recruiter trial={trial} history={history} />
       {modules?.length > 0 && (
         <section>
           <h2>

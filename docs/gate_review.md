@@ -88,6 +88,23 @@ On the disposable QA fixture, [two-session checks](../benchmarks/qa_contention.p
 | B74–B79 | Scaling and privacy notes below, [security design](security_model.md), per-actor checks | Verify threat controls including actual user sessions and audit completeness. |
 | B80–B82 | [Backup and restore runbook](database_handoff.md) | Owner-approved fresh restore target, timed restore, count checks, RTO comparison, security review and team sign-off. |
 
+## Recruiter job counts
+
+For a focused Q05 comparison, run this from PowerShell on the machine with the local synthetic benchmark. The command prompts for the local operator password without echoing it. Keep the password out of shell history and chat.
+
+```powershell
+python D:/Downloads/Talentra/benchmarks/field_report.py --recruiter-only
+```
+
+The command opens only `talentra_bench` on loopback port 5432 as postgres. It verifies a repeatable-read, read-only transaction. It does not connect to QA or Neon, change the data, resume ingestion or replace the full report. It can consume substantial CPU and temporary disk. Run it once with ingestion idle and avoid running the full report at the same time. Each statement has a five-minute timeout.
+
+1. **Reconcile.** Compare both full result sets, including duplicate multiplicity, job IDs, titles and application counts, with `EXCEPT ALL` in both directions. Remove the top 50 limit for this check because ties can move between pages. Require at least one assigned job and one application. Empty individual jobs still count.
+2. **Measure.** Warm each limited query once, then collect five pairs in alternating order in the same snapshot. This reduces order bias. It cannot eliminate caching, laptop load or the extra first position for the original in the odd-numbered sample. Record execution milliseconds and the top node's inclusive block counts. A shared read may come from the OS cache.
+3. **Review.** Open **PostgreSQL → Recruiter job counts** in the local evidence mode described above. Refresh the report. Compare p50, p95, p99, median shared hits and reads, and temporary blocks. The standalone trial has its own UTC cutoff and workload totals. It can differ from the market capture. The saved baseline remains labelled separately when a matched result is unavailable.
+4. **Decide.** If counts disagree, investigate scope, duplicate memberships and empty jobs first. If both forms reconcile, inspect plans and repeat on representative sparse and dense assignments. Preserve the original until runtime access checks, stable latency gains and acceptable spill costs are established. An owner run cannot prove application-role latency or access.
+
+Both the focused command and full report write the latest local trial to `benchmark-results/recruiter.json`. Individual EXPLAIN files stay in their run directory. The website uses only validated counts, latency percentiles and buffer medians. Never upload these operator files. The public build uses the reviewed release baseline. No paired improvement has been measured for this release.
+
 ## Interpreting the plans
 
 B70 uses one warm-up plan per query and five measured server execution times, with linear interpolation for p50, p95 and p99. Query snapshots are independent. Keep ingestion idle when comparing. The owner run measures physical cost only. In the QA trials, scan mode discourages index, index-only and bitmap scans transaction-locally. Normal mode enables them. No index is dropped. Ordering and cache effects remain. A result with no rows, no index use or only a subplan index is inconclusive. This comparison cannot establish the isolated benefit of a specific DDL change.

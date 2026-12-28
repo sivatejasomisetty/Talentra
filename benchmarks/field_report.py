@@ -13,6 +13,7 @@ import psycopg
 from benchmark_runner import load_queries, percentile
 from index_trials import measure
 from schema_parity import check_catalog
+from recruiter_trial import record_trial, standalone
 from qa_contention import CAMPUS, CASES, GIG, PHONE, run_pair
 from local_report import query
 
@@ -193,36 +194,6 @@ def market(c, report):
         print("Applications", audit["audit"]["applications"], flush=True)
 
 
-def compare_recruiter(c, original, out, report):
-    candidate = (ROOT / "benchmarks/recruiter_counts.sql").read_text(encoding="utf8")
-    # Compare all job counts. LIMIT alone is unstable when many jobs tie.
-    suffix = "ORDER BY applications DESC LIMIT 50;"
-    if not original.endswith(suffix) or not candidate.strip().endswith(suffix):
-        raise ValueError("Q05 shape changed")
-    old = original.split("EXPLAIN (ANALYZE,BUFFERS)", 1)[1].split(suffix)[0]
-    new = candidate.split(suffix)[0]
-    mismatch = c.execute(f"""
-        WITH baseline AS ({old}), revised AS ({new})
-        SELECT EXISTS (
-          (SELECT * FROM baseline EXCEPT ALL SELECT * FROM revised)
-          UNION ALL
-          (SELECT * FROM revised EXCEPT ALL SELECT * FROM baseline)
-        )
-    """).fetchone()[0]
-    if mismatch is not False:
-        raise ValueError("Q05 results disagree")
-    statement = "EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) " + candidate
-    plan = c.execute(statement).fetchone()[0][0]
-    (out / "Q05-candidate.json").write_text(json.dumps(plan), encoding="utf8")
-    times = [c.execute(statement).fetchone()[0][0]["Execution Time"] for _ in range(5)]
-    report["recruiter_trial"] = {
-        "same_counts": True, "samples": times,
-        "baseline_p50": report["plans"]["Q05"]["p50"],
-        "candidate_p50": percentile(times, 50),
-        "candidate_p95": percentile(times, 95),
-    }
-
-
 def plans(c, report):
     out = OUT / report["run"]
     out.mkdir(exist_ok=True)
@@ -234,18 +205,23 @@ def plans(c, report):
             stmt = sql.replace("EXPLAIN (ANALYZE,BUFFERS)", "EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON)")
             if not stmt.startswith("EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON)"):
                 raise ValueError("Unexpected query")
+            if key == "Q05":
+                print("Comparing all recruiter job counts", flush=True)
+                # A failed alternative rolls back to a savepoint. Keep the
+                # original plan and the remaining benchmarks available.
+                def trial():
+                    with c.transaction():
+                        result = record_trial(c, sql, out, OUT)
+                    report["recruiter_trial"] = result
+                    report["plans"][key] = dict(rows=result["rows"], **result["baseline"])
+                check(report, "Recruiter comparison", trial)
+                if report["checks"]["Recruiter comparison"] == "pass":
+                    continue
             baseline = c.execute(stmt).fetchone()[0][0]
             (out / (key + ".json")).write_text(json.dumps(baseline), encoding="utf8")
             timings = [c.execute(stmt).fetchone()[0][0]["Execution Time"] for _ in range(5)]
             report["plans"][key] = dict(rows=baseline["Plan"]["Actual Rows"], samples=timings,
                                         **{f"p{p}": percentile(timings,p) for p in (50,95,99)})
-            if key == "Q05":
-                print("Comparing all recruiter job counts", flush=True)
-                # A failed experiment must not suppress the other baseline plans.
-                def trial():
-                    with c.transaction():
-                        compare_recruiter(c, sql, out, report)
-                check(report, "Recruiter comparison", trial)
         save(report)
 
 
@@ -288,6 +264,8 @@ def rollback_checks(demo, password, version, run):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--recruiter-only", action="store_true",
+                      help="Compare Q05 plans on talentra_bench read-only, without QA or other benchmarks")
     mode.add_argument("--qa-only", action="store_true",
                       help="Run role, SQL and two-session rollback checks without opening the benchmark")
     mode.add_argument("--workflows-only", action="store_true",
@@ -298,6 +276,13 @@ def main(argv=None):
             del os.environ[key]
     warnings.simplefilter("error", GetPassWarning)
     password = getpass("Local PostgreSQL password (hidden): ")
+    if args.recruiter_only:
+        original, = [sql for label, sql in load_queries(ROOT / "benchmarks/benchmark_queries.sql")
+                     if label.startswith("Q05:")]
+        with connect(BENCH, password) as c:
+            print("Checking all recruiter counts on talentra_bench read-only", flush=True)
+            standalone(c, original, OUT)
+        return
     if args.qa_only:
         def run(name, action):
             print("Testing", name, flush=True)

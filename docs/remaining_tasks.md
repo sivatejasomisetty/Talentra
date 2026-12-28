@@ -34,7 +34,8 @@ Use the [local operator command](gate_review.md) to collect evidence. The two-se
 
 - [ ] Have one maintainer follow the [handoff guide](database_handoff.md) on an approved fresh destination. Record restore time, count checks, schema version, roles, RLS and API smoke results. The 3.1M archive passed digest and listing checks. It has zero final benchmark visibility grants.
 - [ ] When approved, resume the original local benchmark after prefix verification. The last snapshot has 1M profiles, 100k jobs and 3.1M applications. Finish 1.9M applications and verify 1,000 grants. Regenerate all reports and take a new full backup.
-- [ ] Investigate Q05 recruiter job counts first. Saved partial-run p95 was 73,051 ms over five runs. Capture plans with buffers, compare identical inputs before and after changes, and check that fast queries return representative rows.
+- [x] Add a [paired Q05 comparison](gate_review.md#recruiter-job-counts) with result reconciliation, alternating runs and buffer summaries. Test the reporting logic with synthetic fixtures.
+- [ ] Run the paired comparison on the benchmark laptop. Saved partial-run p95 was 73,051 ms over five runs. Inspect actual plans and repeat with representative sparse assignments and authenticated runtime access before selecting a query.
 - [ ] Publish all 12 full-scale latency distributions, plans, table and index sizes and assumptions for extrapolating to 10M profiles, 1M jobs and 100M applications in [benchmark results](benchmark_results.md).
 
 ### Security and workflows

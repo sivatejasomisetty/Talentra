@@ -105,6 +105,29 @@ def verify_public(port):
             raise RuntimeError(f"Private route exposed at {path}")
 
 
+def verify_trial(build, env):
+    # Exercise the local-only file reader in staging, never in the checkout.
+    folder = build.parent / "benchmark-results"
+    folder.mkdir()
+    def side(ms):
+        return dict(samples=[ms]*5, p50=ms, p95=ms, p99=ms, private="do-not-send",
+                    buffers=dict(hits=10, reads=15, temp_reads=0, temp_writes=2))
+    trial = dict(kind="recruiter-paired-v1", same_counts=True, jobs=81, applications=904,
+                 rows=50, captured="2026-12-28T00:00:00Z", baseline=side(55), candidate=side(64))
+    (folder / "recruiter.json").write_text(json.dumps(dict(status="pass", trial=trial)), encoding="utf8")
+    local = {**env, "TALENTRA_LOCAL_EVIDENCE": "1"}
+    with serve(build, local) as port:
+        status, html = get(port, "/evidence")
+        if status != 200 or b"do-not-send" in html or b"Local paired comparison" not in html:
+            raise RuntimeError("Incorrect projection of local timings")
+        run("node", API / "tests/evidence.cjs",
+            env={**env, "TEST_ORIGIN": f"http://{HOST}:{port}", "TEST_PAIRED": "1"})
+    with serve(build, {**local, "VERCEL": "1"}) as port:
+        status, html = get(port, "/evidence")
+        if status != 200 or b"Local paired comparison" in html or b"Saved baseline only" not in html:
+            raise RuntimeError("Hosted site must ignore the workstation timing capture")
+
+
 def build_and_test(env, private):
     kind = "authenticated" if private else "public"
     print(f"Checking {kind} site", flush=True)
@@ -130,6 +153,7 @@ def build_and_test(env, private):
                 run("node", API / "tests/evidence.cjs", env={**env, "TEST_ORIGIN": f"http://{HOST}:{port}"})
                 run("node", API / "tests/placement.cjs", env={**env, "TALENTRA_TEST_PORT": str(port)})
         if not private:
+            verify_trial(build, config)
             locked = {**config, "TALENTRA_DEMO_PASSWORD": secrets.token_urlsafe(32)}
             with serve(build, locked) as port:
                 run("node", API / "tests/login.cjs", env={**locked, "TALENTRA_TEST_PORT": str(port)})

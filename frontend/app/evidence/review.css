@@ -112,7 +112,66 @@
 .proof section a {
   color: #4a40b2;
 }
+.trialGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 5%;
+  align-items: center;
+  margin: 24px 0;
+}
+.trialGrid strong {
+  font: normal clamp(40px, 5vw, 68px)/1.05 Georgia;
+  color: #453bb7;
+  letter-spacing: -0.05em;
+}
+.trialGrid p {
+  line-height: 1.45;
+  margin: 10px 0;
+}
+.trialBar {
+  margin: 16px 0;
+}
+.trialBar div:first-child {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font: 14px monospace;
+}
+.trialBar div:last-child {
+  height: 12px;
+  margin-top: 7px;
+  background: #e9e5da;
+}
+.trialBar i {
+  display: block;
+  height: 100%;
+  background: #9a92dd;
+}
+.trialBar[data-highlight="true"] i {
+  background: #5146cf;
+}
+.recruiterTrial summary {
+  cursor: pointer;
+  margin: 18px 0;
+}
+.recruiterTrial select {
+  font: 16px Arial;
+  color: inherit;
+  background: transparent;
+  padding: 9px 14px;
+  border: 1px solid #b7b4a8;
+  border-radius: 4px;
+}
+.recruiterTrial td,
+.recruiterTrial th {
+  padding: 10px;
+}
 @media (max-width: 760px) {
+  .trialGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
   .proofSplit,
   .proofModules {
     grid-template-columns: 1fr;

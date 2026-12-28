@@ -1,4 +1,5 @@
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -37,8 +38,14 @@ def test_trials_and_inventory(tmp_path, monkeypatch):
     c = MagicMock()
     def execute(sql):
         cur = MagicMock()
-        cur.fetchone.return_value = ((False,) if "EXCEPT ALL" in sql else
-                                     ([{"Execution Time": 1, "Plan": {"Actual Rows": 4}}],))
+        if "current_database()" in sql:
+            cur.fetchone.return_value = (f.BENCH, "postgres", "on", "repeatable read", datetime.now(timezone.utc))
+        elif "EXCEPT ALL" in sql:
+            cur.fetchone.return_value = (False, 4, 19)
+        else:
+            cur.fetchone.return_value = ([{"Execution Time": 1, "Plan": {
+                "Actual Rows": 4, "Shared Hit Blocks": 5, "Shared Read Blocks": 1,
+                "Temp Read Blocks": 0, "Temp Written Blocks": 0}}],)
         return cur
     c.execute.side_effect = execute
     r = {"run": "sample", "plans": {}, "checks": {}}

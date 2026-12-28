@@ -4,6 +4,8 @@ Talentra is a database-first modular monolith for **PostgreSQL 18**. The public 
 
 **Team handoff** · [Restore the 3.1M archive, resume ingestion and submit work](docs/team_runbook.md) · [Remaining tasks](docs/remaining_tasks.md)
 
+**Performance** · [Compare recruiter job counts](docs/gate_review.md#recruiter-job-counts) in a single read-only benchmark snapshot. Use `python benchmarks/field_report.py --recruiter-only` on the benchmark laptop. The public site displays the saved baseline.
+
 **Team review** · [Five-page PDF](docs/presentation/Talentra-review.pdf) · [Release scorecard](docs/scorecard.md) · [Stakeholder guide](docs/stakeholders.md) · [Interactive dictionary](docs/data_dictionary.html)
 
 Open **PostgreSQL → Decision scorecard** at `/evidence#scorecard`. Measures use the displayed synthetic capture. Stakeholders links ten decisions to minimum access and denial cases. The KPI register filters the 50 presentation definitions by business impact and original planning label. Switching perspective has no effect on authentication or database access.

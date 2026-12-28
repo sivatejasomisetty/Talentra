@@ -27,6 +27,33 @@ const assert = require("node:assert/strict");
       /joined/,
     );
     assert.doesNotMatch(await p.locator("main").innerText(), /NaN|Infinity/);
+    const trial = p.getByRole("region", { name: "Recruiter query comparison" });
+    await trial.getByLabel("Recruiter query percentile").selectOption("p50");
+    await trial.getByText("Original query at p50").waitFor();
+    if (process.env.TEST_PAIRED === "1") {
+      assert.match(await trial.innerText(), /9 ms slower/);
+      assert.match(
+        await trial.innerText(),
+        /81 assigned jobs and 904 applications/,
+      );
+      await trial.locator("summary").click();
+      const writes = trial.getByRole("row").filter({ hasText: /temp writes/i });
+      assert.deepEqual(await writes.locator("td").allTextContents(), [
+        "2",
+        "2",
+      ]);
+    } else {
+      assert.match(await trial.innerText(), /Saved baseline only/);
+      assert.equal(await trial.locator("table").count(), 0);
+    }
+    await trial.screenshot({
+      path: require("node:path").join(
+        require("node:os").tmpdir(),
+        process.env.TEST_PAIRED === "1"
+          ? "talentra-paired.png"
+          : "talentra-q05.png",
+      ),
+    });
     const score = p.getByRole("region", { name: "Decision scorecard" });
     await score
       .getByRole("button", { name: /Applications with history/ })

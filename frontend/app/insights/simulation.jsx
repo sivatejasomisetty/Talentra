@@ -1,5 +1,6 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import JobAge from "../job-age.jsx";
 import ReportHeader from "../report-header";
 import snapshot from "../benchmark/results.json";
 import catalog from "./catalog.json";
@@ -191,7 +192,7 @@ function Plot({ row, small = false }) {
     </div>
   );
 }
-function Evidence({ r }) {
+function Evidence({ r, snapshotDay, definition }) {
   const { id, now, before } = r;
   const [a, b] = r.inputs.split(" / ");
   const unit = [37, 38, 39, 44].includes(id) ? "₹" : "";
@@ -234,6 +235,9 @@ function Evidence({ r }) {
         </div>
         <Plot key={id} row={r} />
       </div>
+      {id === 11 && (
+        <JobAge bands={snapshotDay.jobAges} asOf={snapshotDay.date} />
+      )}
       <div className="interpret">
         <div>
           <div className="kicker">How to read it</div>
@@ -269,6 +273,22 @@ function Evidence({ r }) {
       )}
       <details>
         <summary>Calculation notes & data readiness</summary>
+        {(definition.name !== r.name || definition.formula !== r.formula) && (
+          <dl className="metricDefinitions">
+            <div>
+              <dt>Planning register</dt>
+              <dd>
+                {definition.name} · {definition.formula}
+              </dd>
+            </div>
+            <div>
+              <dt>Shown in this example</dt>
+              <dd>
+                {r.name} · {r.formula}
+              </dd>
+            </div>
+          </dl>
+        )}
         <p>{r.rule}</p>
         <p>
           Proposed source · <code>{r.source}</code>
@@ -289,7 +309,7 @@ function Evidence({ r }) {
     </section>
   );
 }
-export default function InsightsSimulation() {
+export default function InsightsSimulation({ definitions }) {
   const [from, setFrom] = useState(shift(end, -89)),
     [to, setTo] = useState(end),
     [preset, setPreset] = useState("90");
@@ -298,6 +318,10 @@ export default function InsightsSimulation() {
     [query, find] = useState(""),
     [sort, order] = useState("guide"),
     [metric, select] = useState(4);
+  useEffect(() => {
+    const id = Number(new URLSearchParams(location.search).get("metric"));
+    if (catalog.some((row) => row.id === id)) select(id);
+  }, []);
   const valid = from >= start && to <= end && from <= to && !!to;
   const prior = valid ? shift(from, -span(from, to)) : null;
   const records = useMemo(() => {
@@ -503,7 +527,12 @@ export default function InsightsSimulation() {
               ))}
             </div>
           </div>
-          <Evidence key={active.id + from + to} r={active} />
+          <Evidence
+            key={active.id + from + to}
+            r={active}
+            definition={definitions[active.id]}
+            snapshotDay={history.find((row) => row.date === to)}
+          />
         </div>
       ) : (
         <p role="status">

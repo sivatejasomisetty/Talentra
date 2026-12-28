@@ -1,0 +1,141 @@
+.jobAge {
+  border-top: 1px solid #292720;
+  margin: 32px 0;
+  padding-top: 24px;
+  color: #201f1a;
+  container-type: inline-size;
+}
+.ageTitle,
+.ageTitle label,
+.jobAge dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ageTitle h3 {
+  font:
+    normal clamp(30px, 4cqw, 52px)/1.06 Georgia,
+    serif;
+  letter-spacing: -0.05em;
+  margin: 12px 0 0;
+}
+.ageTitle label,
+.jobAge p,
+.jobAge details {
+  font:
+    15px/1.55 Arial,
+    sans-serif;
+}
+.ageTitle select {
+  font: inherit;
+  border: 1px solid #aea99d;
+  padding: 9px;
+  color: inherit;
+  background: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ageChart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
+  gap: 4cqw;
+  align-items: center;
+  margin: 24px 0;
+}
+.ageSummary strong {
+  color: #493ec4;
+  font:
+    normal clamp(42px, 6.5cqw, 84px)/1 Georgia,
+    serif;
+  letter-spacing: -0.055em;
+}
+.ageSummary p {
+  margin: 10px 0 0;
+  max-width: 35ch;
+}
+.ageLine {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 110px minmax(0, 1fr) 64px 120px;
+  column-gap: 9px;
+  padding: 14px 0;
+  border-bottom: 1px solid #d6d2c7;
+  text-align: right;
+  font:
+    15px/1.25 Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.ageLine span:first-child {
+  text-align: left;
+}
+.ageLine[data-older="true"] b {
+  color: #493ec4;
+}
+.ageRail {
+  background: #ece9e1;
+}
+.ageRail i {
+  background: #817e72;
+  height: 12px;
+  display: block;
+}
+.ageLine[data-older="true"] .ageRail i {
+  background: #5045ca;
+}
+.ageKey {
+  font-size: 13px;
+  color: #555248;
+  padding-top: 0;
+}
+.ageKey span:nth-child(2) {
+  grid-column: 3;
+}
+.jobAge .ageNote,
+.jobAge details {
+  color: #555248;
+  max-width: 70ch;
+}
+.jobAge summary {
+  color: #493ec4;
+  cursor: pointer;
+}
+.jobAge dl div {
+  border-bottom: 1px solid #d6d2c7;
+  padding: 6px 0;
+}
+.jobAge dd {
+  margin: 0;
+  font-weight: bold;
+}
+.jobAge .ageFlag {
+  color: #8d3216;
+}
+@container (max-width:835px) {
+  .ageChart {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .ageSummary p {
+    max-width: none;
+  }
+}
+@container (max-width:540px) {
+  .ageLine {
+    grid-template-columns: 1fr auto minmax(74px, 26%);
+    row-gap: 8px;
+    font-size: 14px;
+  }
+  .ageRail {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .ageKey {
+    font-size: 12px;
+  }
+  .ageKey span:nth-child(2) {
+    grid-column: 2;
+  }
+}

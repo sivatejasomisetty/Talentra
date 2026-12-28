@@ -38,7 +38,7 @@ class FakeSession:
             assert "e.changed_at BETWEEN a.submitted_at AND now()" in sql
         if "profile.candidate_tenant_affiliation" in sql:
             assert "created_at <= now()" in sql
-        if "has_tenant_role" in sql:
+        if "has_tenant_role" in sql and "WITH visible_jobs" not in sql:
             return FakeResult(self.analytics_role)
         if "WITH visible_jobs" in sql:
             return FakeResult(
@@ -46,6 +46,11 @@ class FakeSession:
                     "snapshot_at": "2026-12-22T10:00:00Z",
                     "total_jobs": 2,
                     "published_jobs": 1,
+                    "open_job_age": dict(
+                        scheduled=0, missing_date=0, expired=0, at_capacity=0, over_capacity=0,
+                        bands=[dict(start_day=day, jobs=int(day == 30), without_applications=0)
+                               for day in (0, 7, 30, 60, 90)],
+                    ),
                     "applications": 4,
                     "unique_applicants": 3,
                     "unique_joined_applicants": 1,
@@ -124,6 +129,7 @@ def test_analytics_overview_returns_workspace_aggregates_only():
     assert body["metrics"]["registered_candidates"] == 8
     assert body["metrics"]["total_jobs"] == 2
     assert body["metrics"]["published_jobs"] == 1
+    assert body["open_job_age"]["bands"][2] == dict(start_day=30, jobs=1, without_applications=0)
     assert body["metrics"]["applications"] == 4
     assert body["metrics"]["applications_last_30_days"] == 2
     assert body["metrics"]["unique_applicants"] == 3

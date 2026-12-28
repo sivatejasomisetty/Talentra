@@ -2,6 +2,7 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const metrics = require("../../frontend/app/insights/catalog.json");
+const { metrics: plan } = require("../../frontend/app/evidence/decisions.json");
 (async () => {
   const b = await chromium.launch({ channel: "chrome" });
   try {
@@ -19,6 +20,19 @@ const metrics = require("../../frontend/app/insights/catalog.json");
     for (const [i, r] of metrics.entries()) {
       await list.nth(i).click();
       await p.getByRole("heading", { name: r.name, exact: true }).waitFor();
+      const expected = plan.find((item) => Number(item.id) === r.id);
+      const differs =
+        expected.name !== r.name || expected.formula !== r.formula;
+      const definitions = p.locator(".metricDefinitions dd");
+      assert.deepEqual(
+        await definitions.allTextContents(),
+        differs
+          ? [
+              expected.name + " · " + expected.formula,
+              r.name + " · " + r.formula,
+            ]
+          : [],
+      );
       assert.doesNotMatch(
         await p.locator(".analysisDetail").innerText(),
         /NaN|undefined|Infinity/,
@@ -56,6 +70,28 @@ const metrics = require("../../frontend/app/insights/catalog.json");
         width,
       );
       assert.ok((await p.locator(".trendCanvas").boundingBox()).height > 85);
+    }
+    assert.deepEqual(errors, []);
+    await p.goto(new URL("/insights?metric=11", p.url()).href, {
+      waitUntil: "networkidle",
+    });
+    const age = p.getByRole("region", { name: "Open job age" });
+    await age.getByText(/older than 30 days/).waitFor();
+    assert.equal(await age.locator(".ageLine[data-older=true]").count(), 3);
+    await age.getByLabel("Open longer than").selectOption("60");
+    assert.equal(await age.locator(".ageLine[data-older=true]").count(), 2);
+    for (const width of [1440, 390, 320]) {
+      await p.setViewportSize({ width, height: 930 });
+      assert.equal(
+        await age.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        true,
+      );
+      await age.screenshot({
+        path: require("node:path").join(
+          require("node:os").tmpdir(),
+          "talentra-age-" + width + ".png",
+        ),
+      });
     }
     assert.deepEqual(errors, []);
     console.log(

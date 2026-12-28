@@ -1,3 +1,4 @@
+import { checkAge } from "./job-age.mjs";
 export const validateOverview = (data) => {
   if (
     !data ||
@@ -267,6 +268,8 @@ export const validateOverview = (data) => {
     topApplications - topJoined > m.applications - m.joined
   )
     throw Error("Top jobs exceed workspace totals");
+  // Older APIs and roles without a complete job scope cannot support this measure.
+  if (data.open_job_age != null) checkAge(data.open_job_age, data.metrics);
 };
 
 const previewVolumes = [
@@ -281,6 +284,24 @@ const previewMonths = previewVolumes.map((_, index) =>
 );
 export const previewData = {
   scope: "tenant",
+  open_job_age: {
+    missing_date: 1,
+    scheduled: 3,
+    expired: 9,
+    at_capacity: 10,
+    over_capacity: 1,
+    bands: [
+      [0, 17, 6],
+      [7, 47, 5],
+      [30, 24, 3],
+      [60, 9, 1],
+      [90, 3, 1],
+    ].map(([start_day, jobs, without_applications]) => ({
+      start_day,
+      jobs,
+      without_applications,
+    })),
+  },
   tenant_id: "00000000-0000-4000-8000-000000000102",
   snapshot_at: new Date("2026-12-15T12:00:00Z").toISOString(),
   metrics: {

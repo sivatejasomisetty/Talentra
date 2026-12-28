@@ -178,7 +178,7 @@
       "group": "Operational",
       "state": "Model",
       "formula": "Open jobs older than 30 days ÷ open jobs",
-      "rule": "At snapshot require published, unexpired, undeleted and remaining capacity. Use publication time. Historical open state requires snapshots.",
+      "rule": "Use published, undeleted jobs with a known publication date through the cutoff, an unexpired deadline and fewer current joins than positions. Age must exceed 720 hours. Historical open state requires snapshots.",
       "priority": "First",
       "section": "Hiring pipeline"
     },

@@ -34,6 +34,10 @@ The [homepage extract](../frontend/app/market.json) contains monthly index point
 
 Across [the 63 location pairs](../frontend/app/cities.json), hiring activity rose in 31 and fell in 32 from October–November 2025 to October–November 2026. Each location counts once. The [city tables on pages 10–11](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=10) include a separate November column that the comparison excludes. These index changes cannot establish a national hiring rate or a count of Talentra applications.
 
+## Open job age · KPI 11
+
+The [Demand report](backend_integration.md#open-job-age) counts eligible open jobs older than 30 days. The [inline SQL checks](../backend/tests/open-jobs-sql.cjs) cover five scopes. The public illustration matches the daily closing inventory across 365 simulated snapshots. Runtime permissions and scale remain unverified for this measure.
+
 ## Synthetic PostgreSQL benchmark
 
 | Measure | Observed | Reference | Interpretation |
@@ -99,6 +103,27 @@ The presentation register contains 50 definitions. Its initial labels are 35 mod
 | Financial | 5 | 0 | 3 | 8 |
 | Non-financial | 12 | 0 | 1 | 13 |
 | Operational | 8 | 1 | 3 | 12 |
+
+## What the public explorer measures
+
+The [simulation](../frontend/app/insights/catalog.json) differs from the planning register in name or formula for 14 of 50 metrics. Review these differences with the decision owner before interpreting the sample as a product specification. Matching labels alone cannot verify a calculation.
+
+| KPI | Planning definition | Public example |
+| --- | --- | --- |
+| [1](https://talentraanalytics.vercel.app/insights?metric=1) | Stage conversion · Reached next stage ÷ reached this stage | Screen to shortlist · Shortlisted ÷ screened |
+| [12](https://talentraanalytics.vercel.app/insights?metric=12) | New registrations · Candidate registrations per month | New registrations · Registrations in the selected period |
+| [13](https://talentraanalytics.vercel.app/insights?metric=13) | Monthly active candidates · Candidates with activity in the month | Monthly active candidates · Distinct active candidates in the trailing 30 days |
+| [14](https://talentraanalytics.vercel.app/insights?metric=14) | 30-day retention · New candidates active around day 30 ÷ new candidates | 30-day retention · Day 30 returns ÷ eligible registrations |
+| [21](https://talentraanalytics.vercel.app/insights?metric=21) | New employers · Employers registered per month | New employers · Employer registrations in the selected period |
+| [22](https://talentraanalytics.vercel.app/insights?metric=22) | Active employers · Employers posting or hiring in month | Active employers · Employers posting or hiring in the trailing 30 days |
+| [31](https://talentraanalytics.vercel.app/insights?metric=31) | Gig completion rate · Completed ÷ assignments | Gig completion rate · Completed assignments ÷ assignments due |
+| [35](https://talentraanalytics.vercel.app/insights?metric=35) | Favourite worker rehire rate · Gigs given to favourites ÷ accepted gigs | Favourite worker share · Gigs given to favourites ÷ accepted gigs |
+| [37](https://talentraanalytics.vercel.app/insights?metric=37) | Net revenue · Payments − refunds | Net collections · Payments − refunds |
+| [38](https://talentraanalytics.vercel.app/insights?metric=38) | Revenue per employer · Net revenue ÷ paying employers | Collections per employer · Trailing 30-day net collections ÷ paying employers |
+| [40](https://talentraanalytics.vercel.app/insights?metric=40) | Credit usage · Credits spent per month | Credit usage · Credits spent in the selected period |
+| [42](https://talentraanalytics.vercel.app/insights?metric=42) | Cancellation rate · Cancelled ÷ subscriptions active at period start | Cancellation rate · Cancellations in the trailing 30 days ÷ subscriptions at the start of that window |
+| [46](https://talentraanalytics.vercel.app/insights?metric=46) | Device limit breaches · Blocked attempts per month | Device limit breaches · Blocked attempts in the selected period |
+| [50](https://talentraanalytics.vercel.app/insights?metric=50) | Sync failure rate · Failed records ÷ records synced | Sync failure rate · Failed records ÷ attempted records |
 
 ## Release record
 

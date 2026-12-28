@@ -58,11 +58,27 @@ class AnalyticsDataQuality(BaseModel):
     applications_missing_status_history: int
 
 
+class OpenJobBand(BaseModel):
+    start_day: int
+    jobs: int
+    without_applications: int
+
+
+class OpenJobAge(BaseModel):
+    missing_date: int
+    scheduled: int
+    expired: int
+    at_capacity: int
+    over_capacity: int
+    bands: list[OpenJobBand]
+
+
 class AnalyticsOverview(BaseModel):
     scope: Literal["tenant"]
     tenant_id: UUID
     snapshot_at: datetime
     metrics: AnalyticsMetrics
+    open_job_age: OpenJobAge | None
     applications_by_status: list[ChartPoint]
     applications_by_month: list[ChartPoint]
     applications_by_source: list[SourcePoint]
@@ -235,6 +251,70 @@ def progression(
     }
 
 
+# Use the same scoped applications for totals and capacity. Counting a join
+# against a job and counting interest since its last publication are distinct.
+OVERVIEW_TOTALS = text("""
+    WITH visible_jobs AS (
+        SELECT j.id, j.job_status_key, j.published_at, j.application_deadline, j.positions_available
+        FROM recruitment.job_requirement j
+        WHERE j.tenant_id = :tenant_id AND j.deleted_at IS NULL
+          AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
+    ), visible_applications AS (
+        SELECT a.candidate_profile_id, a.job_requirement_id, a.submitted_at,
+               a.application_status_key = 'application_status.joined' AS joined
+        FROM recruitment.application a
+        JOIN visible_jobs j ON j.id = a.job_requirement_id
+        WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now()
+    ), per_job AS (
+        SELECT job_requirement_id, count(*) FILTER (WHERE joined) AS taken,
+               max(submitted_at) AS latest
+        FROM visible_applications GROUP BY job_requirement_id
+    ), published AS (
+        SELECT CASE
+                 WHEN j.published_at IS NULL THEN 'missing_date'
+                 WHEN j.published_at > now() THEN 'scheduled'
+                 WHEN j.application_deadline < now() THEN 'expired'
+                 WHEN p.taken = j.positions_available THEN 'at_capacity'
+                 WHEN p.taken > j.positions_available THEN 'over_capacity'
+               END AS excluded,
+               CASE
+                 WHEN j.published_at < now() - interval '2160 hours' THEN 90
+                 WHEN j.published_at < now() - interval '1440 hours' THEN 60
+                 WHEN j.published_at < now() - interval '720 hours' THEN 30
+                 WHEN j.published_at < now() - interval '168 hours' THEN 7
+                 ELSE 0
+               END AS bucket,
+               p.latest IS NULL OR p.latest < j.published_at AS quiet
+        FROM visible_jobs j LEFT JOIN per_job p ON p.job_requirement_id = j.id
+        WHERE j.job_status_key = 'job_status.published'
+    ), bands AS (
+        SELECT d.start_day, count(p.bucket) AS jobs,
+               count(*) FILTER (WHERE quiet) AS without_applications
+        FROM (VALUES (0),(7),(30),(60),(90)) d(start_day)
+        LEFT JOIN published p ON p.excluded IS NULL AND p.bucket = d.start_day GROUP BY d.start_day
+    )
+    SELECT now() AS snapshot_at,
+           (SELECT count(*) FROM visible_jobs) AS total_jobs,
+           (SELECT count(*) FROM published) AS published_jobs,
+           count(*) AS applications,
+           count(DISTINCT candidate_profile_id) AS unique_applicants,
+           count(DISTINCT candidate_profile_id) FILTER (WHERE joined) AS unique_joined_applicants,
+           count(*) FILTER (WHERE joined) AS joined,
+           count(*) FILTER (WHERE submitted_at >= now() - interval '720 hours') AS applications_last_30_days,
+           CASE WHEN :assigned_only OR security.has_tenant_role(:tenant_id, 'tenant_admin')
+                  OR security.has_tenant_role(:tenant_id, 'employer_admin')
+           THEN (SELECT json_build_object(
+               'missing_date', count(*) FILTER (WHERE excluded = 'missing_date'),
+               'scheduled', count(*) FILTER (WHERE excluded = 'scheduled'),
+               'expired', count(*) FILTER (WHERE excluded = 'expired'),
+               'at_capacity', count(*) FILTER (WHERE excluded = 'at_capacity'),
+               'over_capacity', count(*) FILTER (WHERE excluded = 'over_capacity'),
+               'bands', (SELECT json_agg(b ORDER BY b.start_day) FROM bands b)
+           ) FROM published) END AS open_job_age
+    FROM visible_applications
+""")
+
+
 @router.get("/overview", response_model=AnalyticsOverview)
 def get_analytics_overview(
     session: Session = STAFF_SESSION,
@@ -243,41 +323,9 @@ def get_analytics_overview(
 ) -> dict[str, object]:
     tenant_id, assigned_only = _analytics_scope(session, principal, requested_tenant_id)
     params = {"tenant_id": tenant_id, "assigned_only": assigned_only}
-    metrics_row = session.execute(
-        text(
-            """
-            WITH visible_jobs AS (
-                SELECT id, job_status_key
-                FROM recruitment.job_requirement
-                WHERE tenant_id = :tenant_id
-                  AND (NOT :assigned_only OR security.is_assigned_job_member(id, tenant_id))
-                  AND deleted_at IS NULL
-            ),
-            visible_applications AS (
-                SELECT a.candidate_profile_id, a.application_status_key, a.submitted_at
-                FROM recruitment.application a
-                JOIN visible_jobs j ON j.id = a.job_requirement_id
-                WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now()
-            )
-            SELECT
-                now() AS snapshot_at,
-                (SELECT count(*) FROM visible_jobs) AS total_jobs,
-                (SELECT count(*) FROM visible_jobs
-                  WHERE job_status_key = 'job_status.published') AS published_jobs,
-                (SELECT count(*) FROM visible_applications) AS applications,
-                (SELECT count(DISTINCT candidate_profile_id)
-                   FROM visible_applications) AS unique_applicants,
-                (SELECT count(DISTINCT candidate_profile_id) FROM visible_applications
-                  WHERE application_status_key = 'application_status.joined') AS unique_joined_applicants,
-                (SELECT count(*) FROM visible_applications
-                  WHERE application_status_key = 'application_status.joined') AS joined,
-                (SELECT count(*) FROM visible_applications
-                  WHERE submitted_at >= now() - interval '720 hours') AS applications_last_30_days
-            """
-        ),
-        params,
-    ).mappings().one()
-    metrics = {key: int(value or 0) for key, value in metrics_row.items() if key != "snapshot_at"}
+    metrics_row = session.execute(OVERVIEW_TOTALS, params).mappings().one()
+    metrics = {key: int(value or 0) for key, value in metrics_row.items()
+               if key not in ("snapshot_at", "open_job_age")}
 
     metrics["registered_candidates"] = int(
         session.execute(
@@ -554,6 +602,7 @@ def get_analytics_overview(
         "tenant_id": str(tenant_id),
         "snapshot_at": metrics_row["snapshot_at"],
         "metrics": metrics,
+        "open_job_age": metrics_row["open_job_age"],
         "applications_by_status": _chart_rows(status_rows),
         "applications_by_month": _chart_rows(applications_by_month),
         "applications_by_source": [dict(row) for row in source_rows],

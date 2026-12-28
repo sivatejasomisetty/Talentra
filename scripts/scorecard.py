@@ -64,6 +64,22 @@ PHASES = [
 ]
 
 
+def compare_catalog(metrics, catalog):
+    """The demo can use a declared proxy but must agree on scope and readiness."""
+    changes = []
+    if len(metrics) != len(catalog):
+        raise ValueError("Metric count differs between the planning register and the explorer")
+    for target, sample in zip(metrics, catalog, strict=True):
+        if (sample["id"] != int(target["id"])
+                or sample["roles"] != target["roles"].split("; ")
+                or any(sample[k] != target[k] for k in
+                       ("section", "group", "priority", "state", "source", "rule"))):
+            raise ValueError(f"Review the scope or source of metric {target['id']}")
+        if any(sample[k] != target[k] for k in ("name", "formula")):
+            changes.append((target, sample))
+    return changes
+
+
 def build():
     with (DOCS / "presentation/kpi_register.csv").open(encoding="utf-8-sig", newline="") as src:
         metrics = list(csv.DictReader(src))
@@ -257,6 +273,10 @@ def scorecard(data):
         "",
         f"Across [the {len(locations)} location pairs](../frontend/app/cities.json), hiring activity rose in {gains} and fell in {len(locations)-gains} from October–November 2025 to October–November 2026. Each location counts once. The [city tables on pages 10–11](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=10) include a separate November column that the comparison excludes. These index changes cannot establish a national hiring rate or a count of Talentra applications.",
         "",
+        "## Open job age · KPI 11",
+        "",
+        "The [Demand report](backend_integration.md#open-job-age) counts eligible open jobs older than 30 days. The [inline SQL checks](../backend/tests/open-jobs-sql.cjs) cover five scopes. The public illustration matches the daily closing inventory across 365 simulated snapshots. Runtime permissions and scale remain unverified for this measure.",
+        "",
         "## Synthetic PostgreSQL benchmark",
         "",
         "| Measure | Observed | Reference | Interpretation |",
@@ -326,6 +346,16 @@ def scorecard(data):
     for group in sorted({m["group"] for m in data["metrics"]}):
         counts=Counter(m["state"] for m in data["metrics"] if m["group"]==group)
         lines.append(f"| {group} | {counts['Model']} | {counts['Partial']} | {counts['Gap']} | {sum(counts.values())} |")
+    with (DOCS / "presentation/kpi_register.csv").open(encoding="utf-8-sig", newline="") as src:
+        differences = compare_catalog(list(csv.DictReader(src)), json.loads(
+            (WEB.parent / "insights/catalog.json").read_bytes()))
+    lines.extend(["", "## What the public explorer measures", "",
+        f"The [simulation](../frontend/app/insights/catalog.json) differs from the planning register in name or formula for {len(differences)} of 50 metrics. Review these differences with the decision owner before interpreting the sample as a product specification. Matching labels alone cannot verify a calculation.",
+        "", "| KPI | Planning definition | Public example |",
+        "| --- | --- | --- |"])
+    for target, sample in differences:
+        lines.append(f"| [{target['id']}](https://talentraanalytics.vercel.app/insights?metric={target['id']}) "
+                     f"| {target['name']} · {target['formula']} | {sample['name']} · {sample['formula']} |")
     lines.extend(["", "## Release record", "",
         "Record one line per decision with the UTC date, named reviewer, revision, target environment, source artifact, outcome and follow-up. Pending evidence stays open until reviewed. Never paste secrets or personal records.",
         "", "| Review | Reviewer | Evidence required | Outcome |", "| --- | --- | --- | --- |",

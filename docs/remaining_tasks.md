@@ -2,6 +2,11 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Open jobs · 29 December
+
+- [x] Reconcile [open job ages](backend_integration.md#open-job-age) and overview totals across five in-memory SQL scopes, including exact boundaries, reposts, expired jobs and over-capacity postings. Check the simulated period-end measure on all 365 days.
+- [ ] Run the extended [rollback workflow](../benchmarks/qa_hiring.py) on an approved isolated target. Verify counts after a new posting and after the final join. Confirm assignment revocation on staging and measure query cost on representative data.
+
 ## Public market data · 28 December
 
 - [x] Match [104 monthly sector observations and 63 location pairs](scorecard.md#public-market-indicators) to the November 2026 JobSpeak tables. Keep both series separate from signed-in application metrics.

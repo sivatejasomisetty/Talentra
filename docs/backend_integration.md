@@ -120,6 +120,24 @@ On an API-backed deployment the identity callback first resolves the signed-in p
 
 The response is uncached and projects only `available` and a sorted `workspaces` array of `id` and `tenant_name`. Invalid role values return 422. Missing credentials return 401. A selected tenant context cannot list personal memberships. The directory uses exact role matches. A tenant admin using a delegated view may still use the original authorized invitation. A listed workspace does not grant job visibility or campus consent. Each follow-up request independently checks the active account, workspace, permissions and resource policies.
 
+## Open job age
+
+Signed-in recruiters and employer or tenant administrators open **Demand**. The existing `GET /api/v1/analytics/overview` includes `open_job_age` alongside the all-time metrics. It uses the overview cutoff, tenant and job assignments. The response contains counts only. A placement-only role lacks this measure. An older API or a null field displays an unavailable message.
+
+The unit is a visible, undeleted posting. Start with published jobs. Exclude the following in order, counting each job once.
+
+1. No publication time recorded.
+2. Publication time after the report cutoff.
+3. Application deadline before the cutoff. A null deadline is unlimited.
+4. Current joined applications equal the number of positions.
+5. Current joined applications exceed positions. Investigate the records before advertising capacity.
+
+The remaining jobs are open. Count each in exactly one age band using elapsed 24-hour periods. At 720 hours a job belongs in the group up to 30 days. Only after 720 hours does it enter the KPI 11 numerator. No open jobs means no rate. The 7, 60 and 90 day settings are exploratory. They do not change the fixed KPI or the export in the sample explorer.
+
+Capacity counts currently joined applications submitted by the cutoff, including applications before a repost. Interest counts any submission from the recorded publication through the cutoff, including later withdrawals. Neither measure establishes unique people, separate opening identities or historical vacancy counts. The signed-in report only has a current snapshot. The public [sample](https://talentraanalytics.vercel.app/insights?metric=11) replays simulated postings and closures to illustrate how the stock changes over time.
+
+Run `node backend/tests/open-jobs-sql.cjs` for five read-only inline scopes and `node --test frontend/job-age.test.mjs` for count checks and period-end reconciliation. The fixtures replace role functions and cannot validate real grants. On approved staging compare the API to assigned jobs as a recruiter and then as an employer. Revoke an assignment and refresh. Confirm the posting leaves only the recruiter's report. Run a representative execution plan before accepting the extra per-job aggregation at scale.
+
 ## Hiring progression
 
 **Refresh and export CSV** requests a new authorised snapshot for the selected period. The chart and download use the same response. A missing permission clears the workspace report. An invalid tenant, inconsistent counts, a timeout or an interrupted request produces no file. Refetching can change a rolling cohort, so compare values at the exact UTC cutoff in the file.

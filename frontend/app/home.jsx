@@ -339,6 +339,9 @@ export default function Home({ connected }) {
           <a href="/simulation">Hiring overview · synthetic</a>
           <a href="/studio?view=simulation">Job categories · synthetic</a>
           {!connected && <a href="/insights">KPI explorer · synthetic</a>}
+          {!connected && (
+            <a href="/insights?metric=11">Open job age · synthetic</a>
+          )}
         </div>
         <div>
           <h3>Engineering</h3>

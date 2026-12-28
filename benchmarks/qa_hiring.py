@@ -74,6 +74,11 @@ def verify_hiring(driver, *, port=5432):
             set_request_context(session, demo(4), demo(102))
             admin = Principal("fixture", "admin", internal_user_id=demo(4))
             baseline = analytics.progression(90, session, admin, demo(102))
+            def employer_age():
+                report = analytics.get_analytics_overview(session, admin, demo(102))
+                return report["open_job_age"]
+
+            age_before = employer_age()
             report = operations.billing(session)
             expect(any(w["currency_code"] == "INR" and w["reconciled"] for w in report["wallets"]))
             expect(any(l["id"] == demo(801) for l in report["licences"]))
@@ -94,6 +99,10 @@ def verify_hiring(driver, *, port=5432):
                 ]})
             expect(hiring.publish(body, session)["id"] == key)
             conflict(lambda: hiring.publish(body, session))
+            young = employer_age()["bands"][0]
+            expect(young["jobs"] == age_before["bands"][0]["jobs"] + 1)
+            expect(young["without_applications"] ==
+                   age_before["bands"][0]["without_applications"] + 1)
 
             set_request_context(session, demo(7), demo(102))
             detail = hiring.detail(key, session)
@@ -174,6 +183,8 @@ def verify_hiring(driver, *, port=5432):
                 SELECT count(*) FROM recruitment.application_status_event WHERE application_id=:id
             """), {"id": app["id"]}).scalar_one()
             expect(events == 6)
+            # Filling this one-position posting removes it from open inventory.
+            expect(employer_age() == {**age_before, "at_capacity": age_before["at_capacity"] + 1})
             progression = analytics.progression(90, session, admin, demo(102))
             expect(progression["submitted"] == baseline["submitted"] + 1)
             expect(progression["missing"] == baseline["missing"])

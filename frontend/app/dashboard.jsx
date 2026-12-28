@@ -1,5 +1,6 @@
 "use client";
 import Progression from "./progression.jsx";
+import JobAge from "./job-age.jsx";
 import Operations from "./operations";
 import Marketplace from "./marketplace";
 import { CampusReport, StudentSharing } from "./campus";
@@ -498,7 +499,22 @@ function Reports({ data, user, onDenied }) {
         <Sources data={data} />
       </div>
       {view === "demand" && (
-        <Categories key={data.snapshot_at} rows={data.category_months} />
+        <>
+          {data.open_job_age ? (
+            <JobAge
+              age={data.open_job_age}
+              published={data.metrics.published_jobs}
+              bands={data.open_job_age.bands}
+              asOf={new Date(data.snapshot_at)
+                .toISOString()
+                .slice(0, 16)
+                .replace("T", " ")}
+            />
+          ) : (
+            <p>Open job ages are unavailable for this report.</p>
+          )}
+          <Categories key={data.snapshot_at} rows={data.category_months} />
+        </>
       )}
       {view === "progression" && user ? (
         <Progression user={user} tenant={data.tenant_id} onDenied={onDenied} />

@@ -1,4 +1,5 @@
 import { scenario } from "../benchmark/scenario.mjs";
+import { edges, ageSummary } from "../job-age.mjs";
 const day = 86400000;
 export const iso = (t) => new Date(t).toISOString().slice(0, 10);
 export const shift = (date, n) => iso(Date.parse(date) + n * day);
@@ -85,6 +86,42 @@ export function aggregate(id, days) {
   return { a, b, value };
 }
 
+// Replay simulated posting cohorts. A job ages until its close day and can
+// receive its first submission only once. The first 120 days seed older stock.
+function simulateOpenJobs() {
+  let seed = 5523,
+    inventory = [];
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  function snapshot(day, postings, lifetime, interest) {
+    inventory = inventory.filter((job) => day < job.close);
+    for (let n = 0; n < postings; n++) {
+      const close =
+        day + Math.min(120, Math.ceil(3 - lifetime * Math.log(next())));
+      const first =
+        next() < 0.08
+          ? Infinity
+          : day + Math.floor(-interest * Math.log(next()));
+      inventory.push({ day, close, first });
+    }
+    const bands = edges.map((start_day) => ({
+      start_day,
+      jobs: 0,
+      without_applications: 0,
+    }));
+    for (const job of inventory) {
+      // Publications take place at noon. The snapshot is at end of day.
+      const age = day - job.day;
+      const band =
+        bands[age >= 90 ? 4 : age >= 60 ? 3 : age >= 30 ? 2 : age >= 7 ? 1 : 0];
+      band.jobs++;
+      if (job.first > day) band.without_applications++;
+    }
+    return bands;
+  }
+  for (let day = -120; day < 0; day++) snapshot(day, 44, 24, 4);
+  return snapshot;
+}
+
 // Simulated facts only. The submission cohorts match the public hiring page.
 // Duration bins preserve counts so medians are never averaged across days.
 export function build(at) {
@@ -115,6 +152,7 @@ export function build(at) {
   let seed = 8934;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let profiles = 41000;
+  const openSnapshot = simulateOpenJobs();
   const history = [];
   for (const [date, { steps, rejected, consultant, placed }] of byDay) {
     const [apps, screen, short, interviews, offers, joins] = steps;
@@ -137,7 +175,7 @@ export function build(at) {
     };
     const jobs = sample(48),
       positions = Math.max(jobs * 2, joins),
-      open = sample(950);
+      lifetime = sample(24);
     const registered = sample(329),
       search = sample(2400),
       alerts = sample(700),
@@ -168,19 +206,23 @@ export function build(at) {
     const trailing = history
       .slice(-29)
       .reduce((s, r) => s + r.values[37][0] - r.values[37][1], gross - refund);
+    const fillTimes = bins(joins, 34),
+      responseTimes = bins(screen, 27);
+    const jobAges = openSnapshot(i, jobs, lifetime, 15 * wave(0.27));
+    const { older, total } = ageSummary(jobAges, 30);
     const values = [
       null,
       [short, screen],
-      bins(joins, 34),
+      fillTimes,
       [joins, positions],
       [joins, offers],
       [short, apps],
       [offers, interviews],
       [joins + rate(offers - joins, age < 15 ? 0.12 : 0.42), offers],
       [rejected, apps],
-      bins(screen, 27),
+      responseTimes,
       [apps, jobs],
-      [rate(open, wave(0.27)), open],
+      [older, total],
       [registered],
       [rate(profiles, wave(0.32))],
       age >= 30 ? [rate(registered, wave(0.37)), registered] : [0, 0],
@@ -221,7 +263,7 @@ export function build(at) {
       bins(sample(41), 16),
       [rate(sync, wave(0.011, 0.006)), sync],
     ];
-    history.push({ date, values, sources: byDay.get(date).sources });
+    history.push({ date, values, jobAges, sources: byDay.get(date).sources });
   }
   return history;
 }

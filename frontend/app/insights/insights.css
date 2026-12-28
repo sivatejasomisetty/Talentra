@@ -1,3 +1,22 @@
+.metricDefinitions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  padding: 16px;
+  background: #efede5;
+  line-height: 1.5;
+}
+.metricDefinitions dt {
+  font: 600 12px monospace;
+  color: #494640;
+  text-transform: uppercase;
+}
+.metricDefinitions dd {
+  margin: 6px 0 0;
+}
+.metricDefinitions div:last-child dd {
+  color: #3a309f;
+}
 .insight .tools h1 {
   font-size: clamp(42px, 4.5vw, 76px);
   margin: 12px auto 12px 0;

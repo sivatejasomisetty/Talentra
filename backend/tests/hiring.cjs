@@ -1062,6 +1062,14 @@ const origin = "http://127.0.0.1:" + port,
         .getByRole("button", { name: /Applied 7.*days ago/ })
         .isDisabled(),
     );
+    await p.getByRole("link", { name: "Demand", exact: true }).click();
+    const age = p.getByRole("region", { name: "Open job age" });
+    await age.getByText("36%", { exact: true }).waitFor();
+    await age.getByLabel("Open longer than").selectOption("90");
+    await age.getByText("3%", { exact: true }).waitFor();
+    await age.getByText(/124 published jobs become 100 open jobs/).click();
+    await age.getByText("Over capacity", { exact: true }).waitFor();
+    await age.getByText(/Review capacity on 1 posting/).waitFor();
     await p.getByRole("link", { name: "Progression", exact: true }).click();
     await p.getByText("62.5%", { exact: true }).waitFor();
     await p.getByText("Screen to shortlist", { exact: true }).waitFor();

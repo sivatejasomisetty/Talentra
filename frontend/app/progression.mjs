@@ -9,6 +9,7 @@ const expected = [
   "withdrawn",
 ];
 const pairs = [
+  ["Screen to shortlist", "screening", "shortlisted", "screen_to_shortlist"],
   [
     "Shortlist to interview",
     "shortlisted",
@@ -47,6 +48,35 @@ export function rates(data, tenant, days) {
     sum += current;
   });
   if (sum !== data.submitted) fail();
+  if (!data.response || !data.postings) fail();
+  const { changed, waiting, overdue, median_hours, oldest_hours } =
+    data.response;
+  const { posted_jobs, post_applications, jobs_with_applications } =
+    data.postings;
+  const duration = (n, hours) =>
+    n
+      ? Number.isFinite(hours) && hours >= 0 && hours <= days * 24
+      : hours === null;
+  if (
+    ![
+      changed,
+      waiting,
+      overdue,
+      posted_jobs,
+      post_applications,
+      jobs_with_applications,
+    ].every(count) ||
+    changed + waiting > data.submitted - data.missing ||
+    waiting > Math.min(data.stages[0].current, reached.applied) ||
+    overdue > waiting ||
+    !duration(changed, median_hours) ||
+    !duration(waiting, oldest_hours) ||
+    overdue > 0 !== oldest_hours > 168 ||
+    jobs_with_applications > Math.min(posted_jobs, post_applications) ||
+    (jobs_with_applications === 0) !== (post_applications === 0) ||
+    post_applications > data.submitted
+  )
+    fail();
   return pairs.map(([label, source, target, key]) => {
     const numerator = data[key],
       base = reached[source];
@@ -55,8 +85,10 @@ export function rates(data, tenant, days) {
     return { label, base, numerator, unpaired: reached[target] - numerator };
   });
 }
-export const percent = (n, d) =>
-  d
-    ? ((100 * n) / d).toLocaleString("en-US", { maximumFractionDigits: 2 }) +
-      "%"
-    : "Unavailable";
+export function percent(n, d) {
+  if (!d) return "Unavailable";
+  const value = (100 * n) / d;
+  if (n > 0 && value < 0.01) return "<0.01%";
+  if (n < d && value > 99.99) return ">99.99%";
+  return value.toLocaleString("en-US", { maximumFractionDigits: 2 }) + "%";
+}

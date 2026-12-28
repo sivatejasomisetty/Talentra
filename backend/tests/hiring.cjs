@@ -512,12 +512,40 @@ const origin = "http://127.0.0.1:" + port,
         const days = Number(u.searchParams.get("days"));
         const as_of = new Date("2026-04-01T00:00:00Z");
         const full = days === 90;
+        const unknown = days === 10;
         return send({
           tenant_id: tenant,
           as_of,
           since: new Date(+as_of - days * 86400000),
-          submitted: full ? 100 : 0,
-          missing: 0,
+          submitted: full ? 100 : Number(unknown),
+          response: full
+            ? {
+                changed: 40,
+                median_hours: 6,
+                waiting: 60,
+                overdue: 12,
+                oldest_hours: 240,
+              }
+            : {
+                changed: 0,
+                median_hours: null,
+                waiting: 0,
+                overdue: 0,
+                oldest_hours: null,
+              },
+          postings: full
+            ? {
+                posted_jobs: 8,
+                post_applications: 70,
+                jobs_with_applications: 5,
+              }
+            : {
+                posted_jobs: days === 365 ? -1 : 2,
+                post_applications: 0,
+                jobs_with_applications: 0,
+              },
+          missing: Number(unknown),
+          screen_to_shortlist: full ? 40 : 0,
           shortlist_to_interview: full ? 20 : 0,
           interview_to_offer: full ? 8 : 0,
           offer_to_join: full ? 5 : 0,
@@ -532,7 +560,7 @@ const origin = "http://127.0.0.1:" + port,
             ["withdrawn", 0, 0],
           ].map(([key, current, reached]) => ({
             key,
-            current: full ? current : 0,
+            current: full ? current : Number(unknown && key === "applied"),
             reached: full ? reached : 0,
           })),
         });
@@ -987,6 +1015,17 @@ const origin = "http://127.0.0.1:" + port,
     );
     await p.getByRole("link", { name: "Progression", exact: true }).click();
     await p.getByText("62.5%", { exact: true }).waitFor();
+    await p.getByText("Screen to shortlist", { exact: true }).waitFor();
+    await p
+      .locator(".cohortSummary")
+      .getByText("6 h", { exact: true })
+      .waitFor();
+    await p.getByText("12 waiting over 7 days").waitFor();
+    await p
+      .locator(".cohortSummary")
+      .getByText("8.75", { exact: true })
+      .waitFor();
+    await p.getByText("3 with no applications.").waitFor();
     await p.getByText("20 currently here · 20%").waitFor();
     await p.locator(".stageRow").filter({ hasText: "offered" }).click();
     await p.getByText("8 of 100 applications reached this stage.").waitFor();
@@ -1000,8 +1039,20 @@ const origin = "http://127.0.0.1:" + port,
       .getByText("30 days", { exact: true })
       .click();
     await p.getByText("No submissions in this period.").waitFor();
+    await p.getByText("2 with no applications.").waitFor();
+    await p
+      .locator(".progression")
+      .getByText("10 days", { exact: true })
+      .click();
+    await p.getByText("First change unknown for 1").waitFor();
+    await p
+      .locator(".progression")
+      .getByText("365 days", { exact: true })
+      .click();
+    await p.getByText("Could not verify this report.").waitFor();
+    assert.equal(await p.locator(".cohortSummary").count(), 0);
     console.log(
-      "Current versus reached stage, offer-to-join and empty cohort passed",
+      "Stage order, response age, empty postings, unknown history and invalid reports passed",
     );
     await login("Student", studentLink);
     await p.getByText("My profile", { exact: true }).waitFor();

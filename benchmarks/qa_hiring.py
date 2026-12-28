@@ -175,7 +175,11 @@ def verify_hiring(driver):
             progression = analytics.progression(90, session, admin, demo(102))
             expect(progression["submitted"] == baseline["submitted"] + 1)
             expect(progression["missing"] == baseline["missing"])
-            for metric in ("shortlist_to_interview", "interview_to_offer", "offer_to_join"):
+            expect(progression["response"]["changed"] == baseline["response"]["changed"] + 1)
+            expect(progression["response"]["waiting"] == baseline["response"]["waiting"])
+            for field in ("posted_jobs", "post_applications", "jobs_with_applications"):
+                expect(progression["postings"][field] == baseline["postings"][field] + 1)
+            for metric in ("screen_to_shortlist", "shortlist_to_interview", "interview_to_offer", "offer_to_join"):
                 expect(progression[metric] == baseline[metric] + 1)
             for old, new in zip(baseline["stages"], progression["stages"], strict=True):
                 expect(new["current"] == old["current"] + int(new["key"] == "joined"))

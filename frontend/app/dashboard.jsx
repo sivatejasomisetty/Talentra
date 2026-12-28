@@ -229,7 +229,7 @@ function Details({ data, view }) {
     ["Published jobs", m.published_jobs],
     ["Applications", m.applications],
     ["Unique applicants", m.unique_applicants],
-    ["Applications per job", m.total_jobs ? m.applications_per_job : null],
+    ["Applications per visible job", m.total_jobs ? m.applications_per_job : null],
     ["Applicants who joined", m.unique_joined_applicants],
     ["Applications marked joined", m.joined],
     ["Applications · last 30 days", m.applications_last_30_days],

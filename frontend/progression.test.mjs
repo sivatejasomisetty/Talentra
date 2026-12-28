@@ -8,6 +8,19 @@ const cohort = () => ({
   since: "2026-01-01T00:00:00Z",
   submitted: 100,
   missing: 0,
+  response: {
+    changed: 40,
+    median_hours: 6,
+    waiting: 60,
+    overdue: 12,
+    oldest_hours: 240,
+  },
+  postings: {
+    posted_jobs: 8,
+    post_applications: 70,
+    jobs_with_applications: 5,
+  },
+  screen_to_shortlist: 40,
   shortlist_to_interview: 20,
   interview_to_offer: 8,
   offer_to_join: 5,
@@ -30,11 +43,40 @@ test("current status is exclusive and progression uses event denominators", () =
   assert.equal(percent(report.stages[2].reached, report.submitted), "40%");
   assert.deepEqual(
     pairs.map((r) => percent(r.numerator, r.base)),
-    ["50%", "40%", "62.5%"],
+    ["100%", "50%", "40%", "62.5%"],
   );
   report.offer_to_join = 4;
-  assert.equal(rates(report, "workspace", 90)[2].unpaired, 1);
+  assert.equal(rates(report, "workspace", 90)[3].unpaired, 1);
   assert.equal(percent(0, 0), "Unavailable");
+  assert.equal(percent(1, 100000), "<0.01%");
+  assert.equal(percent(99999, 100000), ">99.99%");
+});
+test("response coverage, time limits and jobs with submissions must reconcile", () => {
+  for (const [group, patch] of [
+    ["response", { waiting: 61, changed: 39 }],
+    ["response", { changed: 41 }],
+    ["response", { median_hours: null }],
+    ["response", { median_hours: -1 }],
+    ["response", { oldest_hours: 2161 }],
+    ["response", { oldest_hours: 168 }],
+    ["response", { overdue: 61 }],
+    ["postings", { posted_jobs: 4 }],
+    ["postings", { post_applications: 101 }],
+    ["postings", { jobs_with_applications: 0 }],
+    ["postings", { post_applications: 4 }],
+    ["postings", { posted_jobs: "8" }],
+  ]) {
+    const data = cohort();
+    Object.assign(data[group], patch);
+    assert.throws(() => rates(data, "workspace", 90));
+  }
+  const data = cohort();
+  Object.assign(data.response, {
+    median_hours: 0,
+    oldest_hours: 168,
+    overdue: 0,
+  });
+  rates(data, "workspace", 90);
 });
 test("refuse crossed workspaces, stale time windows and impossible totals", () => {
   for (const patch of [
@@ -43,6 +85,7 @@ test("refuse crossed workspaces, stale time windows and impossible totals", () =
     { submitted: 99 },
     { missing: 1 },
     { offer_to_join: 6 },
+    { screen_to_shortlist: 41 },
     { interview_to_offer: -1 },
   ]) {
     assert.throws(() => rates({ ...cohort(), ...patch }, "workspace", 90));

@@ -107,14 +107,18 @@ Reload permissions after a 409. Require the student to review the new state befo
 
 ## Hiring progression
 
-In a signed-in hiring report, select **Progression** to load `GET /api/v1/analytics/progression?days=90`. The report reads only the selected workspace's visible jobs and applications. The same assignment restrictions apply as on the overview. The clock is the PostgreSQL transaction timestamp. Each day spans 24 hours. The default view covers 90 days, with 30 and 365 day alternatives.
+In a signed-in hiring report, select **Progression** to load `GET /api/v1/analytics/progression?days=90`. The report reads only the selected workspace's visible jobs and applications. The same assignment restrictions apply as on the overview. The clock is the PostgreSQL transaction timestamp. Each day spans 24 hours. The default view covers 90 days, with 10, 30 and 365 day alternatives.
 
 - The denominator is submissions in the selected window. A person who applied to two jobs contributes two applications.
-- Each submission contributes one current status. Each recorded stage counts at most once per application, using its earliest event from submission through the snapshot. Stage totals can overlap.
-- A conversion counts applications with both events in order, including equal timestamps. Divide by applications with an event for the earlier stage. A later event without a qualifying earlier event appears as an exception. Zero denominators display as unavailable.
+- Each submission contributes one current status. Each recorded stage counts at most once per application from submission through the snapshot. Stage totals can overlap. Overview and progression both exclude future submissions and history outside the submission-to-snapshot interval.
+- Order events by timestamp and then event ID. Count one conversion if any source event precedes a target event on that application. Divide by distinct applications reaching the source. If no source precedes any target, the target counts as unpaired. Zero denominators display as unavailable.
+- `response` measures the first recorded transition from a known different status. Withdrawals count. Initial states and unchanged states do not. Report median elapsed hours among changed applications. Waiting requires a recorded applied event, current applied status and no change. Overdue means strictly more than 168 hours. Subtract changed and waiting from submitted for unknowns. Missing history is one possible cause. This measure cannot establish a human reply.
+- `postings` includes visible non-draft jobs whose recorded publication falls in the window, even if now closed. Count submissions from publication through the snapshot. Divide by all those postings, retaining jobs with no submissions. A missing publication date excludes a job. A republished job may lack its original timestamp. The separate overview divides lifetime visible submissions by all visible jobs including drafts.
 - These are observed outcomes as of the snapshot. Recently submitted applications may still advance. The data model records an offer and a join. It cannot establish offer acceptance or employee retention without additional events.
 
 The saved public benchmark contains current status counts. Reconstructing previous stages from those counts would be unreliable. The progression view is therefore only available on the API-backed site.
+
+Run `node backend/tests/progression-sql.cjs` after installing backend Python and npm dependencies. It runs the report as a read-only SELECT in memory with inline relations. It substitutes assignment flags for membership checks. The [rollback workflow](../benchmarks/qa_hiring.py) checks the deltas after real workflow actions on an approved QA database. Only the latter exercises database permissions and triggers.
 
 ## Screening answers
 

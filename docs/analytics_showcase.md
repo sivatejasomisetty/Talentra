@@ -2,7 +2,14 @@
 
 Open **Analytics** at `/insights`. The 50 IDs follow the [presentation register](presentation/kpi_register.csv). The supplied 12-page docket references a Section 8 list that is absent from that copy. Confirm the final KPI list with the organizers before claiming complete coverage.
 
-## Show a decision
+## Investigate hiring delays in the signed-in workspace
+
+1. Select **Progression** and choose 90 days. Read the submission count, date boundaries and unknown history count before interpreting speed.
+2. Compare **Median to first change** with **Still waiting**. If the median drops but the over-seven-day queue grows, review the oldest assigned submissions. A withdrawal can shorten the median without any recruiter reaching out.
+3. Compare **Applications per posting** with the count of postings receiving no submissions. A few busy listings can conceal many empty ones. Exclude drafts and compare similar publication ages before changing sourcing spend.
+4. Choose **Offered**. Compare current offers with applications that ever reached an offer, then inspect the offer-to-join denominator and unmatched joins. Switch to ten days to see how much follow-up recent submissions have had.
+
+## Show a decision in the public simulation
 
 1. Open Offer-to-join rate. Inspect one weekly point against the prior window. A missing point means there were no eligible observations. A zero means there were observations and no successes.
 2. Compare the five source bars and the denominators beside them. Recent submission cohorts have had less time to join. Check start dates before interpreting a decline as a sourcing problem.

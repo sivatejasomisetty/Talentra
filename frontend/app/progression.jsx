@@ -5,6 +5,100 @@ import "./progression.css";
 
 const number = (n) => n.toLocaleString("en-US");
 const date = (value) => new Date(value).toLocaleString();
+const hours = (n) =>
+  n === null
+    ? "Unavailable"
+    : n > 0 && n < 0.1
+      ? "<0.1 h"
+      : n.toLocaleString("en-US", { maximumFractionDigits: 1 }) + " h";
+
+function CohortSummary({ data }) {
+  const { changed, median_hours, waiting, overdue, oldest_hours } =
+    data.response;
+  const unknown = data.submitted - changed - waiting;
+  const { posted_jobs, post_applications, jobs_with_applications } =
+    data.postings;
+  const average = posted_jobs ? post_applications / posted_jobs : null;
+  return (
+    <>
+      <div className="pairRates cohortSummary">
+        <div>
+          <h3>Median to first change</h3>
+          <strong>{hours(median_hours)}</strong>
+          <p>
+            {number(changed)} of {number(data.submitted)} submissions changed
+            status.
+          </p>
+          <p>
+            Includes withdrawals. A status change alone cannot confirm recruiter
+            contact.
+          </p>
+        </div>
+        <div>
+          <h3>Still waiting</h3>
+          <strong>{number(waiting)}</strong>
+          <p>Applied with no recorded change.</p>
+          {waiting > 0 && (
+            <>
+              <div className="ageBar" aria-hidden="true">
+                <span style={{ width: (100 * overdue) / waiting + "%" }} />
+              </div>
+              <p className={overdue ? "stageWarning" : undefined}>
+                {number(overdue)} waiting over 7 days · Oldest{" "}
+                {hours(oldest_hours)}
+              </p>
+            </>
+          )}
+        </div>
+        <div>
+          <h3>Applications per posting</h3>
+          <strong>
+            {average === null
+              ? "Unavailable"
+              : average > 0 && average < 0.01
+                ? "<0.01"
+                : average.toLocaleString("en-US", { maximumFractionDigits: 2 })}
+          </strong>
+          {posted_jobs ? (
+            <>
+              <p>
+                {number(post_applications)} applications across{" "}
+                {number(posted_jobs)} postings.
+              </p>
+              <p>
+                {number(posted_jobs - jobs_with_applications)} with no
+                applications.
+              </p>
+            </>
+          ) : (
+            <p>No jobs published in this period.</p>
+          )}
+        </div>
+      </div>
+      {unknown > 0 && (
+        <p className="stageWarning" role="status">
+          First change unknown for {number(unknown)} submissions. These are
+          excluded from the median and waiting count.
+        </p>
+      )}
+      <details>
+        <summary>How these measures work</summary>
+        <p>
+          The clock starts at submission. Initial statuses and repeated entries
+          for the same status do not count as changes. Waiting requires a
+          recorded application in the applied stage.
+        </p>
+        <p>
+          Postings use the recorded publication date in this period, including
+          jobs since closed and excluding drafts. Only submissions on or after
+          publication count toward this average. The overview uses all visible
+          jobs.
+        </p>
+      </details>
+    </>
+  );
+}
+
 export default function Progression({ tenant, user }) {
   const [days, period] = useState(90),
     [request, reload] = useState(0),
@@ -26,14 +120,21 @@ export default function Progression({ tenant, user }) {
         if (!r.ok) throw Error();
         const data = await r.json();
         const pairs = rates(data, tenant, days);
-        if (!stop.signal.aborted) show({ data, pairs, days });
+        if (!stop.signal.aborted)
+          show({ data, pairs, days, tenant, user, request });
       })
       .catch(() => {
-        if (!stop.signal.aborted) show({ error: true, days });
+        if (!stop.signal.aborted)
+          show({ error: true, days, tenant, user, request });
       });
     return () => stop.abort();
   }, [tenant, user, days, request]);
-  const data = result?.days === days && result.data;
+  const current =
+    result?.days === days &&
+    result.tenant === tenant &&
+    result.user === user &&
+    result.request === request;
+  const data = current && result.data;
   const stage = data && data.stages[selected];
   return (
     <section
@@ -41,7 +142,7 @@ export default function Progression({ tenant, user }) {
       aria-label="Application progression"
     >
       <div className="tools">
-        {[30, 90, 365].map((d) => (
+        {[10, 30, 90, 365].map((d) => (
           <button
             key={d}
             className="secondary"
@@ -55,7 +156,7 @@ export default function Progression({ tenant, user }) {
           Refresh history
         </button>
       </div>
-      {result?.error ? (
+      {current && result.error ? (
         <p role="alert">
           Could not verify this report. Check your access and try a shorter
           period.
@@ -68,6 +169,7 @@ export default function Progression({ tenant, user }) {
             {number(data.submitted)} submissions · {date(data.since)} –{" "}
             {date(data.as_of)}
           </p>
+          <CohortSummary data={data} />
           {!data.submitted ? (
             <p>No submissions in this period.</p>
           ) : (
@@ -152,11 +254,11 @@ export default function Progression({ tenant, user }) {
                 ))}
               </div>
               <p>
-                Conversion uses the first recorded time in each stage. The later
-                event must occur at or after the earlier one. Recent
-                applications may still be in progress. Each submission is
-                counted separately, including multiple applications by the same
-                person.
+                Each conversion counts an application once if the second stage
+                follows the first, even after a return. Event IDs break
+                timestamp ties. Recent applications may still be in progress.
+                Each submission is counted separately, including multiple
+                applications by the same person.
               </p>
             </>
           )}

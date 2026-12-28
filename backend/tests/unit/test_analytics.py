@@ -32,6 +32,12 @@ class FakeSession:
 
     def execute(self, statement, _params=None):
         sql = str(statement)
+        if "recruitment.application a" in sql:
+            assert "a.submitted_at <= now()" in sql
+        if "recruitment.application_status_event" in sql:
+            assert "e.changed_at BETWEEN a.submitted_at AND now()" in sql
+        if "profile.candidate_tenant_affiliation" in sql:
+            assert "created_at <= now()" in sql
         if "has_tenant_role" in sql:
             return FakeResult(self.analytics_role)
         if "WITH visible_jobs" in sql:
@@ -202,15 +208,22 @@ def test_progression_scope_and_cutoff():
         session.execute.assert_called_once()
         session.execute.return_value.scalar_one.return_value = True
         record = dict(as_of="2026-04-01", since="2026-01-01", submitted=0, missing=0,
-                      shortlist_to_interview=0, interview_to_offer=0, offer_to_join=0)
+                      changed=0, waiting=0, overdue=0, median_hours=None, oldest_hours=None,
+                      posted_jobs=2, post_applications=0, jobs_with_applications=0,
+                      screen_to_shortlist=0, shortlist_to_interview=0, interview_to_offer=0, offer_to_join=0)
         for stage in STAGES:
             record["current_" + stage] = record["reached_" + stage] = 0
         session.execute.return_value.mappings.return_value.one.return_value = record
         response = client.get(path, headers=headers)
         assert response.status_code == 200
         assert len(response.json()["stages"]) == len(STAGES)
+        assert response.json()["response"] == dict(changed=0, waiting=0, overdue=0,
+                                                   median_hours=None, oldest_hours=None)
+        assert response.json()["postings"] == dict(posted_jobs=2, post_applications=0,
+                                                   jobs_with_applications=0)
         sql, params = session.execute.call_args.args
         assert params["assigned_only"] is True and params["days"] == 90
-        for guard in ["security.is_assigned_job_member", "a.tenant_id=:tenant_id", "min(e.changed_at)",
-                      "GROUP BY a.id", "e.changed_at BETWEEN a.submitted_at AND now()", "offered<=joined"]:
+        for guard in ["security.is_assigned_job_member", "a.tenant_id=:tenant_id", "previous_status_key <> stage",
+                      "ORDER BY e.changed_at,e.id", "e.changed_at BETWEEN a.submitted_at AND now()",
+                      "offered < last_joined"]:
             assert guard in str(sql)

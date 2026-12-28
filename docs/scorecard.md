@@ -24,6 +24,16 @@ Across 12 saved queries, **Recruiter job counts** had the highest p95 at **73.05
 
 **Design inventory through V030.** 106 tables including the migration ledger, 5 views, 309 foreign keys and 77 tables declaring row security. These counts come from the [migration map](../frontend/app/studio/map.json). Verify the deployed catalog separately.
 
+## Hiring decisions to verify
+
+Use [Progression](backend_integration.md#hiring-progression) on the signed-in site. The [embedded SQL cases](../backend/tests/progression-sql.cjs) provide repeatable checks. Confirm the same behavior under real workspace permissions before sign-off.
+
+| Owner and measure | Check | Decision if the check fails |
+| --- | --- | --- |
+| Recruiter · conversions #1, #4, #6 | A reversed pair does not convert. A later valid pair counts once. | Review event order and skipped stages before comparing teams. |
+| Hiring lead · first change #9 | Changed + waiting + unknown equals submissions. Exactly 168 hours stays outside the overdue count. | Investigate missing events and aging applications before claiming faster review. |
+| Employer · applications per posting #10 | Count postings with zero responses. Exclude submissions before publication. | Check publication dates and reposts before changing sourcing spend. |
+
 ## Docket evidence by delivery phase
 
 The supplied [docket](reference/Talentra-Database-Design-Hackathon-Docket.pdf) covers five phases on pages 7–11. Each range below identifies work and evidence to review. The labels are internal assessments. They award no jury points. The provided copy references Sections 8 and 10 without their full targets.

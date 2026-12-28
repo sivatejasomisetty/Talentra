@@ -91,6 +91,29 @@
 .stageWarning {
   color: #963315;
 }
+.cohortSummary {
+  margin-bottom: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cohortSummary p {
+  line-height: 1.5;
+  margin: 8px 0;
+}
+.progression summary {
+  cursor: pointer;
+  color: #4339af;
+  padding: 10px 0;
+}
+.ageBar {
+  background: #e1dccf;
+  margin-top: 16px;
+}
+.ageBar span {
+  display: block;
+  height: 8px;
+  background: #bb451c;
+}
 @media (max-width: 800px) {
   .stageCompare {
     grid-template-columns: minmax(0, 1fr);

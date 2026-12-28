@@ -122,7 +122,7 @@ def _progression_sql():
     )
     last = ", ".join(
         f"max(position) FILTER (WHERE stage='application_status.{stage}') AS last_{stage}"
-        for stage in ("interview", "offered", "joined")
+        for stage in ("shortlisted", "interview", "offered", "joined")
     )
     counts = ", ".join(
         f"count({stage}) AS reached_{stage}, "
@@ -163,6 +163,7 @@ def _progression_sql():
         )
         SELECT now() AS as_of,now()-:days * interval '24 hours' AS since,
           count(*) AS submitted,count(*) FILTER(WHERE events=0) AS missing,
+          count(*) FILTER(WHERE screening < last_shortlisted) AS screen_to_shortlist,
           count(*) FILTER(WHERE shortlisted < last_interview) AS shortlist_to_interview,
           count(*) FILTER(WHERE interview < last_offered) AS interview_to_offer,
           count(*) FILTER(WHERE offered < last_joined) AS offer_to_join,
@@ -202,8 +203,8 @@ def progression(
                      ("changed", "median_hours", "waiting", "overdue", "oldest_hours")},
         "postings": {key: record[key] for key in
                      ("posted_jobs", "post_applications", "jobs_with_applications")},
-        **{key:record[key] for key in ("as_of","since","submitted","missing","shortlist_to_interview",
-                                      "interview_to_offer","offer_to_join")},
+        **{key: record[key] for key in ("as_of", "since", "submitted", "missing", "screen_to_shortlist",
+                                        "shortlist_to_interview", "interview_to_offer", "offer_to_join")},
         "stages": [{"key":stage, "current":record[f"current_{stage}"], "reached":record[f"reached_{stage}"]}
                    for stage in STAGES],
     }

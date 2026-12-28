@@ -11,7 +11,8 @@ The API-backed website has ten role selections. Students can use candidate workf
 - [x] Verify that the public Student and Placement officer samples agree after sharing and revoking. Check the authenticated UI with simulated API responses. [Release run for ab65ebd](https://github.com/sivatejasomisetty/Talentra/actions/runs/52141516378).
 - [ ] On an approved disposable V027 target, run the placement rollback and contention checks. Verify stale requests, blocked readers, affiliation dates, expiry, and continued access for the assigned employer recruiter after university access ends.
 - [ ] Run the V026 workflow verification on the original disposable QA machine. Verify access with actual provider identities, including a denied action for each role and role revocation during an active session.
-- [ ] Validate stage conversion against recorded events for a representative workspace. Benchmark the history query over each available window.
+- [x] Check ordered conversions, response coverage, seven-day boundaries, and zero-application postings in four read-only [embedded SQL cases](../backend/tests/progression-sql.cjs).
+- [ ] Validate stage conversion, first changes and posting dates against recorded events for a representative workspace. Benchmark the history query over 10, 30, 90 and 365 days under the application role.
 - [x] Add questionnaire authoring, candidate preview and audited recruiter review. Exercise all four answer formats with mocked browser traffic.
 - [ ] Execute the V028 workflow on an approved database. Check answer isolation across jobs, universities, blocked users and revoked recruiter assignments.
 - [ ] Run V029 on an approved disposable target. Verify local release, cancellation after dispatch, provider replay, stale snapshots and simultaneous withdrawal. Exercise a signed sandbox response with a separate provider login.

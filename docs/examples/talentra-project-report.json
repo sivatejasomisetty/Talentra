@@ -1,0 +1,264 @@
+{
+  "schemaVersion": "1.0",
+  "reportType": "academic_project_report",
+  "project": {
+    "title": "Talentra",
+    "subtitle": "A database-first, multi-tenant recruitment and workforce platform",
+    "institution": null,
+    "program": null,
+    "authors": [],
+    "guide": null,
+    "reportStatus": "draft",
+    "sourceRevision": "Repository documentation snapshot reviewed 2026-12-28; commit not recorded in this report",
+    "evidenceCutoff": "2026-12-28"
+  },
+  "institutionalFormat": {
+    "rulesKnown": false,
+    "templateSource": null,
+    "pageSize": null,
+    "fontFamily": null,
+    "fontSizePt": null,
+    "marginsMm": null,
+    "lineSpacing": null,
+    "pageLimit": null
+  },
+  "sections": {
+    "abstract": {
+      "summary": "Talentra is a multi-tenant hiring and workforce platform designed around PostgreSQL as the transactional system of record.",
+      "content": [
+        "The project brings candidates, universities, employers, recruiters, consultants, and gig workers into a shared platform while keeping their data access distinct. Its database-first design separates a person-owned candidate profile from tenant-owned workspace data and uses explicit grants, job assignments, constraints, and transactional workflows to enforce important business rules.",
+        "The repository contains versioned PostgreSQL migrations, a private API foundation, web workflows, synthetic demo and benchmark assets, and tests and evidence documentation. Repository materials describe substantial implementation, but they also identify pending live identity, restricted-role, database, provider, scale, and recovery verification. This report distinguishes design and simulated evidence from live validation."
+      ],
+      "evidence": [
+        {
+          "source": "docs/architecture.md",
+          "supports": "Product boundary, modular-monolith design, PostgreSQL system of record, and tenant/person data planes.",
+          "evidenceKind": "repository_document"
+        },
+        {
+          "source": "docs/remaining_tasks.md",
+          "supports": "Current pending verification and release follow-up items.",
+          "evidenceKind": "unverified_status"
+        }
+      ]
+    },
+    "introduction": {
+      "summary": "Talentra addresses the need to coordinate hiring and gig workflows across organizations without treating shared infrastructure as shared authorization.",
+      "content": [
+        "Universities, employers, agencies, and other customers need to participate in recruitment while retaining control over their own workspaces. Candidates may interact with multiple institutions and employers. A design based on copying candidate or application records into every tenant risks inconsistent data, ambiguous ownership, and accidental disclosure.",
+        "Talentra uses one canonical person-owned candidate profile and tenant-scoped hiring data. A private backend mediates user requests, PostgreSQL stores transactional records, and external services remain integration boundaries. This report describes the repository's stated architecture and evidence rather than claiming that every planned production control is live."
+      ],
+      "evidence": [
+        {
+          "source": "docs/architecture.md",
+          "supports": "Business boundary and two logical planes.",
+          "evidenceKind": "repository_document"
+        },
+        {
+          "source": "docs/security_model.md",
+          "supports": "Threat model and authentication/authorization layer boundaries.",
+          "evidenceKind": "repository_document"
+        }
+      ]
+    },
+    "problemDefinition": {
+      "summary": "The core problem is providing shared hiring workflows while preserving data ownership, tenant isolation, consent, and transactional integrity.",
+      "content": [
+        "A user's workspace membership should not automatically authorize access to every candidate, job, or application. Recruiter access needs to follow job assignment; consultant access needs an accepted sourcing engagement; university access to employer applications needs explicit visibility permission; candidate blocks must override ordinary sharing.",
+        "The platform also has distinct workflow integrity requirements. Gig assignments must respect both request capacity and worker schedule conflicts. Wallet movements must be retry-safe and append-only. A production-ready system must demonstrate these controls using restricted runtime roles and real identity and database integrations, not only schema declarations or simulated UI flows."
+      ],
+      "evidence": [
+        {
+          "source": "docs/security_model.md",
+          "supports": "Threats addressed and layered controls.",
+          "evidenceKind": "repository_document"
+        },
+        {
+          "source": "docs/architecture.md",
+          "supports": "Recruitment, sourcing, gig assignment, and wallet workflows.",
+          "evidenceKind": "repository_document"
+        }
+      ]
+    },
+    "objectivesAndScope": {
+      "summary": "The project aims to demonstrate secure tenant-aware hiring and gig workflows using a modular monolith and evidence-led database design.",
+      "content": [
+        "Objectives include maintaining one canonical candidate profile; representing tenant memberships, roles, and resource assignments explicitly; keeping employer-owned job and application records canonical; making university visibility permission-based; requiring accepted engagement for consultant sourcing; and enforcing gig capacity and time conflicts atomically.",
+        "The repository also includes synthetic data, query benchmarks, workflow tests, an API and web application, and operational documentation. The architecture explicitly postpones microservices, Kafka, premature partitioning or sharding, broad provider integrations, and production-scale claims without supporting measurements.",
+        "This report covers the checked-in repository and its documented local or simulated evidence. It does not assert a live Neon deployment, production readiness, or completion of the full 5-million-application target."
+      ],
+      "evidence": [
+        {
+          "source": "docs/implementation_roadmap.md",
+          "supports": "Project definition of done, delivery phases, and postponed work.",
+          "evidenceKind": "repository_document"
+        },
+        {
+          "source": "docs/architecture.md",
+          "supports": "Modular monolith and measured-scale decision.",
+          "evidenceKind": "repository_document"
+        }
+      ]
+    },
+    "requirements": {
+      "summary": "Functional and quality requirements focus on actor-scoped workflows, privacy boundaries, transactional correctness, and measurable verification.",
+      "content": [
+        "Functional requirements include candidate profile and affiliation management; employer job and application workflows; recruiter access by active job assignment; candidate-authorized university application visibility; consultant sourcing after accepted engagement; a separate gig lifecycle; and controlled wallet, licensing, notification, and integration operations.",
+        "Quality requirements include least-privilege runtime roles, row-level security as defense in depth, transaction-local authorization context, immutable history, idempotent wallet operations, atomic gig capacity, prevention of overlapping worker assignments, redaction of sensitive logs, and observable evidence for tests and benchmarks.",
+        "The repository acceptance matrix records feature-to-data-model-to-test mappings and identifies where evidence is present, simulated, partial, or still pending. The separate schema-first requirement contract in docs/schemas/requirement-analysis.schema.json provides a normalized format for future requirements."
+      ],
+      "evidence": [
+        {
+          "source": "docs/acceptance_matrix.csv",
+          "supports": "Requirement, actor, data-model or policy, proof, and status mappings.",
+          "evidenceKind": "repository_document"
+        },
+        {
+          "source": "docs/ai_output_control.md",
+          "supports": "Requirement artifact fields and validation workflow.",
+          "evidenceKind": "repository_document"
+        },
+        {
+          "source": "docs/security_model.md",
+          "supports": "Security requirements and actor boundaries.",
+          "evidenceKind": "repository_document"
+        }
+      ]
+    },
+    "architectureAndDesign": {
+      "summary": "The design is a PostgreSQL-backed modular monolith with separate global identity/profile and tenant workspace planes.",
+      "content": [
+        "A private API serves candidates, universities, employers, administrators, consultants, and gig workers. PostgreSQL is the transactional system of record. External identity, object storage, payment, messaging, verification, and gig fulfilment systems remain outside the database boundary and communicate through controlled integration patterns.",
+        "The database groups domains into schemas such as identity, tenant, organisation, profile, recruitment, sourcing, gig, billing, licensing, communication, integration, and analytics. Candidate profile ownership is global and person-centered; jobs and applications belong to the job-owning tenant. University views use explicit grants rather than duplicate application rows.",
+        "Security combines backend authentication and membership checks with resource-specific authorization, transaction-local request context, least-privilege database roles, row-level security, and audit records. PostgreSQL constraints and transactions support invariants such as idempotent wallet entries and gig capacity/time conflict handling. RLS does not authenticate a caller and is not sufficient by itself."
+      ],
+      "evidence": [
+        {
+          "source": "docs/architecture.md",
+          "supports": "System context, schema ownership, data planes, and principal write workflows.",
+          "evidenceKind": "repository_document"
+        },
+        {
+          "source": "docs/security_model.md",
+          "supports": "Request context sequence, runtime role rules, and candidate privacy rules.",
+          "evidenceKind": "repository_document"
+        },
+        {
+          "source": "docs/decision_log.md",
+          "supports": "Architecture decisions ADR-001 through ADR-021.",
+          "evidenceKind": "repository_document"
+        }
+      ]
+    },
+    "implementation": {
+      "summary": "The repository contains versioned database migrations, backend and frontend components, synthetic fixtures, tests, and operational documentation.",
+      "content": [
+        "The database implementation is maintained through ordered SQL migrations. The current repository documentation identifies migrations through V030 and directs contributors to use the migration runner rather than ad hoc DDL. Backend and frontend assets provide API-backed and public/simulated experiences. Synthetic demo data and separate benchmark workflows are documented.",
+        "The checked-in system includes hiring, candidate and placement workflows, gig marketplace behavior, analytics views, schema inspection, evidence pages, and operational test and benchmark utilities. Details vary by component and release; this summary does not claim that every optional external provider is connected.",
+        "No database changes, migrations, or Neon operations were performed to prepare this report."
+      ],
+      "evidence": [
+        {
+          "source": "README.md",
+          "supports": "Repository components, migration workflow, local setup, and safety boundaries.",
+          "evidenceKind": "repository_document"
+        },
+        {
+          "source": "docs/remaining_tasks.md",
+          "supports": "Recent simulated workflow evidence and outstanding live checks.",
+          "evidenceKind": "unverified_status"
+        }
+      ]
+    },
+    "verificationAndResults": {
+      "summary": "Repository documentation records useful synthetic and simulated evidence, while live restricted-role and full-scale verification remain incomplete.",
+      "content": [
+        "The delivery checklist records browser checks for role views and workflow behavior using simulated identity-provider and API responses. The release-review documentation explains that the offline release command skips live database validation. Some local SQL and rollback tests are prepared or reported as passed on local PostgreSQL; those results are not evidence of a current shared Neon branch or production role.",
+        "A historical demo benchmark used PostgreSQL 18.7 and a tiny dataset with one candidate profile, one job, and one application. Its query timings demonstrate query-plan behavior at demo size only. A separate saved synthetic snapshot reports 1,000,000 profiles, 100,000 jobs, and 3,100,000 applications; the five-million-application target and final visibility grants remain outstanding.",
+        "The saved Q05 recruiter-count p95 was approximately 73.051 seconds over five runs for a partial benchmark capture. It is an investigation signal, not a validated production latency or an authenticated runtime-role measurement. No test or live database command was run as part of producing this report."
+      ],
+      "evidence": [
+        {
+          "source": "docs/gate_review.md",
+          "supports": "Offline release-check scope and distinction from live database validation.",
+          "evidenceKind": "repository_document"
+        },
+        {
+          "source": "docs/benchmark_results.md",
+          "supports": "Historical demo dataset, environment, and demo-size query observations.",
+          "evidenceKind": "historical_measurement"
+        },
+        {
+          "source": "docs/scorecard.md",
+          "supports": "Saved synthetic counts and partial Q05 latency evidence.",
+          "evidenceKind": "historical_measurement"
+        },
+        {
+          "source": "docs/remaining_tasks.md",
+          "supports": "Unfinished scale, integration, security, and recovery checks.",
+          "evidenceKind": "unverified_status"
+        }
+      ]
+    },
+    "limitations": {
+      "summary": "The strongest remaining limitations concern live deployment evidence, real identity and restricted-role validation, provider integrations, full-scale benchmarking, and recovery.",
+      "content": [
+        "Repository documentation lists pending live identity-provider verification, restricted runtime-role access and denial tests, approved disposable database checks for recent migrations, provider integration, full benchmark completion, and restore/recovery evidence. Security controls must be checked against the actual deployed role and actor context before production sign-off.",
+        "Performance results are based on either a tiny demo dataset or a partial synthetic benchmark and cannot establish behavior at the full target or in production. Simulated browser tests do not establish live API or database authorization.",
+        "The university's required report template, section names, font, margins, line spacing, page limit, and cover-page metadata were not supplied. Those values are intentionally unspecified in the report data and must be obtained before academic submission."
+      ],
+      "evidence": [
+        {
+          "source": "docs/remaining_tasks.md",
+          "supports": "Outstanding pre-demo, production, and recovery tasks.",
+          "evidenceKind": "unverified_status"
+        },
+        {
+          "source": "docs/gate_review.md",
+          "supports": "Live validation boundaries and sign-off requirements.",
+          "evidenceKind": "repository_document"
+        },
+        {
+          "source": "docs/benchmark_methodology.md",
+          "supports": "Benchmark target and limits on extrapolation.",
+          "evidenceKind": "repository_document"
+        }
+      ]
+    },
+    "conclusionAndFutureWork": {
+      "summary": "Talentra has a coherent database-first design and broad repository implementation, but production readiness depends on completing evidence-based validation.",
+      "content": [
+        "The central design choice—one canonical person-owned candidate profile combined with tenant-owned hiring work and explicit sharing—supports cross-organization recruitment without making workspace membership a blanket authorization. Database constraints, controlled functions, RLS, and backend checks address important workflow and privacy risks.",
+        "Next priorities are to verify the exact approved development database and runtime roles; complete positive and negative access tests with real identities; exercise concurrency and idempotency on disposable targets; finish authorized benchmark and restore evidence; and complete provider and operational integrations. The team should preserve the distinction between schema design, local test evidence, simulated browser behavior, and live deployment proof.",
+        "Before submission, replace unknown institutional formatting and ownership metadata with the university's official project-report instructions, review every factual claim against the exact repository revision, and render the validated content into the required document format."
+      ],
+      "evidence": [
+        {
+          "source": "docs/remaining_tasks.md",
+          "supports": "Prioritized remaining work.",
+          "evidenceKind": "unverified_status"
+        },
+        {
+          "source": "AGENTS.md",
+          "supports": "Database safety workflow and definition of done.",
+          "evidenceKind": "repository_document"
+        }
+      ]
+    },
+    "references": {
+      "summary": "The report is based on the following repository artifacts and documented evidence.",
+      "content": [
+        "README.md — project overview, migration workflow, and local setup.",
+        "docs/architecture.md — system boundary, data planes, schemas, and workflows.",
+        "docs/security_model.md — threat model, authorization layers, and privacy rules.",
+        "docs/decision_log.md — recorded architecture decisions.",
+        "docs/implementation_roadmap.md — scope, phases, definition of done, and deferred work.",
+        "docs/acceptance_matrix.csv — requirements and evidence mapping.",
+        "docs/gate_review.md — release and verification procedures.",
+        "docs/benchmark_results.md and docs/scorecard.md — scoped benchmark evidence.",
+        "docs/remaining_tasks.md — current documented outstanding work."
+      ],
+      "evidence": []
+    }
+  }
+}

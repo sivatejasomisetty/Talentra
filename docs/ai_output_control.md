@@ -8,6 +8,10 @@ machine-readable contract at
 defines the structure of a requirement analysis document. A concrete,
 repo-grounded example is
 [requirement-analysis.example.json](./examples/requirement-analysis.example.json).
+The same principle is applied to Talentra's academic project report through
+[project-report.schema.json](./schemas/project-report.schema.json), the
+populated [report data](./examples/talentra-project-report.json), and its
+[readable draft](./talentra_project_report.md).
 
 The schema standardizes output shape; it does not prove that a statement is
 true, complete, secure, or suitable for production. Source checks, automated

@@ -132,6 +132,7 @@ const origin = "http://127.0.0.1:" + port,
     let corruptQueue = false;
     let expectedReportRole,
       holdOverview,
+      teammateReviewed = false,
       overviewRequests = 0,
       movedFamily = false,
       wrongRole = false,
@@ -669,6 +670,7 @@ const origin = "http://127.0.0.1:" + port,
         if (body.report_role === "recruiter") {
           body.metrics.registered_candidates = null;
           body.registrations_by_month = [];
+          if (teammateReviewed) body.applications_by_status.reverse();
           if (record.stage === "screening") {
             body.applications_by_status.find((r) => r.label === "applied")
               .value--;
@@ -1546,6 +1548,73 @@ const origin = "http://127.0.0.1:" + port,
     assert.equal(
       await p.getByRole("region", { name: "Placement report" }).count(),
       0,
+    );
+    record.stage = "applied";
+    record.row_version = 1;
+    await login("Recruiter");
+    const interval = p.getByLabel("Report refresh", { exact: true });
+    await interval.waitFor();
+    assert.equal(await interval.inputValue(), "0");
+    const initialReads = overviewRequests;
+    const selectedStatus = p
+      .locator("#stage-list")
+      .getByText("screening", { exact: true });
+    await selectedStatus.click();
+    await p.locator("#headline").getByText("520", { exact: true }).waitFor();
+    await p.getByText(/Review applications/).click();
+    const draft = p.getByLabel("Next stage");
+    await draft.selectOption("shortlisted");
+    await p.clock.install();
+    await p.clock.fastForward(61000);
+    assert.equal(overviewRequests, initialReads);
+    await interval.selectOption("1");
+    const unchanged = p.waitForResponse((r) => r.url().includes("/pipeline?"));
+    await p.clock.fastForward(61000);
+    await unchanged;
+    assert.equal(await draft.inputValue(), "shortlisted");
+    const visibility = (hidden) =>
+      p.evaluate((value) => {
+        Object.defineProperty(document, "hidden", {
+          configurable: true,
+          value,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    await visibility(true);
+    teammateReviewed = true;
+    record.stage = "screening";
+    record.row_version++;
+    await p.clock.fastForward(125000);
+    assert.equal(overviewRequests, initialReads + 1);
+    await visibility(false);
+    await p.locator("#headline").getByText("521", { exact: true }).waitFor();
+    await p
+      .locator(".workbench article b")
+      .filter({ hasText: "screening" })
+      .waitFor();
+    assert.equal(await draft.inputValue(), "");
+    assert.equal(await selectedStatus.getAttribute("aria-pressed"), "true");
+    assert.equal(overviewRequests, initialReads + 2);
+    await p.getByRole("link", { name: "Demand", exact: true }).click();
+    await p.getByText(/Scheduled refresh pauses/).waitFor();
+    await p.clock.fastForward(65000);
+    assert.equal(overviewRequests, initialReads + 2);
+    await p.getByRole("link", { name: "Overview", exact: true }).click();
+    await selectedStatus.waitFor();
+    assert.equal(await interval.inputValue(), "1");
+    await interval.selectOption("5");
+    await p.clock.fastForward(245000);
+    assert.equal(overviewRequests, initialReads + 2);
+    revokeAccess = true;
+    await p.clock.fastForward(61000);
+    await p.getByText(/Could not open this workspace/).waitFor();
+    assert.equal(
+      await p.locator(".feature,.workbench,#reportInterval").count(),
+      0,
+    );
+    assert.equal(overviewRequests, initialReads + 3);
+    console.log(
+      "Scheduled reports, hidden tabs, reordered statuses and revoked access passed",
     );
     assert.deepEqual(errors, []);
     console.log(

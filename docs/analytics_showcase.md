@@ -34,7 +34,16 @@ These bars count current applications across all pages. A person who has joined 
 
 After a successful stage update, keep the queue open and check **Overview**. The old charts and timestamp disappear until the API returns a verified snapshot. If the same jobs remain visible and no other activity occurs, moving one application from Applied to Screening decreases Applied by one, increases Screening by one and leaves the total unchanged. A rejected edit makes no such change.
 
-The employer's **Publish and assign** action also refreshes the report after confirmation. A new published job with no submissions increases the published count without increasing applications. If either refresh fails, check access and reload the workspace before attempting another write. A failed read does not undo a saved change. Use **Refresh data** for activity from other users or tabs.
+The employer's **Publish and assign** action also refreshes the report after confirmation. A new published job with no submissions increases the published count without increasing applications. If either refresh fails, check access and reload the workspace before attempting another write. A failed read does not undo a saved change.
+
+## Follow a teammate's changes
+
+1. Open **Overview** as a recruiter, employer admin or workspace admin. **Report refresh** starts on **Manual**. Choose **Every minute** or **Every 5 minutes**. The setting applies to this open workspace. The public simulation never polls a private API.
+2. Select Screening. Have another authorized reviewer move a visible application into Screening. The next successful read updates the count and timestamp. If the statuses change order, the selection follows Screening. Compare only applications visible to both reviewers.
+3. Recruiters also get a fresh read of the current assigned jobs or queue page. Unchanged applications retain their draft stage selection. If the application version changes, the old selection and open answers are discarded. Review the updated application before making another decision.
+4. Hidden tabs skip scheduled reads. Returning after the interval triggers one catch-up read. **Demand** and **Progression** pause scheduling because they verify exports separately. Returning to Overview, Activity, Sources or Top jobs starts a new interval. Use **Refresh data** to reload immediately.
+
+The interval starts after each successful report read. Network time adds to it. The report and recruiter queue use separate requests, so simultaneous changes can produce different cutoffs. A denied report clears the workspace view. A missing assignment clears the report when the selected job's pipeline is rechecked.
 
 ## Demonstrate a gig cancellation
 

@@ -16,7 +16,7 @@ import { directoryChoices } from "./directory.mjs";
 import { hiring, roles } from "./login/roles";
 import Categories from "./studio/categories";
 import { Mix, Share } from "./visuals";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useLayoutEffect } from "react";
 import { validateOverview } from "./data";
 const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const staffViews = [...hiring, "consultant", "billing_admin"];
@@ -30,9 +30,9 @@ const colors = [
   "#667080",
 ];
 function Skyline({ data }) {
-  const [pick, set] = useState(-1);
+  const [pick, set] = useState("");
   const rows = data.applications_by_status,
-    row = rows[pick],
+    row = rows.find((r) => r.label === pick),
     m = data.metrics;
   const peak = Math.max(1, ...rows.map((r) => r.value));
   return (
@@ -52,7 +52,10 @@ function Skyline({ data }) {
               " applications came in over the past 30 days."}
         </p>
         {!!rows.length && (
-          <button className="secondary" onClick={() => set(row ? -1 : 0)}>
+          <button
+            className="secondary"
+            onClick={() => set(row ? "" : rows[0].label)}
+          >
             {row ? "← All applications" : "Explore by status →"}
           </button>
         )}
@@ -73,8 +76,8 @@ function Skyline({ data }) {
                   key={r.label}
                   transform={"translate(" + (50 + i * 100) + " 249)"}
                   color={colors[i % 7]}
-                  opacity={!row || pick === i ? 1 : 0.25}
-                  onClick={() => set(i)}
+                  opacity={!row || pick === r.label ? 1 : 0.25}
+                  onClick={() => set(r.label)}
                 >
                   {Array.from({ length: n }, (_, j) => (
                     <g key={j} transform={"translate(0 " + -10 * j + ")"}>
@@ -111,8 +114,8 @@ function Skyline({ data }) {
             <button
               key={r.label}
               style={{ "--color": colors[i % 7] }}
-              aria-pressed={pick === i}
-              onClick={() => set(i)}
+              aria-pressed={pick === r.label}
+              onClick={() => set(r.label)}
             >
               {r.label}
             </button>
@@ -414,7 +417,7 @@ async function readWorkspace(tenant, user, signal) {
   return body;
 }
 
-function Reports({ data, user, onDenied, onVerified }) {
+function Reports({ data, user, onDenied, onVerified, minutes, setMinutes }) {
   const [view, setView] = useState("overview");
   useEffect(() => {
     const change = () => {
@@ -430,6 +433,40 @@ function Reports({ data, user, onDenied, onVerified }) {
     return () => window.removeEventListener("hashchange", change);
   }, []);
   const [heading, accent, subtitle] = pages[view];
+  // Demand and Progression have separate verification and export flows.
+  const paused = view === "demand" || view === "progression";
+  useLayoutEffect(() => {
+    if (!minutes || paused) return;
+    // A verified response replaces data and schedules the next read. A slow
+    // request never overlaps another tick, even after returning to the tab.
+    const request = new AbortController();
+    const due = Date.now() + minutes * 60000;
+    let timer,
+      started = false;
+    async function check() {
+      clearTimeout(timer);
+      if (started || document.hidden || request.signal.aborted) return;
+      const delay = due - Date.now();
+      if (delay > 0) {
+        timer = setTimeout(check, delay);
+        return;
+      }
+      started = true;
+      try {
+        const fresh = await readWorkspace(data.tenant_id, user, request.signal);
+        if (!request.signal.aborted) onVerified(fresh, true);
+      } catch {
+        if (!request.signal.aborted) onDenied();
+      }
+    }
+    document.addEventListener("visibilitychange", check);
+    check();
+    return () => {
+      request.abort();
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [data, user, minutes, paused, onVerified, onDenied]);
   return (
     <>
       <nav className="sections" aria-label="Hiring reports">
@@ -459,6 +496,32 @@ function Reports({ data, user, onDenied, onVerified }) {
         <h1>
           {heading} <em>{accent}</em>
         </h1>
+      </div>
+      <div className="tools">
+        <label className="kicker" htmlFor="reportInterval">
+          Report refresh
+        </label>
+        <select
+          id="reportInterval"
+          value={minutes}
+          disabled={paused}
+          onChange={(e) => setMinutes(Number(e.target.value))}
+        >
+          <option value={0}>Manual</option>
+          <option value={1}>Every minute</option>
+          <option value={5}>Every 5 minutes</option>
+        </select>
+        <span className="caption" role="status">
+          {paused
+            ? "Scheduled refresh pauses on Demand and Progression."
+            : minutes
+              ? data.report_role === "recruiter"
+                ? "Reports and assigned jobs update while this tab is visible."
+                : "Reports update while this tab is visible."
+              : data.report_role === "recruiter"
+                ? "Reports update when you change a stage."
+                : "Reports update when you publish a job."}
+        </span>
       </div>
       <div className="tools">
         <p className="intro">
@@ -528,6 +591,22 @@ export default function Dashboard() {
   const show = useCallback((body) => {
     setSnapshot(body && { tenant: body.tenant_id, data: body });
   }, []);
+  const acceptReport = useCallback(
+    (body, scheduled = false) => {
+      setSnapshot((current) =>
+        current === snapshot
+          ? {
+              ...current,
+              data: body,
+              queueRefresh: scheduled
+                ? (current.queueRefresh ?? 0) + 1
+                : current.queueRefresh,
+            }
+          : current,
+      );
+    },
+    [snapshot],
+  );
   // A history restore can resume a frozen document with an old in-memory
   // identity. Never redisplay that document after the user navigates away.
   useEffect(() => {
@@ -680,7 +759,7 @@ export default function Dashboard() {
   function refreshAfterWrite() {
     setSnapshot((current) =>
       current && current.tenant === snapshot.tenant
-        ? { tenant: current.tenant, refreshing: true }
+        ? { ...current, data: null, refreshing: true }
         : current,
     );
   }
@@ -692,7 +771,7 @@ export default function Dashboard() {
         if (!request.signal.aborted)
           setSnapshot((current) =>
             current === snapshot
-              ? { tenant: body.tenant_id, data: body }
+              ? { ...current, data: body, refreshing: false }
               : current,
           );
       })
@@ -926,6 +1005,7 @@ export default function Dashboard() {
           onDenied={clearReport}
           user={user}
           tenant={snapshot.tenant}
+          queueRefresh={snapshot.queueRefresh}
           onChanged={refreshAfterWrite}
         />
       )}
@@ -970,7 +1050,13 @@ export default function Dashboard() {
             data={data}
             user={user}
             onDenied={clearReport}
-            onVerified={show}
+            onVerified={acceptReport}
+            minutes={snapshot.minutes ?? 0}
+            setMinutes={(minutes) =>
+              setSnapshot((current) =>
+                current === snapshot ? { ...current, minutes } : current,
+              )
+            }
           />
         ))}
     </main>

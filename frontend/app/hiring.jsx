@@ -197,6 +197,7 @@ function responses(forms, data) {
 export default function Hiring({
   user,
   recruiter,
+  queueRefresh,
   tenant,
   onChanged,
   share,
@@ -267,9 +268,16 @@ export default function Hiring({
   }
   useEffect(() => {
     const controller = new AbortController();
-    display(null);
+    // Navigation clears the page in go(). Keep unchanged review forms mounted
+    // during a scheduled read. A new row version resets the form below.
+    if (!recruiter) display(null);
     warn("");
-    request(path, "GET", null, controller.signal)
+    request(
+      path,
+      "GET",
+      null,
+      AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
+    )
       .then((data) => {
         if (!controller.signal.aborted)
           display(
@@ -279,10 +287,13 @@ export default function Hiring({
           );
       })
       .catch((e) => {
-        if (!controller.signal.aborted) warn(issue(e.message));
+        if (!controller.signal.aborted) {
+          display(null);
+          warn(issue(e.message));
+        }
       });
     return () => controller.abort();
-  }, [path, revision, tenant, user]);
+  }, [path, revision, tenant, user, queueRefresh]);
   function go(name, item = null, start = 0, selected = focus) {
     filter(name === "queue" ? selected : "all");
     display(null);
@@ -392,7 +403,9 @@ export default function Hiring({
       {list && entries.length === 0 && <p>No matching records on this page.</p>}
       {list &&
         entries.map((row) => (
-          <article key={row.id}>
+          <article
+            key={page === "queue" ? row.id + ":" + row.row_version : row.id}
+          >
             <div>
               <h3>
                 {row.title ||

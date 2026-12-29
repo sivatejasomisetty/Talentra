@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Wordmark } from "./report-header";
 import { Share } from "./visuals";
-import { roles } from "./login/roles";
+import { roles, groups } from "./login/roles";
 import market from "./market.json";
 import periods from "./industry-periods.json";
 import Cities from "./cities.jsx";
@@ -47,18 +47,6 @@ const change = (key, combined) =>
     signDisplay: "exceptZero",
     maximumFractionDigits: 1,
   }) + "%";
-const groups = [
-  ["Find work", ["candidate", "student", "gig_worker"]],
-  [
-    "Hire & place",
-    ["recruiter", "employer_admin", "consultant", "placement_officer"],
-  ],
-  [
-    "Manage access & billing",
-    ["tenant_admin", "billing_admin", "platform_admin"],
-  ],
-];
-
 function Pulse({ sector, choose, month, pick }) {
   const series = market[sector];
   const limit = Math.ceil(Math.max(...series) / 100) * 100;

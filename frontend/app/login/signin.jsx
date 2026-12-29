@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useReducer, useState } from "react";
-import { roles, emailFor } from "./roles";
+import { roles, emailFor, groups, walkthroughs } from "./roles";
 import { Wordmark } from "../report-header";
 import PlacementDemo from "./placement-demo.jsx";
 import GigDemo from "./gig-demo.jsx";
@@ -130,7 +130,7 @@ export default function Login({ demo = false, start, ready, message }) {
         />
       ) : active ? (
         <section className="desk">
-          <div className="kicker">{emailFor(role)} · Sample activity</div>
+          <div className="kicker">Sample activity</div>
           <h1>
             {name} <em>workspace.</em>
           </h1>
@@ -204,17 +204,29 @@ export default function Login({ demo = false, start, ready, message }) {
               role="group"
               aria-label="Choose your role"
             >
-              {roles.map(([key, label]) => (
-                <button
-                  type="button"
-                  key={key}
-                  disabled={busy}
-                  aria-pressed={role === key}
-                  onClick={() => switchTo(key)}
-                >
-                  {label}
-                  <span aria-hidden="true">{role === key ? "●" : "↗"}</span>
-                </button>
+              {groups.map(([group, keys]) => (
+                <fieldset key={group}>
+                  <legend>{group}</legend>
+                  <div>
+                    {keys.map((key) => {
+                      const [, label] = roles.find(([id]) => id === key);
+                      return (
+                        <button
+                          type="button"
+                          key={key}
+                          disabled={busy}
+                          aria-pressed={role === key}
+                          onClick={() => switchTo(key)}
+                        >
+                          {label}
+                          <span aria-hidden="true">
+                            {role === key ? "●" : "↗"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
               ))}
             </div>
           </section>
@@ -226,11 +238,19 @@ export default function Login({ demo = false, start, ready, message }) {
             aria-busy={busy}
           >
             <div className="kicker">
-              02 / {demo ? "Test access" : "Sign in"}
+              02 / {demo ? (locked ? "Test access" : "Preview") : "Sign in"}
             </div>
             <h2 aria-live="polite">{name}</h2>
             <p>{description}</p>
             {demo && (
+              <div className="rolePreview">
+                <strong>
+                  {walkthroughs[role] ? "Interactive demo" : "Sample report"}
+                </strong>
+                <p>{walkthroughs[role] || title}</p>
+              </div>
+            )}
+            {demo && locked && (
               <label>
                 Test email
                 <input
@@ -269,7 +289,9 @@ export default function Login({ demo = false, start, ready, message }) {
             <p role="status">{error || message}</p>
             <p className="caption">
               {demo
-                ? "Sample data only. No account is created. Never enter a real password."
+                ? locked
+                  ? "Sample data only. Never enter a real password."
+                  : "Sample data only. No account needed. Sign out or reload to reset."
                 : "Your organisation verifies your identity and access. Choosing a role only changes the starting view."}
             </p>
           </form>

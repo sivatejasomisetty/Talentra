@@ -14,7 +14,34 @@
 .entrance h1 {
   margin: 20px 0 42px;
 }
-.roleList {
+.roleList fieldset {
+  border: 0;
+  margin: 0 0 20px;
+  padding: 0;
+  min-width: 0;
+}
+.roleList legend,
+.rolePreview strong {
+  font: 600 12px/1.4 monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #57534c;
+  padding: 0 0 8px;
+}
+.rolePreview {
+  margin: 24px 0 12px;
+  background: #eceaf9;
+  border-left: 3px solid #5146cf;
+  padding: 16px 18px;
+}
+.rolePreview strong {
+  color: #4136b3;
+}
+.entryForm .rolePreview p {
+  margin: 6px 0 0;
+  color: inherit;
+}
+.roleList fieldset > div {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 22px;
@@ -31,7 +58,7 @@
   border: 0;
   border-top: 1px solid #c6c3b8;
   color: inherit;
-  padding: 19px 6px;
+  padding: 14px 6px;
 }
 .roleList button span {
   color: #827e75;
@@ -46,7 +73,7 @@
 .roleList button[aria-pressed="true"] span {
   color: #5146cf;
 }
-.roleList button:hover {
+.roleList button:not([aria-pressed="true"]):hover {
   background: #ebe8de;
 }
 .entrance h2 {
@@ -121,7 +148,7 @@
     gap: 30px;
     margin: 32px 0;
   }
-  .roleList {
+  .roleList fieldset > div {
     gap: 0 10px;
   }
   .roleList button {

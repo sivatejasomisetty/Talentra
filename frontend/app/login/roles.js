@@ -82,3 +82,24 @@ export const hiring = [
   "recruiter",
   "placement_officer",
 ];
+
+export const groups = [
+  ["Find work", ["candidate", "student", "gig_worker"]],
+  [
+    "Hire & place",
+    ["recruiter", "employer_admin", "consultant", "placement_officer"],
+  ],
+  [
+    "Manage access & billing",
+    ["tenant_admin", "billing_admin", "platform_admin"],
+  ],
+];
+
+export const walkthroughs = {
+  candidate: "Withdraw an application and check the recruiter's queue.",
+  recruiter: "Move an application forward and check the candidate's view.",
+  gig_worker: "Apply for a shift and check for overlapping hours.",
+  employer_admin: "Compare open places across jobs and assign a shift.",
+  student: "Share an application with your college, then revoke access.",
+  placement_officer: "See how student consent changes the placement report.",
+};

@@ -206,6 +206,9 @@ async function run() {
     await page.goto(origin, { waitUntil: "networkidle" });
     for (let i = 0; i < 10; i++) {
       const link = paths.nth(i);
+      const linkGroup = await link.evaluate(
+        (el) => el.parentElement.querySelector("h3").textContent,
+      );
       const name = await link.getAttribute("aria-label");
       await link.click();
       await page
@@ -221,6 +224,26 @@ async function run() {
         await page.getByText(/Sign-in unavailable/).waitFor();
         assert.equal(await page.locator(".enter").isDisabled(), true);
         assert.equal(await page.locator(".feature").count(), 0);
+      }
+      const selected = page.locator('.roleList [aria-pressed="true"]');
+      assert.equal(
+        await selected.evaluate(
+          (el) => el.closest("fieldset").querySelector("legend").textContent,
+        ),
+        linkGroup,
+      );
+      assert.equal(await page.locator(".entryForm input").count(), 0);
+      if (!privateSite) {
+        await page
+          .getByRole("button", {
+            name: /Open sample workspace/,
+            disabled: false,
+          })
+          .waitFor();
+        assert.match(
+          await page.locator(".rolePreview strong").innerText(),
+          /Interactive demo|Sample report/i,
+        );
       }
       await page.locator(".wordmark").click();
       await chart.waitFor();

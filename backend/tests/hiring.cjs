@@ -131,6 +131,7 @@ const origin = "http://127.0.0.1:" + port,
       phoneWrites = 0;
     let corruptQueue = false;
     let expectedReportRole,
+      holdOverview,
       overviewRequests = 0,
       movedFamily = false,
       wrongRole = false,
@@ -647,6 +648,7 @@ const origin = "http://127.0.0.1:" + port,
         });
       if (path === "/analytics/overview") {
         overviewRequests++;
+        if (holdOverview) await holdOverview;
         assert.ok(expectedReportRole);
         assert.equal(u.searchParams.get("role"), expectedReportRole);
         if (interruptOverview) return route.abort("connectionreset");
@@ -654,9 +656,25 @@ const origin = "http://127.0.0.1:" + port,
         const body = structuredClone(previewData);
         if (movedFamily) body.category_months[0].label = "Software";
         body.report_role = wrongRole ? "employer_admin" : expectedReportRole;
+        if (published && body.report_role === "tenant_admin") {
+          body.metrics.total_jobs++;
+          body.metrics.published_jobs++;
+          body.metrics.applications_per_job = 14.47;
+          body.jobs_by_status.find((r) => r.label === "published").value++;
+          body.jobs_by_employment_type[0].value++;
+          body.jobs_by_category[0].value++;
+          body.open_job_age.bands[0].jobs++;
+          body.open_job_age.bands[0].without_applications++;
+        }
         if (body.report_role === "recruiter") {
           body.metrics.registered_candidates = null;
           body.registrations_by_month = [];
+          if (record.stage === "screening") {
+            body.applications_by_status.find((r) => r.label === "applied")
+              .value--;
+            body.applications_by_status.find((r) => r.label === "screening")
+              .value++;
+          }
         }
         return send(body);
       }
@@ -851,10 +869,12 @@ const origin = "http://127.0.0.1:" + port,
     );
     await p.getByLabel("Move question 1 down").click();
     const tools = p.getByLabel(/Answer options/).last();
+    const beforePublication = overviewRequests;
     await tools.fill("Python\npython");
     await p.getByText("Publish and assign", { exact: true }).click();
     await p.getByText(/has duplicate options/).waitFor();
     assert.equal(published, false);
+    assert.equal(overviewRequests, beforePublication);
     await tools.fill("PostgreSQL\nPython");
     await p.getByText("Preview as candidate").click();
     await p.getByRole("checkbox", { name: "PostgreSQL" }).waitFor();
@@ -867,6 +887,14 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByText(/Published · JOB-TEST/).waitFor();
     await p.getByText(/Screening questions published · 4/).waitFor();
     assert.ok(published);
+    await p.getByRole("link", { name: "Overview", exact: true }).click();
+    await p
+      .locator(".metric-card")
+      .filter({ hasText: "Published jobs" })
+      .getByText("125", { exact: true })
+      .waitFor();
+    assert.equal(overviewRequests, beforePublication + 1);
+    await p.getByText(/Published · JOB-TEST/).waitFor();
     await p.getByText("Manage gigs and assignments").click();
     await p.getByText("Post a gig", { exact: true }).click();
     await p.getByLabel("Gig title").fill(shift.title);
@@ -1141,17 +1169,48 @@ const origin = "http://127.0.0.1:" + port,
       await p.getByLabel("Next stage").selectOption("screening");
       await p.getByText("Update", { exact: true }).click();
     };
+    const beforeStage = overviewRequests;
     denied = true;
     await update();
     await p.getByText(/record changed or the action/).waitFor();
+    assert.equal(overviewRequests, beforeStage);
     await p.locator(".workbench").getByText("Refresh", { exact: true }).click();
     denied = false;
+    let release;
+    holdOverview = new Promise((resolve) => {
+      release = resolve;
+    });
     await update();
     await p
       .locator(".workbench article b")
       .filter({ hasText: "screening" })
       .waitFor();
     assert.equal(record.row_version, 2);
+    try {
+      await p.getByText(/Stage saved. Updating hiring reports/).waitFor();
+      assert.equal(
+        await p.locator(".report-badge, .metric-card, .outcomeRate").count(),
+        0,
+      );
+    } finally {
+      release();
+      holdOverview = null;
+    }
+    await outcomes
+      .getByText("68 of 2,706 applications marked joined.")
+      .waitFor();
+    assert.equal(overviewRequests, beforeStage + 1);
+    await p.getByRole("link", { name: "Overview", exact: true }).click();
+    await p
+      .locator("#stage-list")
+      .getByText("screening", { exact: true })
+      .click();
+    await p.locator("#headline").getByText("521", { exact: true }).waitFor();
+    await p
+      .locator("#stage-list")
+      .getByText("applied", { exact: true })
+      .click();
+    await p.locator("#headline").getByText("849", { exact: true }).waitFor();
     await pipeline.getByRole("button", { name: /screening.*1/i }).click();
     await pipeline.getByText(/1 matching.*screening/).waitFor();
     assert.ok(
@@ -1307,6 +1366,25 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByText(/Could not open this workspace/).waitFor();
     assert.equal(await p.locator(".workbench, .feature").count(), 0);
     missingAssignment = false;
+    await p.getByRole("button", { name: "Check access again" }).click();
+    await p.getByText(/Assigned jobs only/).waitFor();
+    // Access can be revoked between the committed stage update and the
+    // following overview read. Neither the old report nor the queue may stay.
+    record.stage = "applied";
+    record.row_version = 1;
+    await p.getByText(/Review applications/).click();
+    await p.getByLabel("Next stage").waitFor();
+    revokeAccess = true;
+    await update();
+    await p.getByText(/Change saved\. Could not open this workspace/).waitFor();
+    assert.equal(record.row_version, 2);
+    assert.equal(
+      await p
+        .locator(".workbench,.report-badge,.metric-card,.progression")
+        .count(),
+      0,
+    );
+    revokeAccess = false;
     await p.getByRole("button", { name: "Check access again" }).click();
     await p.getByText(/Assigned jobs only/).waitFor();
     interruptOverview = true;

@@ -18,7 +18,7 @@ function Choice({ name, label, options }) {
   );
 }
 
-export default function Publishing({ tenant, user }) {
+export default function Publishing({ tenant, user, onPublished }) {
   const [draft, edit] = useState([]),
     [formError, warn] = useState("");
   const [team, assign] = useState([]),
@@ -109,6 +109,7 @@ export default function Publishing({ tenant, user }) {
       edit([]);
       requestId.current = null;
       refresh((n) => n + 1);
+      onPublished();
     } catch (e) {
       say(
         e.message === "422"

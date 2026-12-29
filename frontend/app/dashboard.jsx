@@ -519,11 +519,15 @@ export default function Dashboard() {
   const [intent, setIntent] = useState("");
   const [workspace, chooseWorkspace] = useState("");
   const [directory, setDirectory] = useState(null);
-  const [data, show] = useState(null),
+  const [snapshot, setSnapshot] = useState(null),
     [message, say] = useState(""),
     [manager, configure] = useState(null),
     [user, signIn] = useState(null),
     [busy, loading] = useState(false);
+  const data = snapshot?.data;
+  const show = useCallback((body) => {
+    setSnapshot(body && { tenant: body.tenant_id, data: body });
+  }, []);
   // A history restore can resume a frozen document with an old in-memory
   // identity. Never redisplay that document after the user navigates away.
   useEffect(() => {
@@ -670,7 +674,37 @@ export default function Dashboard() {
       previous ? { status: "denied", items: [] } : null,
     );
     say("Could not open this workspace. Check membership and sign-in.");
-  }, []);
+  }, [show]);
+  // Drop aggregates on a confirmed write. Preserve the action panel while
+  // the server rechecks access. A newer write supersedes an in-flight read.
+  function refreshAfterWrite() {
+    setSnapshot((current) =>
+      current && current.tenant === snapshot.tenant
+        ? { tenant: current.tenant, refreshing: true }
+        : current,
+    );
+  }
+  useEffect(() => {
+    if (!snapshot?.refreshing) return;
+    const request = new AbortController();
+    readWorkspace(snapshot.tenant, user, request.signal)
+      .then((body) => {
+        if (!request.signal.aborted)
+          setSnapshot((current) =>
+            current === snapshot
+              ? { tenant: body.tenant_id, data: body }
+              : current,
+          );
+      })
+      .catch(() => {
+        if (request.signal.aborted) return;
+        clearReport();
+        say(
+          "Change saved. Could not open this workspace. Check access before making another change.",
+        );
+      });
+    return () => request.abort();
+  }, [snapshot, user, clearReport]);
   async function fetchWorkspace(tenant, user) {
     show(null);
     loading(true);
@@ -851,7 +885,7 @@ export default function Dashboard() {
           <Operations user={user} platform />
         </>
       )}
-      {user && hiring.includes(intent) && !data && (
+      {user && hiring.includes(intent) && !snapshot && (
         <div className="titleline">
           <h1>
             {intent === "placement_officer" ? "Placement" : "Hiring"}{" "}
@@ -878,41 +912,55 @@ export default function Dashboard() {
           </button>
         </form>
       )}
-      <div role="status">{message}</div>
-      {user && data && intent === "recruiter" && (
+      <div role="status">
+        {snapshot?.refreshing
+          ? intent === "recruiter"
+            ? "Stage saved. Updating hiring reports…"
+            : "Job published. Updating hiring reports…"
+          : message}
+      </div>
+      {user && snapshot && intent === "recruiter" && (
         <Hiring
-          key={"queue-" + data.tenant_id}
+          key={"queue-" + snapshot.tenant}
           recruiter
           onDenied={clearReport}
           user={user}
-          tenant={data.tenant_id}
-          onChanged={() =>
-            say("Application changed. Refresh data for current analytics.")
-          }
+          tenant={snapshot.tenant}
+          onChanged={refreshAfterWrite}
         />
       )}
-      {user && data && ["tenant_admin", "employer_admin"].includes(intent) && (
-        <Publishing
-          key={"publish-" + data.tenant_id}
-          user={user}
-          tenant={data.tenant_id}
-        />
-      )}
-      {user && data && ["tenant_admin", "employer_admin"].includes(intent) && (
-        <details className="gigDesk" key={"gigs-" + data.tenant_id}>
-          <summary>Manage gigs and assignments</summary>
-          <Marketplace user={user} tenant={data.tenant_id} role="employer" />
-        </details>
-      )}
-      {user && data && intent === "tenant_admin" && (
-        <details className="gigDesk" key={"billing-" + data.tenant_id}>
+      {user &&
+        snapshot &&
+        ["tenant_admin", "employer_admin"].includes(intent) && (
+          <Publishing
+            onPublished={refreshAfterWrite}
+            key={"publish-" + snapshot.tenant}
+            user={user}
+            tenant={snapshot.tenant}
+          />
+        )}
+      {user &&
+        snapshot &&
+        ["tenant_admin", "employer_admin"].includes(intent) && (
+          <details className="gigDesk" key={"gigs-" + snapshot.tenant}>
+            <summary>Manage gigs and assignments</summary>
+            <Marketplace user={user} tenant={snapshot.tenant} role="employer" />
+          </details>
+        )}
+      {user && snapshot && intent === "tenant_admin" && (
+        <details className="gigDesk" key={"billing-" + snapshot.tenant}>
           <summary>Billing and licence usage</summary>
-          <Operations user={user} tenant={data.tenant_id} />
+          <Operations user={user} tenant={snapshot.tenant} />
         </details>
       )}
-      {user && data && ["tenant_admin", "employer_admin"].includes(intent) && (
-        <TeamLinks key={"links-" + data.tenant_id} tenant={data.tenant_id} />
-      )}
+      {user &&
+        snapshot &&
+        ["tenant_admin", "employer_admin"].includes(intent) && (
+          <TeamLinks
+            key={"links-" + snapshot.tenant}
+            tenant={snapshot.tenant}
+          />
+        )}
       {data &&
         (intent === "placement_officer" ? (
           <CampusReport key={data.tenant_id} data={data} />

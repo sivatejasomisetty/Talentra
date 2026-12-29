@@ -32,6 +32,10 @@ In the API-backed site, open **Recruiter**, load an authorized workspace and cho
 
 These bars count current applications across all pages. A person who has joined contributes to Joined alone. The separate progression view answers how many applications reached a stage over time. The queue omits records the recruiter cannot see and may differ from the employer's report. An empty queue cannot establish that nobody applied.
 
+After a successful stage update, keep the queue open and check **Overview**. The old charts and timestamp disappear until the API returns a verified snapshot. If the same jobs remain visible and no other activity occurs, moving one application from Applied to Screening decreases Applied by one, increases Screening by one and leaves the total unchanged. A rejected edit makes no such change.
+
+The employer's **Publish and assign** action also refreshes the report after confirmation. A new published job with no submissions increases the published count without increasing applications. If either refresh fails, check access and reload the workspace before attempting another write. A failed read does not undo a saved change. Use **Refresh data** for activity from other users or tabs.
+
 ## Demonstrate a gig cancellation
 
 Open **Gig worker** at `/login` on the public build. This sample runs entirely in the current tab. The private workspace uses authenticated API calls and keeps provider actions outside the browser.

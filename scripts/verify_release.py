@@ -1,5 +1,5 @@
 """Test both Next builds and the API offline. No database or login credentials required."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import http.client
 import json
 import os
@@ -11,6 +11,13 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import time
+
+if __package__:
+    from .check_workspace import check_routes, origin, read_json
+    from .package_api import build_wheel
+else:
+    from check_workspace import check_routes, origin, read_json
+    from package_api import build_wheel
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "frontend"
@@ -33,7 +40,7 @@ def environment():
         ("PG", "OIDC_", "TALENTRA_", "NEXT_PUBLIC_", "VERCEL", "RUN_LIVE_DB_TESTS")
     )}
     # Override any settings loaded by the backend's local development dotenv.
-    env.update(DATABASE_URL="", OIDC_ISSUER="", OIDC_BROWSER_CLIENT_ID="", OIDC_AUDIENCE="",
+    env.update(APP_ENV="development", DATABASE_URL="", OIDC_ISSUER="", OIDC_BROWSER_CLIENT_ID="", OIDC_AUDIENCE="",
                OIDC_JWKS_URL="", NEXT_TELEMETRY_DISABLED="1", TALENTRA_LOCAL_EVIDENCE="0",
                TALENTRA_API_ORIGIN="", TALENTRA_DEMO_PASSWORD="", PYTHONUTF8="1")
     return env
@@ -147,11 +154,66 @@ def staged_site(env, origin=""):
         yield build, config
 
 
+@contextmanager
+def packaged_api(env):
+    """Run an installed wheel away from the checkout and without database credentials."""
+    with TemporaryDirectory(prefix="talentra-service-") as tmp:
+        folder = Path(tmp)
+        wheel = build_wheel(folder)
+        config = dict(env, APP_ENV="staging", PYTHONPATH="", DATABASE_URL="",
+                      OIDC_ISSUER="https://provider.invalid", OIDC_BROWSER_CLIENT_ID="browser",
+                      OIDC_AUDIENCE="talentra", OIDC_JWKS_URL="https://provider.invalid/keys")
+        install = folder / "install"
+        run(sys.executable, "-m", "pip", "--isolated", "--disable-pip-version-check",
+            "install", "--no-deps", "--no-index", "--target", install, wheel, env=config, cwd=folder)
+        with socket.socket() as probe:
+            probe.bind((HOST, 0))
+            port = probe.getsockname()[1]
+        server = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app",
+                                   "--host", HOST, "--port", str(port), "--no-access-log"],
+                                  env=config, cwd=install)
+        try:
+            deadline = time.monotonic() + 40
+            while time.monotonic() < deadline and server.poll() is None:
+                try:
+                    if get(port, "/health/live")[0] == 200:
+                        break
+                except OSError:
+                    pass
+                time.sleep(0.2)
+            else:
+                raise RuntimeError("Installed API did not start")
+            for path, code in (("/analytics", 404), ("/auth/client.js", 404),
+                               ("/health/ready", 503), ("/health/workspace", 503)):
+                if get(port, path)[0] != code:
+                    raise RuntimeError(f"Unexpected installed API result for {path}")
+            yield f"http://{HOST}:{port}"
+        finally:
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
+
+
+def verify_proxy(port, api):
+    site = origin(f"http://{HOST}:{port}")
+    check_routes(site, origin(api))
+    failure = read_json(origin(api), "/health/workspace", "Offline readiness", 503)
+    if failure["error"]["code"] != "service_unavailable":
+        raise RuntimeError("Unexpected offline readiness response")
+    print("Installed API, Next.js proxies and offline readiness checks passed", flush=True)
+
+
 def build_and_test(env, private):
     kind = "authenticated" if private else "public"
     print(f"Checking {kind} site", flush=True)
-    with staged_site(env, FIXTURE_ORIGIN if private else "") as (build, config):
+    with (packaged_api(env) if private else nullcontext("")) as api, staged_site(env, api) as (build, config):
         with serve(build, config) as port:
+            if private:
+                verify_proxy(port, api)
             run("node", API / "tests/home.cjs", env={**env, "TEST_ORIGIN": f"http://{HOST}:{port}",
                                                      "TEST_PRIVATE": "1" if private else "0"})
             if private:

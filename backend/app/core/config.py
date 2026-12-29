@@ -5,6 +5,21 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def _provider_url(value: str, *, local_keys: bool = False) -> bool:
+    """Only the local verification harness serves a key set over plain HTTP."""
+    if any(c.isspace() or c in "\\?#" or ord(c) < 32 for c in value):
+        return False
+    try:
+        endpoint = urlparse(value)
+        if not endpoint.hostname or endpoint.username is not None or endpoint.port == 0:
+            return False
+    except ValueError:
+        return False
+    return value.startswith("https://") or (
+        local_keys and endpoint.scheme == "http" and endpoint.hostname in {"127.0.0.1", "::1"}
+    )
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -45,7 +60,18 @@ class Settings(BaseSettings):
 
     @property
     def oidc_configured(self) -> bool:
-        return bool(self.oidc_issuer.strip() and self.oidc_audience.strip() and self.oidc_jwks_url.strip())
+        return bool(
+            _provider_url(self.oidc_issuer)
+            and _provider_url(self.oidc_jwks_url, local_keys=self.app_env == "development")
+            and self.oidc_audience.strip() and self.allowed_algorithms
+        )
+
+    @property
+    def browser_config(self) -> dict[str, str]:
+        if not self.oidc_configured or not self.oidc_browser_client_id.strip():
+            return {}
+        return {"authority": self.oidc_issuer, "client_id": self.oidc_browser_client_id,
+                "audience": self.oidc_audience}
 
     @property
     def allowed_algorithms(self) -> list[str]:

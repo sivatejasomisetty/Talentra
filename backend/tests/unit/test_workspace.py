@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.auth.dependencies import get_current_principal, get_db_session
 from app.auth.principal import Principal
+from app.core.config import Settings
 from app.core.exceptions import AuthorizationError
 from app.main import create_app
 
@@ -53,3 +54,44 @@ def test_browser_config_exposes_only_public_fields():
         response = client.get("/auth/browser")
         assert set(response.json()) <= {"authority", "client_id", "audience"}
         assert response.headers["cache-control"] == "no-store"
+
+
+def workspace_settings(**changes):
+    return Settings(_env_file=None, **{
+        "app_env": "staging", "database_url": "", "oidc_issuer": "https://login.example/issuer",
+        "oidc_jwks_url": "https://login.example/keys", "oidc_audience": "workspace",
+        "oidc_browser_client_id": "public-ui", "oidc_algorithms": "RS256", **changes,
+    })
+
+
+def test_browser_config_works_without_legacy_dashboard():
+    with patch("app.main.get_settings", return_value=workspace_settings()), patch(
+        "app.main.Path.is_file", return_value=False
+    ), TestClient(create_app()) as client:
+        assert client.get("/auth/browser").json() == {
+            "authority": "https://login.example/issuer", "audience": "workspace", "client_id": "public-ui",
+        }
+        assert client.get("/analytics").status_code == 404
+        assert client.get("/auth/client.js").status_code == 404
+        assert client.get("/health/workspace").status_code == 503
+
+
+@pytest.mark.parametrize("changes", [
+    {"oidc_issuer": "http://login.example"},
+    {"oidc_issuer": "https://user@login.example"},
+    {"oidc_issuer": "https://login.example/issuer?invalid"},
+    {"oidc_issuer": "https://login.example:bad"},
+    {"oidc_jwks_url": "http://127.0.0.1:9000/keys"},
+    {"oidc_jwks_url": "http://login.example/keys"},
+    {"oidc_browser_client_id": " "},
+    {"oidc_algorithms": " , "},
+    {"oidc_audience": ""},
+])
+def test_unusable_browser_configuration_fails_before_database_access(changes):
+    with patch("app.main.get_settings", return_value=workspace_settings(**changes)), patch(
+        "app.api.v1.endpoints.health.transaction_scope"
+    ) as database, TestClient(create_app()) as client:
+        assert client.get("/auth/browser").json() == {}
+        assert client.get("/health/workspace").status_code == 503
+        assert client.get("/health/live").status_code == 200
+        database.assert_not_called()

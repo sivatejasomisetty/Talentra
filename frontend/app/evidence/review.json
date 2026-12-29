@@ -53,8 +53,8 @@
       "id": "G8",
       "name": "Release",
       "status": "Blocked",
-      "evidence": "The V031 demo, offline builds, browser checks and release workflow cover the local demonstration.",
-      "pending": "Verify external identities and representative tenants. Measure scale and performance. Independently restore a backup, validate monitoring, rehearse rollback and record named approvals."
+      "evidence": "The V031 demo and browser checks cover the local demonstration. The installed API wheel and Next.js proxy passed anonymous route checks and correctly reported an unavailable database.",
+      "pending": "Run the workspace checks on staging. Verify external identities and representative tenants. Measure performance, restore a backup independently, validate monitoring, rehearse rollback and record named approvals."
     }
   ],
   "cases": [

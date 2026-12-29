@@ -56,11 +56,49 @@ Wait for all 12 timings before building. The build checks that capture timestamp
 The public benchmark stays available at /benchmark. With the API origin configured, select **Sign in** or a role on / to open /login. Keep the root callback URL unchanged. The authenticated app handles identity returns and shared reports there. Use a separate staging project or stable preview domain to test first.
 
 1. Deploy FastAPI on a host that can reach the shared integration PostgreSQL instance privately. Give Vercel a reachable HTTPS API endpoint. A laptop loopback address cannot serve this purpose.
-2. On the **backend only**, configure DATABASE_URL for the restricted talentra_app role and set OIDC_ISSUER, OIDC_AUDIENCE, OIDC_JWKS_URL and OIDC_BROWSER_CLIENT_ID. Install the backend Python dependencies and run npm ci in backend so the browser configuration endpoint can detect its client library. Follow [team access](team_access.md) for account linking and role grants.
+2. Follow the [API handoff](#api-handoff) below. On the **backend only**, configure DATABASE_URL for the restricted talentra_app role and set OIDC_ISSUER, OIDC_AUDIENCE, OIDC_JWKS_URL and OIDC_BROWSER_CLIENT_ID. Next.js bundles its browser client. Follow [team access](team_access.md) for account linking and role grants.
 3. Register the exact frontend origin with the identity provider. For a domain such as talentra.example.org the redirect URI is https://talentra.example.org/ including the trailing slash. Allow the browser origin for discovery and token exchange. Keep the existing /analytics callback if the FastAPI dashboard also needs it.
 4. In the dashboard project's **Settings → Environment Variables**, set TALENTRA_API_ORIGIN to the trusted HTTPS API origin, for example https://api.example.org. Omit paths and credentials. Scope it to the intended environment and redeploy. See [Vercel environment variables](https://vercel.com/docs/environment-variables).
-5. Verify /auth/browser returns public provider settings. Sign in and check /api/v1/me. Open an authorized workspace and verify /api/v1/analytics/overview responds with the requested tenant. Check revoked membership, a foreign tenant, recruiter assignments and expired sessions. Confirm denied requests clear the previous data.
+5. Run the [workspace checks](#workspace-checks) below. Sign in and check /api/v1/me. Open an authorized workspace and verify /api/v1/analytics/overview responds with the requested tenant. Check revoked membership, a foreign tenant, recruiter assignments and expired sessions. Confirm denied requests clear the previous data.
 6. Validate API latency and resolve the slow recruiter query before client release. The benchmark page remains a public snapshot even after sign-in is enabled. Keep client data exclusively behind authorized backend routes.
+
+## API handoff
+
+The release engineer builds from a reviewed checkout. Use a Python 3.11 or newer virtual environment. Run from the repository root.
+
+```sh
+python -m pip install "./backend[dev]"
+python scripts/package_api.py
+```
+
+The command checks the wheel contents against the Python modules under `backend/app` and prints the SHA-256 digest. Record the digest and Git revision together. Transfer the wheel from `backend/dist` through the team's approved artifact channel. It contains no demo data, database dump or frontend. Dependencies install separately. Retain the previous verified wheel and dependency versions for rollback.
+
+The API operator installs the wheel into a clean Python environment. Adjust the filename to the verified artifact. Configure environment values through the host's secret store. Set `APP_ENV=staging` for the integration service. Use an HTTPS issuer and key endpoint. The issuer must match the linked identity exactly. The only plain HTTP key service supported is a loopback fixture in development. Keep private values off command lines.
+
+```sh
+python -m pip install talentra_backend-0.1.0-py3-none-any.whl
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+The example assumes a TLS reverse proxy on the same host. For a managed runtime use its required internal interface and port. Keep PostgreSQL on a private network. The API needs the approved restricted runtime role and migrations through V031. The package never runs migrations or provisions users.
+
+## Workspace checks
+
+From a machine authorised to reach both staging origins, replace the two example hosts and run from the repository root.
+
+```sh
+python scripts/check_workspace.py --site https://staging.example.org --api https://api-staging.example.org
+```
+
+The command uses anonymous GET requests. It compares the public sign-in configuration, checks request IDs and `no-store`, and expects the private personal, workspace-directory, overview and progression routes to return authentication errors. It rejects redirects and never prints response bodies. Keep deployment protection enabled. A redirect to an access gateway means the runner cannot verify the application from that network.
+
+| Direct API endpoint | What a 200 establishes |
+| --- | --- |
+| `/health/live` | The API process responds. |
+| `/health/ready` | A read-only transaction passes the existing runtime-role and row-security checks. |
+| `/health/workspace` | The browser configuration is present, the same database checks pass and the role can execute the V031 workspace directory function. |
+
+Use the workspace endpoint as a deployment check. It does not contact the identity provider, validate all migrations or test a user's grants. A deployment owner must still run the [two-session access check](team_access.md#check-a-shared-hiring-report) with an approved tenant and verify the provider redirect. Save the site and API revisions, check time, role, expected result and outcome without tokens or tenant records. The public synthetic demo intentionally has no workspace API.
 
 ## Troubleshooting and rollback
 

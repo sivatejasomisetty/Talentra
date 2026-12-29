@@ -2,6 +2,11 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Workspace deployment · 29 December
+
+- [x] Install the standalone API wheel outside the checkout. Verify browser settings, four anonymous denials through Next.js and a failed readiness check without a database.
+- [ ] Run the [staging checks](vercel_deployment.md#workspace-checks) against the approved site and API. Record both revisions and the result, then verify two real identities and revocation. No external deployment is implied by the package test.
+
 ## Posting capacity · 29 December
 
 - [x] Check assigned and employer job lists with inline SQL. Verify gaps and excess joins separately, including a recruiter decision reflected in employer totals.

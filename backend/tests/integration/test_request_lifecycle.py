@@ -41,7 +41,7 @@ def boundary():
     thread.start()
     try:
         issuer = "https://session.test"
-        settings = Settings(_env_file=None, database_url="", oidc_issuer=issuer, oidc_audience="api",
+        settings = Settings(_env_file=None, app_env="development", database_url="", oidc_issuer=issuer, oidc_audience="api",
                             oidc_algorithms="RS256", oidc_browser_client_id="test",
                             oidc_jwks_url=f"http://127.0.0.1:{server.server_port}/keys")
         actor, tenant = uuid4(), uuid4()
@@ -62,6 +62,9 @@ def boundary():
             if statement is RUNTIME_CHECK:
                 events.append("guard")
                 result.scalar_one.return_value = scope["healthy"]
+            elif "has_function_privilege" in sql and "security.my_workspaces(text)" in sql:
+                events.append("directory")
+                result.scalar_one.return_value = scope["directory"]
             elif sql.startswith("SET TRANSACTION"):
                 assert "REPEATABLE READ, READ ONLY" in sql
                 events.append("snapshot")
@@ -111,6 +114,23 @@ def boundary():
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+@pytest.mark.parametrize(("healthy", "directory", "status"), [
+    (True, True, 200), (True, False, 503), (True, None, 503), (False, True, 503),
+])
+def test_workspace_readiness_checks_read_only_runtime_and_directory(boundary, healthy, directory, status):
+    client, _, scope, events, key_requests, _db = boundary
+    scope.update(healthy=healthy, directory=directory)
+    response = client.get("/health/workspace")
+    assert response.status_code == status
+    assert response.headers["cache-control"] == "no-store"
+    assert events == ["snapshot", "guard"] + (["directory"] if healthy else [])
+    assert not key_requests
+    if status == 200:
+        assert response.json() == {"status": "ready"}
+    else:
+        assert response.json()["error"]["message"] == "Workspace not ready"
 
 
 def test_identity_checked_for_each_request_even_with_cached_public_keys(boundary):

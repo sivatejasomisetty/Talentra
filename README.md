@@ -4,6 +4,8 @@ Talentra is a database-first modular monolith for **PostgreSQL 18**. The public 
 
 **Team handoff** · [Restore the 3.1M archive, resume ingestion and submit work](docs/team_runbook.md) · [Remaining tasks](docs/remaining_tasks.md)
 
+**Private deployment** · [Build the standalone API wheel](docs/vercel_deployment.md#api-handoff) · [Check the site and API before sign-in](docs/vercel_deployment.md#workspace-checks) · [Verify team access](docs/team_access.md#check-a-shared-hiring-report)
+
 **Performance** · [Compare recruiter job counts](docs/gate_review.md#recruiter-job-counts) in a single read-only benchmark snapshot. Use `python benchmarks/field_report.py --recruiter-only` on the benchmark laptop. The public site displays the saved baseline.
 
 **Team review** · [Five-page PDF](docs/presentation/Talentra-review.pdf) · [Release scorecard](docs/scorecard.md) · [Stakeholder guide](docs/stakeholders.md) · [Interactive dictionary](docs/data_dictionary.html)

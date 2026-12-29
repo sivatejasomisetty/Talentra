@@ -35,7 +35,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
-    dashboard_path = Path(__file__).resolve().parents[2] / "benchmarks" / "analytics_dashboard.html"
+    app.state.browser_configured = bool(settings.browser_config)
+    backend = Path(__file__).resolve().parents[1]
+    dashboard_path = backend.parent / "benchmarks" / "analytics_dashboard.html"
+    legacy = (backend / "pyproject.toml").is_file() and dashboard_path.is_file()
 
     @app.middleware("http")
     async def correlation_middleware(request: Request, call_next) -> Response:
@@ -48,7 +51,7 @@ def create_app() -> FastAPI:
         token = correlation_id_var.set(cid)
         try:
             response = await call_next(request)
-            if request.url.path.startswith(("/api/", "/auth/")):
+            if request.url.path.startswith(("/api/", "/auth/", "/health/")):
                 response.headers["Cache-Control"] = "no-store"
             response.headers["X-Correlation-Id"] = cid
             return response
@@ -57,24 +60,24 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
 
-    browser_lib = Path(__file__).resolve().parents[1] / "node_modules/oidc-client-ts/dist/browser/oidc-client-ts.min.js"
+    browser_lib = backend / "node_modules/oidc-client-ts/dist/browser/oidc-client-ts.min.js"
 
     @app.get("/auth/browser", include_in_schema=False)
     def browser_config() -> dict[str, str]:
-        if not (settings.oidc_configured and settings.oidc_browser_client_id
-                and settings.oidc_issuer.startswith("https://") and browser_lib.is_file()):
-            return {}
-        return {"authority": settings.oidc_issuer, "client_id": settings.oidc_browser_client_id,
-                "audience": settings.oidc_audience}
+        # Next bundles its own OIDC client. A standalone Python deployment
+        # does not need the optional HTML dashboard or its browser bundle.
+        return settings.browser_config
 
     @app.get("/auth/client.js", include_in_schema=False)
     def browser_client() -> Response:
-        if not browser_lib.is_file():
+        if not legacy or not browser_lib.is_file():
             return Response(status_code=404)
         return FileResponse(browser_lib, media_type="application/javascript")
 
     @app.get("/analytics", include_in_schema=False)
-    def analytics_dashboard() -> FileResponse:
+    def analytics_dashboard() -> Response:
+        if not legacy:
+            return Response(status_code=404)
         response = FileResponse(dashboard_path)
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; base-uri 'none'; object-src 'none'"

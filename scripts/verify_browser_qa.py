@@ -26,6 +26,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 import psycopg
 from sqlalchemy.engine import URL
 
+from check_workspace import check_workspace, origin
 from verify_release import API, HOST, ROOT, environment, get, serve, staged_site
 
 
@@ -390,6 +391,7 @@ def verify(db, password, cert):
     issuer = "https://" + secrets.token_hex(16) + ".invalid"
     with key_service(key) as keys, api_server(env, issuer, keys, password, cert) as api:
         with staged_site(env, api) as (build, config), serve(build, config) as port:
+            check_workspace(origin(f"http://{HOST}:{port}"), origin(api))
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(channel="chrome")
                 try:

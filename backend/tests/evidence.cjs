@@ -33,6 +33,25 @@ const assert = require("node:assert/strict");
       /joined/,
     );
     assert.doesNotMatch(await p.locator("main").innerText(), /NaN|Infinity/);
+    const transfer = p.getByRole("region", { name: "Database handoff" });
+    if (await p.getByText(/Local PostgreSQL capture/).count()) {
+      assert.equal(await transfer.count(), 0);
+    } else {
+      await p.getByRole("link", { name: /Database handoff/ }).click();
+      await transfer.getByText("1 – 3,100,000", { exact: true }).waitFor();
+      await transfer.getByRole("button", { name: /Restore copy/ }).click();
+      await transfer.getByText("V024 / V031").waitFor();
+      await transfer.getByRole("button", { name: /Continue load/ }).click();
+      await transfer.getByText("Batch 1 of 38").waitFor();
+      const slider = transfer.getByLabel("Planned batch");
+      await slider.focus();
+      await p.keyboard.press("End");
+      await transfer.getByText("4,950,001 – 5,000,000").waitFor();
+      await transfer.getByLabel("Applications per batch").selectOption("25000");
+      await transfer.getByText("Batch 1 of 76").waitFor();
+      assert.equal(await slider.inputValue(), "1");
+      await transfer.getByRole("button", { name: /Verify archive/ }).click();
+    }
     const trial = p.getByRole("region", { name: "Recruiter query comparison" });
     await trial.getByLabel("Recruiter query percentile").selectOption("p50");
     await trial.getByText("Original query at p50").waitFor();

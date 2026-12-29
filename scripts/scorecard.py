@@ -189,10 +189,26 @@ def archive_evidence(release, archive):
         monthly[month, source, status] += count
     if monthly != expected:
         raise ValueError("Category source and status counts differ from benchmark")
+    handoff = json.loads((WEB / "handoff.json").read_bytes())
+    fields = {"bytes", "tables", "rls", "forced", "profiles", "jobs", "applications", "grants", "checkedCells"}
+    if (set(handoff) != fields | {"captured", "version", "checkout"}
+            or any(type(handoff[k]) is not int or handoff[k] < 0 for k in fields)
+            or handoff["captured"] != release["at"]
+            or handoff["checkout"] != json.loads((WEB.parent / "studio/map.json").read_bytes())["version"]
+            or any(handoff[k] != archive[k] for k in ("version", "tables", "checkedCells"))
+            or handoff["profiles"] != release["audit"]["profiles"]
+            or handoff["jobs"] != release["jobs"] or handoff["applications"] != release["total"]
+            or not handoff["bytes"] or not handoff["forced"] <= handoff["rls"] <= handoff["tables"]
+            or handoff["grants"] > 1000):
+        raise ValueError("Review the offline handoff evidence and schema version")
     return (f"**[Offline archive check](database_handoff.md#offline-category-check) · {archive['version']}.** "
             f"All {archive['checkedCells']:,} daily source and status counts matched. "
             f"The dump contained {archive['tables']} table data blocks. "
             "The [category extract](../frontend/app/studio/archive.json) reconciles by month, source and status. "
+            f"The [handoff inspection](../frontend/app/evidence/handoff.json) verified the first "
+            f"{handoff['applications']:,} consecutive application IDs and their expected job, profile and tenant. "
+            f"{handoff['rls']} tables had RLS enabled and {handoff['forced']} had forced RLS. "
+            f"The archive contains {handoff['grants']:,} of 1,000 expected placement grants. "
             "Restore time and restored permissions remain unverified.")
 
 

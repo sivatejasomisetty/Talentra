@@ -1,1 +1,5 @@
+# The migration ledger hashes exact file bytes. Preserve historical CRLF and LF.
+migrations/*.sql -text
+scripts/apply_migrations.sh text eol=lf
+scripts/seed_benchmark.sh text eol=lf
 scripts/seed_benchmark_applications.sh text eol=lf

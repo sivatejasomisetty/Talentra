@@ -1,6 +1,5 @@
 """Export, verify or restore the isolated Talentra laptop benchmark."""
 import argparse
-import hashlib
 from getpass import getpass
 import json
 import os
@@ -13,6 +12,11 @@ from time import monotonic
 
 import psycopg
 
+if __package__:
+    from .archive_preflight import checksum, inspect_archive
+else:
+    from archive_preflight import checksum, inspect_archive
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "talentra_bench"
 
@@ -20,11 +24,6 @@ SOURCE = "talentra_bench"
 def require(ok, message):
     if not ok:
         raise ValueError(message)
-
-
-def checksum(file):
-    with file.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def check_target(target):
@@ -86,9 +85,9 @@ def main():
     targets.add_argument("--new-local-benchmark", action="store_true",
                          help="Restore on a fresh laptop by creating talentra_bench. Fails if it already exists.")
     parser.add_argument("--partial-applications", type=int, help="Explicit exact count for an unfinished local benchmark")
-    parser.add_argument("--prompt", action="store_true", help="Prompt locally for the export password")
+    parser.add_argument("--prompt", action="store_true", help="Prompt locally for the export or restore password")
     args = parser.parse_args()
-    require(not args.prompt or args.action == "export", "--prompt is for export only.")
+    require(not args.prompt or args.action != "verify", "Offline verification needs no credentials.")
     expected = args.partial_applications if args.partial_applications is not None else 5000000
     if args.partial_applications is not None:
         require(1000000 <= expected < 5000000, "Partial count must be in [1000000, 5000000).")
@@ -109,22 +108,27 @@ def main():
     local = dict(host="127.0.0.1", port=5432, user=args.user, connect_timeout=8)
     flags = ["-h","127.0.0.1","-p","5432","-U",args.user,"-w"]
 
-    dump_env = None
+    child_env = None
+
+    def prompt():
+        nonlocal child_env
+        if args.prompt:
+            require(sys.stdin.isatty(), "Use an interactive terminal.")
+            local["password"] = getpass("Local PostgreSQL password (hidden): ")
+            child_env = dict(os.environ, PGPASSWORD=local["password"])
 
     def run(tool, *params):
         path = shutil.which(tool, path=args.bin)
         require(path, f"Cannot find {tool}. Specify --bin.")
-        result = subprocess.run([path,*params], env=dump_env if tool == "pg_dump" else None, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        result = subprocess.run([path,*params], env=child_env if "-h" in params else None,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         require(result.returncode == 0, f"{tool} failed ({result.returncode}). Check roles, client version, disk and passfile.")
 
     archive, manifest = folder/"talentra.dump", folder/"manifest.json"
     if args.action == "export":
         require(not folder.exists(), "Choose a new export directory.")
         start = monotonic()
-        if args.prompt:
-            require(sys.stdin.isatty(), "Use an interactive terminal.")
-            local["password"] = getpass("Local PostgreSQL password (hidden): ")
-            dump_env = dict(os.environ, PGPASSWORD=local["password"])
+        prompt()
         with psycopg.connect(dbname=SOURCE, **local) as conn:
             checks = evidence(conn, expected)
             snapshot = conn.execute("SELECT pg_export_snapshot()").fetchone()[0]
@@ -141,12 +145,20 @@ def main():
         return
 
     summary = verify(archive, manifest, args.sha256)
-    require(summary["evidence"].get("partial_applications",5000000)==expected,
-            "Partial benchmark requires the same explicit count on both machines.")
-    run("pg_restore", "--list", str(archive))
+    binary = shutil.which("pg_restore", path=args.bin)
+    require(binary, "Cannot find pg_restore. Specify --bin.")
+    print("Checking the archive schema, migration checksums and every scale application offline.", flush=True)
+    counts = inspect_archive(binary, archive, summary, expected, ROOT / "migrations")
+    print(f"Archive {counts['version']}, checkout {counts['checkout']}. "
+          f"{counts['tables']} tables, {counts['rls']} with RLS and {counts['forced']} forced.")
+    print(f"Verified {counts['profiles']:,} profiles, {counts['jobs']:,} jobs, "
+          f"{counts['applications']:,} consecutive applications and {counts['grants']:,} placement grants.")
+    if expected < 5000000 and (args.action == "verify" or args.new_local_benchmark):
+        print(f"After a verified restore and the loader's own checks, resume at {expected+1}.")
     if args.action == "verify":
-        print("Digest and archive listing verified. Restore untested.")
+        print("Offline verification passed. Restore and live permissions remain untested.")
         return
+    prompt()
     start = monotonic()
     run("createdb", *flags, "--maintenance-db=postgres", "-T", "template0", args.target)
     run("pg_restore", *flags, "--exit-on-error", "--no-owner", "--no-tablespaces",
@@ -162,5 +174,7 @@ if __name__ == "__main__":
         main()
     except psycopg.Error as exc:
         sys.exit(f"Database check failed (SQLSTATE {exc.sqlstate or 'connection'}). Check local access and seed completion.")
-    except (OSError, KeyError, ValueError, TypeError) as exc:
+    except (KeyError, TypeError, AttributeError, UnicodeError, json.JSONDecodeError):
+        sys.exit("Invalid archive or manifest. Check the approved source files.")
+    except (OSError, ValueError) as exc:
         sys.exit(str(exc))

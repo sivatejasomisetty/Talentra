@@ -14,11 +14,13 @@ git switch -c perf/finish-benchmark
 python -m venv .venv
 $py = ".\.venv\Scripts\python.exe"
 & $py -m pip install "psycopg[binary]>=3,<4" pytest
-& $py -m pytest tests/test_team_snapshot.py -q
+& $py -m pytest tests/test_team_snapshot.py tests/test_archive_preflight.py tests/test_archive_audit.py -q
 & $py scripts/team_snapshot.py restore --help
 ~~~
 
 Use Python 3.11+ and confirm help lists `--new-local-benchmark`. Run each block one command at a time and stop on any error. Recreate PowerShell variables after reopening the terminal. The original export used repository revision b582867. Do not edit existing migrations or change the seed formula midway.
+
+Use a fresh checkout for the transfer. The migration ledger compares file bytes, including line endings. The repository preserves the existing SQL files as committed. If an older Windows clone reports a checksum mismatch, compare against a fresh clone at the same revision and retain the original for investigation. Never normalize the migration files or rewrite the ledger.
 
 ## 2. Prepare the ingestion laptop
 
@@ -34,11 +36,12 @@ $folder = "D:\Talentra-transfer\partial01"
 $digest = Read-Host "Sender's SHA-256"
 $partial = @($folder, "--bin", $bin, "--sha256", $digest, "--partial-applications", "3100000")
 & $py scripts/team_snapshot.py verify @partial
+if ($LASTEXITCODE) { throw "Offline verification failed. Stop before restore." }
 $admin = @("-X","-w","-h","127.0.0.1","-p","5432","-U","postgres","-d","postgres","-v","ON_ERROR_STOP=1")
 & "$bin\psql.exe" @admin -c "SELECT version(), current_user, current_database(), inet_server_addr(), inet_server_port(); SELECT datname FROM pg_database WHERE datname='talentra_bench'; SELECT rolname,rolsuper,rolbypassrls FROM pg_roles WHERE rolname IN ('talentra_app','talentra_worker');"
 ~~~
 
-Expect successful digest and archive listing, zero matching databases and no privileged runtime roles. This archive references talentra_app. For each absent role only, have the approved local administrator run its command. These cluster roles are placeholders for restoring grants. Never weaken permissions to fix an error.
+Expect [offline verification](database_handoff.md#inspect-the-transfer-before-restoring) to confirm 3,100,000 consecutive application IDs, zero matching destination databases from the separate psql check and no privileged runtime roles. This archive references talentra_app. For each absent role only, have the approved local administrator run its command. These cluster roles are placeholders for restoring grants. Never weaken permissions to fix an error.
 
 ~~~powershell
 & "$bin\createuser.exe" -w -h 127.0.0.1 -p 5432 -U postgres --no-login --no-superuser --no-createdb --no-createrole --no-inherit talentra_app
@@ -49,9 +52,10 @@ Expect successful digest and archive listing, zero matching databases and no pri
 
 ~~~powershell
 & $py scripts/team_snapshot.py restore @partial --new-local-benchmark
+if ($LASTEXITCODE) { throw "Restore or validation failed. Do not start ingestion." }
 ~~~
 
-Wait for both restore and validation times. Record them. This creates a new talentra_bench and checks the 1M profiles, 100k jobs, 3.1M applications, relationships, history, migration ledger and table/RLS inventory. Zero final visibility grants are expected for this partial archive. If creation or validation fails, stop and preserve the failure for investigation. A failed restore may leave a database behind. Never run migrations or the initial seed over this copy.
+Wait for both restore and validation times. Record them. For interactive restore only, `--prompt` can replace the password file. Other commands in this runbook still need local authentication. This creates a new talentra_bench and checks the 1M profiles, 100k jobs, 3.1M applications, relationships, history, migration ledger and table/RLS inventory. Zero final visibility grants are expected for this partial archive. If creation or validation fails, stop and preserve the failure for investigation. A failed restore may leave a database behind. Never run migrations or the initial seed over this copy.
 
 ## 4. Resume 38 batches
 

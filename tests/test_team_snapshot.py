@@ -4,6 +4,15 @@ import pytest
 from scripts import team_snapshot as snap
 
 
+@pytest.fixture
+def checked(monkeypatch):
+    inspection = Mock(return_value=dict(version="V024", checkout="V031", tables=99, rls=70,
+                                      forced=1, profiles=1000000, jobs=100000, grants=0,
+                                      applications=3100000))
+    monkeypatch.setattr(snap, "inspect_archive", inspection)
+    return inspection
+
+
 def package(folder):
     archive = folder / "talentra.dump"
     archive.write_bytes(b"synthetic test fixture")
@@ -28,21 +37,22 @@ def test_corrupt_transfer(tmp_path):
 
 
 @pytest.mark.parametrize("target", [["--target", "talentra_restore_team"], ["--new-local-benchmark"]])
-def test_existing_database_stops_restore(tmp_path, monkeypatch, target):
+def test_existing_database_stops_restore(tmp_path, monkeypatch, target, checked):
     _, _, digest = package(tmp_path)
     monkeypatch.setattr(snap.sys, "argv", ["handoff", "restore", str(tmp_path),
         "--sha256", digest, *target])
     with patch.object(snap.shutil, "which", side_effect=lambda tool, path: tool), patch.object(
-        snap.subprocess, "run", side_effect=[Mock(returncode=0), Mock(returncode=1)]
+        snap.subprocess, "run", return_value=Mock(returncode=1)
     ) as command:
         with pytest.raises(ValueError, match="createdb failed"):
             snap.main()
-        assert [call.args[0][0] for call in command.call_args_list] == ["pg_restore", "createdb"]
+        checked.assert_called_once()
+        assert [call.args[0][0] for call in command.call_args_list] == ["createdb"]
         assert command.call_args_list[-1].args[0][-1] == (
             snap.SOURCE if target == ["--new-local-benchmark"] else target[-1])
 
 
-def test_new_laptop_restores_partial_and_validates(tmp_path, monkeypatch):
+def test_new_laptop_restores_partial_and_validates(tmp_path, monkeypatch, checked):
     archive, manifest, digest = package(tmp_path)
     data = json.loads(manifest.read_text())
     data["evidence"] = {"partial_applications": 3100000}
@@ -55,13 +65,55 @@ def test_new_laptop_restores_partial_and_validates(tmp_path, monkeypatch):
         snap, "evidence", return_value=data["evidence"]
     ) as check:
         snap.main()
-        listing, create, restore = [call.args[0] for call in command.call_args_list]
-        assert listing == ["pg_restore", "--list", str(archive)]
+        checked.assert_called_once_with("pg_restore", archive, data, 3100000, snap.ROOT / "migrations")
+        create, restore = [call.args[0] for call in command.call_args_list]
         assert create[0] == "createdb" and create[-1] == snap.SOURCE
         assert restore[-3:] == ["-d", snap.SOURCE, str(archive)]
         assert "--single-transaction" in restore
         assert connect.call_args.kwargs["dbname"] == snap.SOURCE
         assert check.call_args.args[1] == 3100000
+
+
+def test_refuse_changed_manifest_before_password_or_database(tmp_path, monkeypatch):
+    _, manifest, digest = package(tmp_path)
+    data = json.loads(manifest.read_bytes())
+    data["bytes"] = 1
+    manifest.write_text(json.dumps(data))
+    monkeypatch.setattr(snap.sys, "argv", ["handoff", "restore", str(tmp_path), "--sha256", digest,
+                                         "--new-local-benchmark", "--prompt"])
+    with patch.object(snap.shutil, "which", return_value="pg_restore"), patch.object(
+        snap.subprocess, "run"
+    ) as run, patch.object(snap.psycopg, "connect") as connect, patch.object(snap, "getpass") as ask:
+        with pytest.raises(ValueError, match="size mismatch"):
+            snap.main()
+        ask.assert_not_called()
+        run.assert_not_called()
+        connect.assert_not_called()
+
+
+def test_restore_prompts_only_after_verification_and_keeps_input_out_of_argv(
+        tmp_path, monkeypatch, checked, capsys):
+    _, _, digest = package(tmp_path)
+    monkeypatch.setattr(snap.sys, "argv", ["handoff", "restore", str(tmp_path), "--sha256", digest,
+                                          "--prompt", "--target", "talentra_restore_team"])
+    value = object()
+
+    def local_prompt(_):
+        checked.assert_called_once()
+        return value
+
+    with patch.object(snap.shutil, "which", side_effect=lambda tool, path: tool), patch.object(
+        snap.sys.stdin, "isatty", return_value=True
+    ), patch.object(snap, "getpass", side_effect=local_prompt) as ask, patch.object(
+        snap.subprocess, "run", return_value=Mock(returncode=0)
+    ) as run, patch.object(snap.psycopg, "connect") as connect, patch.object(snap, "evidence", return_value={}):
+        snap.main()
+        ask.assert_called_once()
+        assert connect.call_args.kwargs["password"] is value
+        for call in run.call_args_list:
+            assert call.kwargs["env"]["PGPASSWORD"] is value
+            assert value not in call.args[0]
+        assert repr(value) not in capsys.readouterr().out
 
 
 def test_missing_final_grants_blocks_dump():

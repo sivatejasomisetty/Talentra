@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import ReportHeader from "../report-header";
 import Scorecard from "./scorecard.jsx";
 import Recruiter from "./recruiter.jsx";
+import Handoff from "./handoff.jsx";
 import "./review.css";
 const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const sum = (rows, k = 3) => rows.reduce((s, r) => s + r[k], 0);
@@ -170,7 +171,14 @@ function Matrix({ market }) {
     </section>
   );
 }
-export default function Review({ report, warning, enabled, trial, history }) {
+export default function Review({
+  report,
+  warning,
+  enabled,
+  trial,
+  history,
+  handoff,
+}) {
   const { audit: a, market, checks, plans, modules } = report;
   const router = useRouter();
   const n = a.applications;
@@ -183,6 +191,11 @@ export default function Review({ report, warning, enabled, trial, history }) {
         <h1>
           Database <em>evidence.</em>
         </h1>
+        {handoff && (
+          <a className="secondary" href="#handoff">
+            Database handoff ↓
+          </a>
+        )}
         {enabled && (
           <button className="secondary" onClick={() => router.refresh()}>
             Refresh report ↻
@@ -269,6 +282,7 @@ export default function Review({ report, warning, enabled, trial, history }) {
           )}
         </div>
       </section>
+      <Handoff data={handoff} />
       <Recruiter trial={trial} history={history} />
       {modules?.length > 0 && (
         <section>

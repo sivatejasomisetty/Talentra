@@ -2,6 +2,11 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Database handoff · 29 December
+
+- [x] Check the private partial archive offline and reconcile every scale ID, migration checksum, table security flag and placement grant count. Verify all 1,752 source and status totals against the saved release.
+- [ ] An independent operator must [restore to a fresh approved target](team_runbook.md), time validation and check role boundaries before resuming ingestion. The archive belongs to the V024 benchmark.
+
 ## Hiring activity · 29 December
 
 - [x] Reuse the permitted application set for job rankings and chart totals. Check five inline scopes and verify that an assignment-only request skips affiliations.

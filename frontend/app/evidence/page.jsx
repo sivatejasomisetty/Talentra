@@ -5,6 +5,10 @@ import archive from "../studio/archive.json";
 import { project } from "./data.mjs";
 import { comparison, historical } from "./trial.mjs";
 import Review from "./review";
+import handoff from "./handoff.json";
+import schema from "../studio/map.json";
+import { matchesHandoff } from "./handoff.mjs";
+import { matchesArchive } from "../studio/aggregate.mjs";
 export const dynamic = "force-dynamic";
 async function local(name) {
   try {
@@ -47,6 +51,13 @@ export default async function Evidence() {
       enabled={enabled}
       trial={trial}
       history={historical(snapshot)}
+      handoff={
+        !report.fresh &&
+        matchesArchive(snapshot, archive) &&
+        matchesHandoff(handoff, snapshot, archive, schema.version)
+          ? handoff
+          : null
+      }
     />
   );
 }

@@ -15,7 +15,7 @@ For a full handover, transfer the trusted database archive and repository revisi
 ## Prepare both machines
 
 - Use the same repository revision, Python 3.11 or later, psycopg 3 and PostgreSQL client tools matching the server major version. Provide pgcrypto and btree_gist on the destination. Check available space for the archive, database, indexes, WAL and temporary files. Keep the archive outside Git.
-- Use local PostgreSQL authentication through a private [libpq password file](https://www.postgresql.org/docs/18/libpq-pgpass.html) for the appropriate database names. For export you can instead use --prompt in an interactive terminal. Only the pg_dump child process receives the password through its environment. Use a private machine. A signed-in psql window cannot authenticate another process. Never transfer that file. The default local maintenance role is postgres. Override it with --user when needed.
+- Use local PostgreSQL authentication through a private [libpq password file](https://www.postgresql.org/docs/18/libpq-pgpass.html) for the appropriate database names. For an interactive export or restore, append `--prompt` to enter the local password once. The script uses it for its own connection and passes it in the environment of the database clients for that action. Offline verification needs no password. Never transfer the password file. The default local maintenance role is postgres. Override it with `--user` when needed.
 - On the receiving machine, have the administrator prepare roles referenced by the source grants, such as talentra_app and talentra_worker, with fresh local credentials or NOLOGIN until needed. A single database dump excludes cluster role definitions. The restore keeps ACLs and assigns ownership to the restoring role. Use a dedicated maintenance owner where possible. Review SECURITY DEFINER ownership, public execution permissions, database CONNECT privileges and runtime role restrictions before enabling the API. Never give the application the maintenance role.
 - Treat every archive as private, even when seeded. Check for actual people, external identity mappings, sessions, audit payloads and integration events before distribution. Keep workers disconnected from real external services. Only restore an archive from a trusted sender.
 
@@ -37,7 +37,17 @@ python scripts/team_snapshot.py restore D:/Talentra-transfer/partial01 --bin D:/
 
 This mode checks the exact count and records the observed grants. Final university visibility grants may be missing. Keep this copy labelled partial.
 
+## Inspect the transfer before restoring
+
+The [handoff view](https://talentraanalytics.vercel.app/evidence#handoff) shows the reviewed synthetic archive. On 29 December the offline check matched all 3,100,000 consecutive application IDs to the expected job, tenant and profile. The 510,831,834-byte file contained 99 tables, 70 with row security enabled, one with forced row security, and zero of the final 1,000 placement grants. It ends at V024. Run the V031 application against a separate current database.
+
+Both `verify` and `restore` run the offline checks before any database connection. Allow time to read the archive and reconstruct the deterministic seed identifiers. The checks compare the sender's digest, file size, database name, PostgreSQL version, table names and row security flags, migration checksums, scale identifiers and placement grant count. They accept unordered application rows and reject gaps, wrong job mappings and duplicates. Keep the source files unchanged throughout the check. These checks are specific to the Talentra benchmark and its simple PostgreSQL custom archive format. A verified backup still needs an independent timed restore and application-role tests.
+
+The **Continue load** planner uses the verified count and a chosen batch size. For `partial01`, the first batch at 50,000 is 3,100,001 through 3,150,000. The last is 4,950,001 through 5,000,000. Changing the slider never starts a loader or changes the restart point.
+
 ## Offline category check
+
+To refresh the [aggregate handoff evidence](../frontend/app/evidence/handoff.json), add `--handoff` to the audit command below. This additionally runs the identifier checks and writes `benchmark-results/local-handoff.json` in place of the local category output. Compare the aggregate with the saved snapshot and the reviewed category file. Only copy the aggregate to `frontend/app/evidence/handoff.json` after review. Regenerate the scorecard and run release checks. Never commit the dump or manifest.
 
 The 28 December review of `partial01` matched all 1,752 UTC day, source and current status counts in the [22 December report](../frontend/app/benchmark/results.json). Two scans produced the same [aggregate extract](../frontend/app/studio/archive.json). The archive contained 99 table data blocks and a migration ledger through V024. It predates the V031 demo. The scan used no database connection.
 
@@ -83,7 +93,7 @@ Send talentra.dump and manifest.json in a private encrypted transfer to a design
 
 ## Recipient
 
-Use the path to your own PostgreSQL tools. The first command only checks the digest and archive listing. Run the second only on your approved isolated instance with a new target name.
+Use the path to your own PostgreSQL tools. The first command performs the offline checks. Run the second only on your approved isolated instance with a new target name.
 
 ~~~powershell
 $digest = Read-Host 'SHA-256 supplied by sender'

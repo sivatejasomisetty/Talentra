@@ -6,22 +6,14 @@ from functools import lru_cache
 import json
 from pathlib import Path
 import re
-import subprocess
 import sys
 
 if __package__:
+    from .archive_preflight import AuditError, require, copies, scan, inspect_archive
     from .team_snapshot import ROOT, checksum, verify
 else:
+    from archive_preflight import AuditError, require, copies, scan, inspect_archive
     from team_snapshot import ROOT, checksum, verify
-
-
-class AuditError(ValueError):
-    """A diagnostic safe to display without echoing an archive field."""
-
-
-def require(condition, message):
-    if not condition:
-        raise AuditError(message)
 
 
 TENANT = b"10000000-0000-4000-8000-000000000101"
@@ -52,44 +44,6 @@ def utc_day(raw):
     stamp = datetime.fromisoformat(raw.decode("ascii"))
     require(stamp.tzinfo is not None, "Submission timestamp lacks an offset.")
     return stamp.astimezone(timezone.utc).date().isoformat()
-
-
-def copies(stream, handlers):
-    """Accept only the project's simple pg_dump text COPY format. Never run SQL."""
-    seen = set()
-    for line in stream:
-        if not line.startswith(b"COPY "):
-            continue
-        match = re.fullmatch(rb"COPY ([a-z_0-9]+\.[a-z_0-9]+) \(([a-z_0-9, ]+)\) FROM stdin;", line.rstrip())
-        require(match, "Unsupported archive COPY format.")
-        table = match[1].decode("ascii")
-        require(table not in seen, "Repeated COPY block.")
-        seen.add(table)
-        columns = match[2].decode("ascii").split(", ")
-        consume = handlers[table](columns) if table in handlers else None
-        for row in stream:
-            if row in (b"\\.\n", b"\\.\r\n"):
-                break
-            if consume:
-                fields = row.rstrip(b"\r\n").split(b"\t")
-                require(len(fields) == len(columns), "Malformed COPY row.")
-                consume(fields)
-        else:
-            raise AuditError("Truncated COPY block.")
-    require(handlers.keys() <= seen, "Expected table data missing.")
-    return seen
-
-
-def scan(binary, archive, handlers, *filters):
-    command = [binary, "--data-only", "--no-owner", "--file=-", *filters, archive]
-    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
-        try:
-            seen = copies(proc.stdout, handlers)
-        except BaseException:
-            proc.kill()
-            raise
-        require(proc.wait() == 0, "Unable to read the complete archive.")
-        return seen
 
 
 class Audit:
@@ -151,7 +105,7 @@ class Audit:
                     rows=[[*k, n] for k, n in sorted(self.monthly.items())])
 
 
-def audit(folder, binary, digest):
+def audit(folder, binary, digest, *, handoff=False):
     archive = folder / "talentra.dump"
     manifest = verify(archive, folder / "manifest.json", digest)
     evidence = manifest["evidence"]
@@ -167,7 +121,12 @@ def audit(folder, binary, digest):
     files = sorted((ROOT / "migrations").glob("V*__*.sql"))[:len(data.ledger)]
     require({f.name.split("__")[0]: checksum(f) for f in files} == data.ledger, "Migration checksum mismatch.")
     require(checksum(archive) == digest.lower(), "Archive changed during inspection.")
-    return dict(tables=len(tables), **data.report(snapshot))
+    result = dict(tables=len(tables), **data.report(snapshot))
+    if handoff:
+        checked = inspect_archive(binary, archive, manifest, snapshot["total"], ROOT / "migrations")
+        return dict(captured=snapshot["at"], bytes=manifest["bytes"], checkedCells=len(data.daily),
+                    **checked)
+    return result
 
 
 def main():
@@ -175,9 +134,13 @@ def main():
     parser.add_argument("folder", type=Path)
     parser.add_argument("--bin", type=Path, required=True)
     parser.add_argument("--sha256", required=True)
+    parser.add_argument("--handoff", action="store_true",
+                        help="Also verify all scale mappings and emit only aggregate handoff evidence.")
     args = parser.parse_args()
     output = ROOT / "benchmark-results/local-archive-qa.json"
-    result = audit(args.folder, args.bin / "pg_restore", args.sha256)
+    if args.handoff:
+        output = output.with_name("local-handoff.json")
+    result = audit(args.folder, args.bin / "pg_restore", args.sha256, handoff=args.handoff)
     output.parent.mkdir(exist_ok=True)
     tmp = output.with_suffix(".tmp")
     tmp.write_bytes((json.dumps(result, separators=(",", ":")) + "\n").encode("utf-8"))

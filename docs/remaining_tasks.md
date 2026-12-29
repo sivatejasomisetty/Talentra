@@ -2,6 +2,11 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Demand exports · 29 December
+
+- [x] Exercise missing UTC months, changes at constant totals and incomplete comparisons. Confirm the signed-in category controls recheck access with simulated identities.
+- [ ] Run [category reconciliation](backend_integration.md#job-category-reports) against an approved staging tenant. Record the cost of refreshing the overview. Repeat after an assignment change and an external session expiry.
+
 ## Hiring report scope · 29 December
 
 - [x] Verify the selection query against 48 combinations of role hints and grant flags. Check the overview and progression API with mocked sessions. Confirm the legacy dashboard omits recruiter affiliation measures.

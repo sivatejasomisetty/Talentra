@@ -447,7 +447,35 @@ function TeamLinks({ tenant }) {
   );
 }
 
-function Reports({ data, user, onDenied }) {
+async function readWorkspace(tenant, user, signal) {
+  if (user.expired) throw Error();
+  const role = user.state?.intent;
+  const placement = role === "placement_officer";
+  const result = await fetch(
+    placement
+      ? "/api/v1/campus/overview"
+      : "/api/v1/analytics/overview?" + new URLSearchParams({ role }),
+    {
+      headers: {
+        Authorization: "Bearer " + user.access_token,
+        "X-Tenant-Id": tenant,
+      },
+      cache: "no-store",
+      redirect: "error",
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(30000)])
+        : AbortSignal.timeout(30000),
+    },
+  );
+  if (!result.ok) throw Error();
+  const body = await result.json();
+  if (placement) validateCampus(body);
+  else validateOverview(body, role);
+  if (user.expired || body.tenant_id !== tenant) throw Error();
+  return body;
+}
+
+function Reports({ data, user, onDenied, onVerified }) {
   const [view, setView] = useState("overview");
   useEffect(() => {
     const change = () => {
@@ -530,7 +558,13 @@ function Reports({ data, user, onDenied }) {
           ) : (
             <p>Open job ages are unavailable for this report.</p>
           )}
-          <Categories key={data.snapshot_at} rows={data.category_months} />
+          <Categories
+            rows={data.category_months}
+            report={data}
+            verify={(signal) => readWorkspace(data.tenant_id, user, signal)}
+            onDenied={onDenied}
+            onVerified={onVerified}
+          />
         </>
       )}
       {view === "progression" && user ? (
@@ -703,28 +737,7 @@ export default function Dashboard() {
     loading(true);
     say("Loading workspace…");
     try {
-      if (user.expired) throw Error();
-      const role = user.state?.intent;
-      const placement = role === "placement_officer";
-      const result = await fetch(
-        placement
-          ? "/api/v1/campus/overview"
-          : "/api/v1/analytics/overview?" + new URLSearchParams({ role }),
-        {
-          headers: {
-            Authorization: "Bearer " + user.access_token,
-            "X-Tenant-Id": tenant,
-          },
-          cache: "no-store",
-          redirect: "error",
-          signal: AbortSignal.timeout(30000),
-        },
-      );
-      if (!result.ok) throw Error();
-      const body = await result.json();
-      if (placement) validateCampus(body);
-      else validateOverview(body, role);
-      if (user.expired || body.tenant_id !== tenant) throw Error();
+      const body = await readWorkspace(tenant, user);
       show(body);
       say("");
     } catch {
@@ -970,6 +983,7 @@ export default function Dashboard() {
             data={data}
             user={user}
             onDenied={clearReport}
+            onVerified={show}
           />
         ))}
     </main>

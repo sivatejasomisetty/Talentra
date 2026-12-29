@@ -152,6 +152,16 @@ Capacity counts currently joined applications submitted by the cutoff, including
 
 Run `node backend/tests/open-jobs-sql.cjs` for five read-only inline scopes and `node --test frontend/job-age.test.mjs` for count checks and period-end reconciliation. The fixtures replace role functions and cannot validate real grants. On approved staging compare the API to assigned jobs as a recruiter and then as an employer. Revoke an assignment and refresh. Confirm the posting leaves only the recruiter's report. Run a representative execution plan before accepting the extra per-job aggregation at scale.
 
+## Job category reports
+
+In **Demand**, select a job family and a UTC submission month. The API infers one family per visible job from its current title. An unmatched title stays in Unclassified. A title edit can reclassify old submissions. Do not interpret these labels as employer industries or JobSpeak sectors.
+
+The trend displays up to twelve consecutive calendar months. Earlier months remain available in the selector. All months covers the full reporting interval. From the earliest visible submission through the snapshot month, each missing family and month pair contributes zero. Each month counts applications, including repeat applicants across jobs. The joined rate uses current joined status among those submissions. It does not measure joins that occurred that month. Share uses all submissions in the selected period. A zero denominator has no rate. Change uses the previous calendar month for the same family and metric. The chart suppresses percentage comparisons for a partial month or a zero baseline.
+
+The signed-in CSV and print buttons refetch the overview for the selected role and tenant without caching. A changed family, submission count, joined count or reporting month cancels output and resets filters for review. A failed request or a mismatched tenant or role clears the report. The CSV includes aggregate counts for the selected cells, report role and refreshed UTC cutoff. It omits workspace identifiers and individual records. The print view excludes the application queue. These checks cover in-product actions. They cannot recall a saved copy or control browser screenshots.
+
+Use [the category checks](../frontend/category-series.test.mjs) and [browser scenarios](../backend/tests/hiring.cjs) for regression testing. On approved staging compare exported counts to the fresh response using [the browser QA script](../scripts/verify_browser_qa.py), then repeat after revoking an assignment. Measure the cost of the fresh overview at representative volume.
+
 ## Hiring progression
 
 **Refresh and export CSV** requests a new authorised snapshot for the selected period. The chart and download use the same response. A missing permission clears the workspace report. An invalid tenant, inconsistent counts, a timeout or an interrupted request produces no file. Refetching can change a rolling cohort, so compare values at the exact UTC cutoff in the file.

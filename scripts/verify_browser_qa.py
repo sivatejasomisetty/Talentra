@@ -203,6 +203,29 @@ def identity_route(issuer, origin, key, actor):
     return handler
 
 
+def check_category_download(page):
+    page.get_by_role("link", name="Demand", exact=True).click()
+    panel = page.get_by_role("region", name="Job category analysis")
+    with page.expect_download() as download:
+        with page.expect_response("**/api/v1/analytics/overview?role=recruiter") as refreshed:
+            panel.get_by_role("button", name="Export CSV").click()
+    report = refreshed.value.json()
+    with download.value.path().open(encoding="utf8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    expected = {(item["month"], item["label"]): (item["value"], item["joined"])
+                for item in report["category_months"]}
+    actual = {(row["Month UTC"], row["Category"]): (int(row["Applications"]), int(row["Marked joined"]))
+              for row in rows}
+    require(rows and len(rows) == len(actual), "Repeated or missing category output")
+    require({key: pair for key, pair in actual.items() if pair != (0, 0)} == expected,
+            "Category CSV differs from authorised overview")
+    require(report["report_role"] == "recruiter" and all(
+        row["Report role"] == "recruiter" and
+        datetime.fromisoformat(row["Snapshot UTC"]) == datetime.fromisoformat(report["snapshot_at"])
+        for row in rows), "Category scope or timestamp differs")
+    print("Category export matched the refreshed recruiter overview", flush=True)
+
+
 def check_progression_download(page):
     with page.expect_download() as download:
         with page.expect_response("**/api/v1/analytics/progression?days=90&role=recruiter") as refreshed:
@@ -322,6 +345,7 @@ def journeys(browser, origin, issuer, key):
                     page.get_by_role("region", name="Hiring speed").wait_for()
                     page.get_by_text("0 h", exact=True).first.wait_for()
                     check_progression_download(page)
+                    check_category_download(page)
                 if label == "Platform admin":
                     page.get_by_text("Restricted database role", exact=True).wait_for()
                     require(response.json()["restricted"], "Unexpected runtime role")

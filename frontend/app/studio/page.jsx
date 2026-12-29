@@ -300,10 +300,10 @@ export default function Studio() {
       ) : simulated ? (
         <>
           <div className="dataset">
-            <span>Illustrative hiring data · 12 months</span>
+            <span>Illustrative hiring data · 365 days</span>
             <a href="/studio">Compare benchmark categories →</a>
           </div>
-          <Categories rows={rows} demo />
+          <Categories rows={rows} demo sampleEnd={snapshot.at} />
         </>
       ) : (
         <Archive />

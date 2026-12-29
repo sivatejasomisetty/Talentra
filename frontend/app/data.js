@@ -1,4 +1,5 @@
 import { checkAge } from "./job-age.mjs";
+import { utc } from "./export-time.mjs";
 export const validateOverview = (data, expectedRole) => {
   if (
     !data ||
@@ -69,13 +70,16 @@ export const validateOverview = (data, expectedRole) => {
     throw new Error("The analytics API returned inconsistent totals.");
   }
   const categories = data.category_months;
+  const cutoff = utc(data.snapshot_at).slice(0, 7);
   if (
     !Array.isArray(categories) ||
     categories.some(
       (r) =>
         !r ||
         typeof r.label !== "string" ||
-        !r.label ||
+        !r.label.trim() ||
+        typeof r.month !== "string" ||
+        r.month > cutoff ||
         !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.month) ||
         !Number.isSafeInteger(r.value) ||
         !Number.isSafeInteger(r.joined) ||

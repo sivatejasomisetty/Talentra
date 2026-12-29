@@ -131,6 +131,8 @@ const origin = "http://127.0.0.1:" + port,
       phoneWrites = 0;
     let corruptQueue = false;
     let expectedReportRole,
+      overviewRequests = 0,
+      movedFamily = false,
       wrongRole = false,
       interruptOverview = false,
       missingAssignment = false;
@@ -644,11 +646,13 @@ const origin = "http://127.0.0.1:" + port,
           ],
         });
       if (path === "/analytics/overview") {
+        overviewRequests++;
         assert.ok(expectedReportRole);
         assert.equal(u.searchParams.get("role"), expectedReportRole);
         if (interruptOverview) return route.abort("connectionreset");
         if (revokeAccess) return send({}, 403);
         const body = structuredClone(previewData);
+        if (movedFamily) body.category_months[0].label = "Software";
         body.report_role = wrongRole ? "employer_admin" : expectedReportRole;
         if (body.report_role === "recruiter") {
           body.metrics.registered_candidates = null;
@@ -1292,6 +1296,62 @@ const origin = "http://127.0.0.1:" + port,
     deniedDirectory = false;
     await p.getByRole("button", { name: "Retry lookup" }).click();
     await p.getByText("Nila Analytics", { exact: true }).first().waitFor();
+    await p.getByRole("link", { name: "Demand", exact: true }).click();
+    const families = p.getByRole("region", { name: "Job category analysis" });
+    const exportFamily = families.getByRole("button", { name: /Export CSV/ });
+    const printFamily = families.getByRole("button", { name: "Print / PDF" });
+    await families.getByLabel("Submission month").selectOption("2026-01");
+    await families.getByRole("button", { name: /Unclassified 120/ }).click();
+    const beforeFamily = overviewRequests;
+    const familyDownload = p.waitForEvent("download");
+    await exportFamily.click();
+    const familyCsv = await require("node:fs/promises").readFile(
+      await (await familyDownload).path(),
+      "utf8",
+    );
+    assert.equal(overviewRequests, beforeFamily + 1);
+    assert.deepEqual(familyCsv.split("\r\n").slice(1), [
+      '2026-01,"Unclassified",120,5,recruiter,' + previewData.snapshot_at,
+    ]);
+    assert.ok(!familyCsv.includes(tenant));
+    movedFamily = true;
+    await exportFamily.click();
+    await families.getByText(/The data changed/).waitFor();
+    assert.equal(
+      await families.getByLabel("Submission month").inputValue(),
+      "",
+    );
+    await families.getByRole("button", { name: /Software 120/ }).waitFor();
+    assert.equal(exports.length, 2);
+    await p.evaluate(() => {
+      window.print = () => {
+        window.printCalls = (window.printCalls || 0) + 1;
+      };
+    });
+    await printFamily.click();
+    await p.waitForFunction(() => window.printCalls === 1);
+    await p.emulateMedia({ media: "print" });
+    assert.ok(await families.isVisible());
+    assert.ok(!(await p.locator(".workbench").isVisible()));
+    await p.emulateMedia({ media: "screen" });
+    revokeAccess = true;
+    await printFamily.click();
+    await p.getByText(/Could not open this workspace/).waitFor();
+    assert.equal(await p.evaluate(() => window.printCalls), 1);
+    assert.equal(await families.count(), 0);
+    movedFamily = false;
+    revokeAccess = false;
+    await p.getByRole("button", { name: "Check access again" }).click();
+    await p.getByRole("link", { name: "Demand", exact: true }).click();
+    wrongRole = true;
+    await exportFamily.click();
+    await p.getByText(/Could not open this workspace/).waitFor();
+    assert.equal(exports.length, 2);
+    assert.equal(await families.count(), 0);
+    wrongRole = false;
+    console.log(
+      "Category exports, refreshed assignments, role mismatch and denied print passed",
+    );
     const beforeLinks = directoryCalls;
     await login("Workspace admin", reportLink);
     await p.getByText("New active affiliations", { exact: true }).waitFor();

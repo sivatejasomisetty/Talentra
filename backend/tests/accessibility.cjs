@@ -54,6 +54,26 @@ async function run() {
         });
         assert.equal(response.status(), 200);
         await inspect(path);
+        if (path === "/") {
+          const months = page.locator(".marketBars button");
+          assert.equal(await months.count(), 13);
+          await months.first().focus();
+          for (let month = 0; month < 13; month++) {
+            if (month) await page.keyboard.press("Tab");
+            const visible = await months.nth(month).evaluate((button) => {
+              const box = button.getBoundingClientRect();
+              const frame = button
+                .closest(".marketScroll")
+                .getBoundingClientRect();
+              return (
+                document.activeElement === button &&
+                box.left >= frame.left - 1 &&
+                box.right <= frame.right + 1
+              );
+            });
+            assert.ok(visible, "Clipped month " + month + " at " + width);
+          }
+        }
       }
       const choices = page.locator(".roleList button");
       assert.equal(await choices.count(), 10);

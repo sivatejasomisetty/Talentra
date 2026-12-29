@@ -85,7 +85,16 @@ function Pulse({ sector, choose, month, pick }) {
               aria-pressed={i === month}
               aria-label={months[i] + ", " + n(value) + " index points"}
               onClick={() => pick(i)}
-              onFocus={() => pick(i)}
+              onFocus={(event) => {
+                const button = event.currentTarget;
+                if (button.matches(":focus-visible")) {
+                  button.scrollIntoView({
+                    block: "nearest",
+                    inline: "nearest",
+                  });
+                }
+                pick(i);
+              }}
               onPointerMove={(e) => {
                 if (e.pointerType === "mouse" && (e.movementX || e.movementY))
                   pick(i);

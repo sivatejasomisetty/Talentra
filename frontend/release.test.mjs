@@ -12,6 +12,10 @@ test("a deployment without laptop captures validates the committed release", (t)
   mkdirSync(join(site, "app", "benchmark"), { recursive: true });
   const script = join(site, "prepare-report.mjs");
   copyFileSync(new URL("./prepare-report.mjs", import.meta.url), script);
+  const extracts = ["market", "industry-periods", "cities"];
+  for (const name of extracts) {
+    copyFileSync(new URL(`./app/${name}.json`, import.meta.url), join(site, "app", name + ".json"));
+  }
   const original = readFileSync(new URL("./app/benchmark/results.json", import.meta.url), "utf8");
   function run(change) {
     const report = JSON.parse(original);
@@ -25,4 +29,15 @@ test("a deployment without laptop captures validates the committed release", (t)
   assert.equal(run((r) => r.total++).status, 1);
   assert.match(run((r) => r.audit.applicants = r.total + 1).stderr, /Invalid benchmark audit/);
   assert.match(run((r) => r.timings.queries[0].p99 = -1).stderr, /Invalid benchmark timing/);
+  for (const name of extracts) {
+    const path = join(site, "app", name + ".json");
+    const saved = readFileSync(path, "utf8");
+    const changed = saved.replace(/\b\d{3,}\b/, (points) => String(Number(points) + 1));
+    assert.notEqual(saved, changed);
+    writeFileSync(path, changed);
+    const invalid = run();
+    assert.equal(invalid.status, 1);
+    assert.match(invalid.stderr, /Unverified market edition/);
+    writeFileSync(path, saved);
+  }
 });

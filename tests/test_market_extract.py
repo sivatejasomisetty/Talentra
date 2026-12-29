@@ -1,7 +1,5 @@
 """TC-MKT. Exercise the publisher's single and combined month layout."""
 import json
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -42,18 +40,6 @@ def test_published_pair_directions_and_averages():
     assert all(p["current"] == sum(series[k][-2:]) / 2 for k, p in pairs.items())
     assert {k for k, p in pairs.items() if (p["current"] - p["prior"]) *
             (series[k][-1] - series[k][0]) < 0} == {"Banking and finance", "Automotive"}
-
-
-def test_site_rejects_one_changed_index_even_when_shape_is_unchanged(tmp_path):
-    app = tmp_path / "app"
-    app.mkdir()
-    for file in (market.OUTPUT, market.PERIOD_OUTPUT, market.CITY_OUTPUT):
-        shutil.copy(file, app)
-    script = shutil.copy(ROOT / "frontend/prepare-report.mjs", tmp_path)
-    path = app / market.OUTPUT.name
-    path.write_text(path.read_text("utf8").replace("3565", "3566", 1), encoding="utf8")
-    result = subprocess.run(["node", script], cwd=tmp_path, capture_output=True)
-    assert result.returncode != 0 and b"Unverified market edition" in result.stderr
 
 
 def test_unreviewed_bytes_fail_before_opening_pdf_and_replay_does_not_write(tmp_path):

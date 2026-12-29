@@ -53,6 +53,51 @@ async function run() {
       true,
     );
     assert.match(await chart.innerText(), /\+13\.7%/);
+    const industries = page.getByRole("region", {
+      name: "Industry comparison",
+    });
+    const period = industries.getByRole("group", { name: "Industry period" });
+    await industries.getByText("1 of 8 rose").waitFor();
+    await industries
+      .getByRole("button", { name: /Banking and finance.*-6\.2%/ })
+      .waitFor();
+    await period.getByRole("button", { name: "Oct–Nov" }).click();
+    await industries.getByText("3 of 8 rose").waitFor();
+    await industries
+      .getByRole("button", { name: /Banking and finance.*\+4%/ })
+      .click();
+    const detail = industries.locator(".industryDetail");
+    await detail.getByText("3,262 → 3,392.5").waitFor();
+    await detail.getByText(/direction changes/).waitFor();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (url) => {
+            window.industryLink = url;
+          },
+        },
+      });
+    });
+    await industries.getByRole("button", { name: /Copy view link/ }).click();
+    await industries.getByRole("button", { name: /Link copied/ }).waitFor();
+    const industryLink = await page.evaluate(() => window.industryLink);
+    assert.equal(
+      industryLink,
+      origin + "/?industry=Banking+and+finance&period=oct-nov#industries",
+    );
+    await page.goto(industryLink, { waitUntil: "networkidle" });
+    await detail.getByText("3,262 → 3,392.5").waitFor();
+    await period
+      .getByRole("button", { name: "Oct–Nov", pressed: true })
+      .waitFor();
+    await industries.getByRole("button", { name: /Software.*-4\.9%/ }).click();
+    await detail.getByText("3,266 → 3,105").waitFor();
+    await chart.getByText("3,091", { exact: true }).waitFor();
+    assert.equal(await detail.getByText(/direction changes/).count(), 0);
+    await period.getByRole("button", { name: "November" }).click();
+    await industries
+      .getByRole("button", { name: /Software.*-13\.3%/ })
+      .waitFor();
     const cities = page.getByRole("region", { name: "City comparison" });
     const base = cities.getByLabel("Base location");
     const peer = cities.getByLabel("Comparison location");

@@ -254,7 +254,7 @@
       "trigger": "A public or authenticated page displays external market information.",
       "preconditions": ["The external observation has a public source, period, and documented reuse basis."],
       "mainFlow": ["The UI shows source and as-of period.", "First-party metrics remain behind authenticated, authorized routes."],
-      "postconditions": ["External trends stay separate from Talentra counts.", "The monthly industry and two-month location series retain their own comparison windows."],
+      "postconditions": ["External trends stay separate from Talentra counts.", "Industry charts distinguish monthly from two-month indices. Location comparisons use the published two-month pairs."],
       "businessRuleIds": ["BR-001", "BR-004"],
       "dataRequirements": [
         {
@@ -275,7 +275,7 @@
       ],
       "traceability": {
         "sourceReferences": ["docs/lifecycle_plan.md", "docs/analytics_product_research.md", "tests/test_market_extract.py", "frontend/cities.test.mjs", "backend/tests/home.cjs"],
-        "impactedComponents": ["scripts/market_extract.py", "frontend/app/home.jsx", "frontend/app/market.json", "frontend/app/cities.jsx", "frontend/app/cities.mjs", "frontend/app/cities.json"]
+        "impactedComponents": ["scripts/market_extract.py", "frontend/prepare-report.mjs", "frontend/app/home.jsx", "frontend/app/market.json", "frontend/app/industry-periods.json", "frontend/app/cities.jsx", "frontend/app/cities.mjs", "frontend/app/cities.json"]
       }
     },
     {
@@ -321,7 +321,7 @@
       ],
       "traceability": {
         "sourceReferences": ["docs/analytics_product_research.md", "docs/security_model.md", "AGENTS.md"],
-        "impactedComponents": ["future provider adapter", "private worker", "integration source mapping"]
+        "impactedComponents": ["scripts/market_intake.py", "tests/test_market_intake.py", "future provider adapter", "private worker", "integration source mapping"]
       }
     }
   ],

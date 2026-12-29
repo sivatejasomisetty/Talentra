@@ -25,8 +25,8 @@
       "id": "G4",
       "name": "Platform",
       "status": "Blocked",
-      "evidence": "The API, migration runner, integration inbox and outbox support local testing. The synthetic load reached 3.1 million applications.",
-      "pending": "Confirm external source rights before ingestion. Finish 1.9 million synthetic applications and final grants on an approved target. Reconcile the full dataset and repeat release checks."
+      "evidence": "The API and migration runner support local testing. The benchmark reached 3.1 million applications. An offline exercise checks source permissions, row rejection and duplicate handling.",
+      "pending": "Confirm external source rights and test durable imports before connecting a provider. Finish 1.9 million synthetic applications and final grants on an approved target. Reconcile the full dataset and repeat release checks."
     },
     {
       "id": "G5",
@@ -165,7 +165,7 @@
       ],
       "owner": "Guest",
       "expected": "It identifies the source and period of each series, keeps industry and location comparisons separate and excludes the index from Talentra hiring and placement totals.",
-      "coverage": "Homepage separates monthly industry and two-month location comparisons from benchmark counts",
+      "coverage": "Homepage compares monthly and two-month industry indices and keeps location pairs separate from benchmark counts",
       "remaining": "Obtain editorial review for the next dated edition."
     },
     {
@@ -177,8 +177,8 @@
       ],
       "owner": "Privacy/security reviewer",
       "expected": "The job remains disabled and no external personal data is requested or loaded.",
-      "coverage": "Only public research references are documented",
-      "remaining": "Review field rights and test refusal before enabling a provider adapter."
+      "coverage": "Synthetic tests refuse missing or expired permission and mismatched source or field scope before reading rows",
+      "remaining": "Confirm the agreement and test the actual adapter against the approved field list."
     },
     {
       "id": "AC-011",
@@ -189,8 +189,8 @@
       ],
       "owner": "Identity/payment/fulfilment provider",
       "expected": "Loaded plus quarantined/rejected equals source count, every rejection has a reason, and replay creates no duplicates.",
-      "coverage": "No authorised external batch fixture",
-      "remaining": "Prove rejection reasons and duplicate-free replay on an approved sandbox."
+      "coverage": "Synthetic replay stages two of six rows and rejects four with reasons. Retrying adds zero rows.",
+      "remaining": "No authorised external batch has been tested. Verify durable retries and concurrent imports in an approved sandbox."
     }
   ],
   "quality": [

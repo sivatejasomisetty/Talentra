@@ -21,16 +21,18 @@ These are evidence-based working artifacts, not independent jury sign-off.
 
 The [homepage extract](../frontend/app/market.json) contains monthly index points from [Naukri JobSpeak, November 2026, page 8](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Compare each industry with itself. The publisher's combined October–November headline has a different denominator.
 
-| Industry | Nov 2025 | Nov 2026 | Annual change |
-| --- | ---: | ---: | ---: |
-| Consumer durables | 940 | 1,069 | +13.7% |
-| Automotive | 1,306 | 1,303 | -0.2% |
-| Banking and finance | 3,535 | 3,315 | -6.2% |
-| Healthcare | 7,164 | 6,364 | -11.2% |
-| Software | 3,565 | 3,091 | -13.3% |
-| Hardware | 647 | 489 | -24.4% |
-| Hospitality and travel | 2,268 | 1,681 | -25.9% |
-| Education | 5,973 | 3,855 | -35.5% |
+The [combined columns](../frontend/app/industry-periods.json) use the published two-month levels for both years. Compare 2026 to 2025 within each window. A change in direction is a reason to inspect the monthly history before making a hiring decision.
+
+| Industry | Nov 2025 | Nov 2026 | Nov change | Oct–Nov 2025 | Oct–Nov 2026 | Oct–Nov change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Consumer durables | 940 | 1,069 | +13.7% | 836.0 | 1,093.5 | +30.8% |
+| Automotive | 1,306 | 1,303 | -0.2% | 1,186.0 | 1,379.0 | +16.3% |
+| Banking and finance | 3,535 | 3,315 | -6.2% | 3,262.0 | 3,392.5 | +4.0% |
+| Healthcare | 7,164 | 6,364 | -11.2% | 6,468.0 | 6,393.5 | -1.2% |
+| Software | 3,565 | 3,091 | -13.3% | 3,266.0 | 3,105.0 | -4.9% |
+| Hardware | 647 | 489 | -24.4% | 583.0 | 488.0 | -16.3% |
+| Hospitality and travel | 2,268 | 1,681 | -25.9% | 2,057.0 | 1,750.5 | -14.9% |
+| Education | 5,973 | 3,855 | -35.5% | 5,402.0 | 3,954.0 | -26.8% |
 
 Across [the 63 location pairs](../frontend/app/cities.json), hiring activity rose in 31 and fell in 32 from October–November 2025 to October–November 2026. Each location counts once. The [city tables on pages 10–11](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=10) include a separate November column that the comparison excludes. These index changes cannot establish a national hiring rate or a count of Talentra applications.
 

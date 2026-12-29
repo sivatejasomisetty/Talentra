@@ -1,0 +1,34 @@
+{
+  "Software": {
+    "prior": 3266.0,
+    "current": 3105.0
+  },
+  "Hardware": {
+    "prior": 583.0,
+    "current": 488.0
+  },
+  "Banking and finance": {
+    "prior": 3262.0,
+    "current": 3392.5
+  },
+  "Consumer durables": {
+    "prior": 836.0,
+    "current": 1093.5
+  },
+  "Automotive": {
+    "prior": 1186.0,
+    "current": 1379.0
+  },
+  "Healthcare": {
+    "prior": 6468.0,
+    "current": 6393.5
+  },
+  "Education": {
+    "prior": 5402.0,
+    "current": 3954.0
+  },
+  "Hospitality and travel": {
+    "prior": 2057.0,
+    "current": 1750.5
+  }
+}

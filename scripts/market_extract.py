@@ -1,11 +1,15 @@
 """Extract the reviewed November 2026 JobSpeak tables on pages 8, 10 and 11."""
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
+from tempfile import NamedTemporaryFile
 
 OUTPUT = Path(__file__).resolve().parents[1] / "frontend/app/market.json"
 CITY_OUTPUT = OUTPUT.with_name("cities.json")
+PERIOD_OUTPUT = OUTPUT.with_name("industry-periods.json")
+EDITION = "73aef2d3e29426ea9789eec2428fca03d60bb7a454fa897f27a12f57fbc5cf70"
 CITY_HEADER = ["State", "City", "Oct-Nov'25", "Oct-Nov'26", "Nov'26", "YOY(%)"]
 CITY_NOTE = "*All YoY figures compare Oct-Nov 2026 with Oct-Nov 2025"
 # Reviewed region headings and row counts. Preserve the PDF's grouping,
@@ -43,7 +47,7 @@ INDUSTRIES = {
 }
 
 
-def extract(text):
+def _industry_fields(text):
     page = " ".join(text.split())
     if not page.startswith(HEADER) or page.count(HEADER) != 1:
         raise ValueError("Review the report period and column order")
@@ -56,8 +60,25 @@ def extract(text):
                 or not all(re.fullmatch(r"[0-9]+(?:[.]5)?", fields[k]) for k in (0, 14))
                 or not all(re.fullmatch("[1-9][0-9]*", x) for x in fields[1:14])):
             raise ValueError(f"Invalid monthly sequence for {label}")
-        rows[label] = list(map(int, fields[1:14]))
+        rows[label] = fields
     return rows
+
+
+def extract(text):
+    return {label: list(map(int, fields[1:14])) for label, fields in _industry_fields(text).items()}
+
+
+def industry_periods(text):
+    pairs = {}
+    for label, fields in _industry_fields(text).items():
+        prior, current = float(fields[0]), float(fields[14])
+        printed = int(fields[15][1:-1]) * (1 if fields[15][0] == "↑" else -1)
+        if prior <= 0 or current * 2 != int(fields[12]) + int(fields[13]):
+            raise ValueError(f"Two-month index does not reconcile for {label}")
+        if abs(100 * (current - prior) - printed * prior) > prior / 2:
+            raise ValueError(f"Published change does not reconcile for {label}")
+        pairs[label] = dict(prior=prior, current=current)
+    return pairs
 
 
 def extract_cities(pages):
@@ -102,24 +123,44 @@ def extract_cities(pages):
     return dict(sorted(result.items()))
 
 
-def main():
+def reviewed_extract(pdf):
+    # Parse the same bytes we verified. A new edition requires editorial review.
+    if sha256(pdf).hexdigest() != EDITION:
+        raise ValueError("Unreviewed JobSpeak PDF. No changes made.")
     import pymupdf
+    with pymupdf.open(stream=pdf, filetype="pdf") as doc:
+        page = doc[7].get_text()
+        cities = extract_cities({p: doc[p-1].get_text() for p in REGIONS})
+        return {OUTPUT: extract(page), CITY_OUTPUT: cities, PERIOD_OUTPUT: industry_periods(page)}
+
+
+def publish(extracts, check):
+    changed = []
+    for target, series in extracts.items():
+        contents = json.dumps(series, indent=2) + "\n"
+        if not target.exists() or target.read_text("utf8") != contents:
+            changed.append((target, contents))
+    if check and changed:
+        raise ValueError("Market files differ from the source report. No changes made.")
+    for target, contents in changed:
+        with NamedTemporaryFile(dir=target.parent, delete=False) as tmp:
+            tmp.write(contents.encode("utf8"))
+        Path(tmp.name).replace(target)
+    return len(changed)
+
+
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pdf", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    with pymupdf.open(args.pdf) as doc:
-        rows = extract(doc[7].get_text())
-        cities = extract_cities({page: doc[page-1].get_text() for page in REGIONS})
-    for target, series in ((OUTPUT, rows), (CITY_OUTPUT, cities)):
-        if args.check:
-            if json.loads(target.read_text("utf8")) != series:
-                raise SystemExit(f"{target.name} differs from the source report")
-        else:
-            tmp = target.with_suffix(".tmp")
-            tmp.write_bytes((json.dumps(series, indent=2) + "\n").encode())
-            tmp.replace(target)
-    print(f"Verified 8 sectors, 104 monthly observations and {len(cities)} location pairs")
+    try:
+        data = reviewed_extract(args.pdf.read_bytes())
+        count = publish(data, args.check)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+    print(f"Verified 104 monthly observations, 8 two-month industry pairs and "
+          f"{len(data[CITY_OUTPUT])} location pairs. Files updated {count}.")
 
 
 if __name__ == "__main__":

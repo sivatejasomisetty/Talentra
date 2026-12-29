@@ -1,5 +1,15 @@
 import { readFileSync, existsSync, writeFileSync, renameSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+
+// Pin the three extracts together. Never deploy a partial or mixed edition.
+const edition = createHash("sha256");
+for (const name of ["market", "industry-periods", "cities"]) {
+  const raw = readFileSync(new URL("./app/" + name + ".json", import.meta.url), "utf8");
+  edition.update(raw.replaceAll("\r\n", "\n"));
+}
+if (edition.digest("hex") !== "d0763352632c5752bc8ee7ee82299c5b2056d47482300da78fe6646962d5692e")
+  throw Error("Unverified market edition. Check all three files with scripts/market_extract.py.");
 const file = (name) =>
   fileURLToPath(
     new URL("../benchmarks/local-" + name + ".json", import.meta.url),

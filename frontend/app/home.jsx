@@ -2,8 +2,10 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Wordmark } from "./report-header";
+import { Share } from "./visuals";
 import { roles } from "./login/roles";
 import market from "./market.json";
+import periods from "./industry-periods.json";
 import Cities from "./cities.jsx";
 import "./home.css";
 
@@ -34,9 +36,14 @@ const months = [
   "Nov 2026",
 ];
 const n = (value) => value.toLocaleString("en-US");
-const delta = (key) => (market[key][12] / market[key][0] - 1) * 100;
-const change = (key) =>
-  delta(key).toLocaleString("en-US", {
+const points = (key, combined) =>
+  combined ? periods[key] : { prior: market[key][0], current: market[key][12] };
+function delta(key, combined) {
+  const { prior, current } = points(key, combined);
+  return (100 * (current - prior)) / prior;
+}
+const change = (key, combined) =>
+  delta(key, combined).toLocaleString("en-US", {
     signDisplay: "exceptZero",
     maximumFractionDigits: 1,
   }) + "%";
@@ -138,9 +145,19 @@ function Directory() {
   );
 }
 
-function Industries({ sector, choose }) {
-  const ranking = [...sectors].sort((a, b) => delta(b) - delta(a));
-  const scale = Math.max(...ranking.map((k) => Math.abs(delta(k))));
+function Industries({ sector, choose, combined, setCombined }) {
+  const params = new URLSearchParams({
+    industry: sector,
+    period: combined ? "oct-nov" : "nov",
+  });
+  const ranking = [...sectors].sort(
+    (a, b) => delta(b, combined) - delta(a, combined),
+  );
+  const scale = Math.max(
+    ...sectors.flatMap((k) => [Math.abs(delta(k)), Math.abs(delta(k, true))]),
+  );
+  const increases = ranking.filter((k) => delta(k, combined) > 0).length;
+  const reversal = delta(sector, true) * delta(sector, false) < 0;
   return (
     <section
       id="industries"
@@ -148,17 +165,36 @@ function Industries({ sector, choose }) {
       aria-label="Industry comparison"
     >
       <div>
-        <div className="kicker">India / November 2026</div>
+        <div className="kicker">India / 2026 vs 2025</div>
         <h2>
           Hiring by <em>industry.</em>
         </h2>
-        <p>
-          Compare each industry with the same month last year. Select a row to
-          explore its monthly history above.
-        </p>
-        <a className="cityJump" href="#cities">
-          Compare locations ↓
-        </a>
+        <div className="industryDetail" aria-live="polite" id="industry-detail">
+          <strong>{sector}</strong>
+          <span className="kicker">Index points</span>
+          {[false, true].map((pair) => {
+            const { prior, current } = points(sector, pair);
+            return (
+              <div
+                key={String(pair)}
+                className={combined === pair ? "chosenWindow" : ""}
+              >
+                <span>{pair ? "Oct–Nov" : "Nov"}</span>
+                <span>
+                  {n(prior)} → {n(current)}
+                </span>
+                <b>{change(sector, pair)}</b>
+              </div>
+            );
+          })}
+          {reversal && <p>The direction changes when October is included.</p>}
+        </div>
+        <div className="industryActions">
+          <Share path={"/?" + params + "#industries"} />
+          <a className="cityJump" href="#cities">
+            Compare locations ↓
+          </a>
+        </div>
         <details>
           <summary>How to read the index</summary>
           <p>
@@ -167,9 +203,10 @@ function Industries({ sector, choose }) {
             us how many people applied or were hired.
           </p>
           <p>
-            We calculate change from November’s monthly values. The report’s
-            headline combines October and November. Categories have been
-            shortened for display.
+            Each row compares the same period one year apart. November uses
+            monthly values. Oct–Nov uses the two index levels printed for that
+            period. We calculate changes to one decimal place. The bars use the
+            same scale in both views.
           </p>
           <p>
             JobSpeak excludes gig work, hyperlocal hiring and campus placements.
@@ -181,9 +218,30 @@ function Industries({ sector, choose }) {
         </details>
       </div>
       <div className="industryRows">
+        <div className="industryControl">
+          <div role="group" aria-label="Industry period">
+            <button
+              type="button"
+              aria-pressed={!combined}
+              onClick={() => setCombined(false)}
+            >
+              November
+            </button>
+            <button
+              type="button"
+              aria-pressed={combined}
+              onClick={() => setCombined(true)}
+            >
+              Oct–Nov
+            </button>
+          </div>
+          <span aria-live="polite">
+            {increases} of {ranking.length} rose
+          </span>
+        </div>
         <div className="industryHead">
           <span>Industry</span>
-          <span>Nov ’25 → Nov ’26</span>
+          <span>{combined ? "Oct–Nov" : "Nov"} ’25 → ’26</span>
           <span>Change</span>
         </div>
         {ranking.map((k) => (
@@ -192,6 +250,12 @@ function Industries({ sector, choose }) {
             aria-pressed={sector === k}
             onClick={() => {
               choose(k);
+              if (combined) {
+                const detail = document.getElementById("industry-detail");
+                if (detail.getBoundingClientRect().top < 0)
+                  detail.scrollIntoView({ block: "nearest" });
+                return;
+              }
               document
                 .getElementById("market")
                 .querySelector("select")
@@ -205,15 +269,20 @@ function Industries({ sector, choose }) {
             <span className="industryTrack" aria-hidden="true">
               <i
                 style={{
-                  width: (Math.abs(delta(k)) * 50) / scale + "%",
-                  [delta(k) < 0 ? "right" : "left"]: "50%",
-                  background: delta(k) < 0 ? "#d95022" : "#5146cf",
+                  width: (Math.abs(delta(k, combined)) * 50) / scale + "%",
+                  [delta(k, combined) < 0 ? "right" : "left"]: "50%",
+                  background: delta(k, combined) < 0 ? "#d95022" : "#5146cf",
                 }}
               />
             </span>
-            <b>{change(k)}</b>
+            <b>{change(k, combined)}</b>
           </button>
         ))}
+        <p className="industryHint">
+          {combined
+            ? "Select a row to compare both periods."
+            : "Select a row to explore the monthly trend above."}
+        </p>
       </div>
     </section>
   );
@@ -222,6 +291,7 @@ function Industries({ sector, choose }) {
 export default function Home({ connected }) {
   const [workspace, open] = useState(false);
   const [sector, setSector] = useState("Software");
+  const [combined, setCombined] = useState(false);
   const [month, pick] = useState(12);
   function choose(key) {
     setSector(key);
@@ -258,6 +328,14 @@ export default function Home({ connected }) {
       for (const key of ["days", "source", "status", "month"])
         if (legacy.has(key)) params.set(key, legacy.get(key));
       location.replace("/simulation?" + params);
+    } else {
+      const shared = new URLSearchParams(location.search);
+      const industry = shared.get("industry");
+      const period = shared.get("period");
+      if (sectors.includes(industry) && ["oct-nov", "nov"].includes(period)) {
+        setSector(industry);
+        setCombined(period === "oct-nov");
+      }
     }
   }, [connected]);
   if (workspace) return <Workspace />;
@@ -313,7 +391,12 @@ export default function Home({ connected }) {
         </p>
       </div>
       <Directory />
-      <Industries sector={sector} choose={choose} />
+      <Industries
+        sector={sector}
+        choose={choose}
+        combined={combined}
+        setCombined={setCombined}
+      />
       <Cities source={source} />
       <aside className="careerSignal">
         <div>

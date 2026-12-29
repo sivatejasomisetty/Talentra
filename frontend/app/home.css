@@ -270,7 +270,75 @@
 .industrySection details a {
   color: var(--accent);
 }
-.industryRows button,
+.industryActions,
+.industryDetail,
+.industryControl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.industryDetail {
+  margin: 26px 0 16px;
+}
+.industryDetail strong {
+  font:
+    26px/1.2 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+.industryDetail > div {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 10px;
+  font-size: clamp(14px, 1.4vw, 17px);
+}
+.industryDetail > div span:nth-child(2) {
+  text-align: center;
+}
+.industryDetail .chosenWindow {
+  background: #eae7f8;
+  color: #332991;
+}
+.industryDetail p,
+.industryRows .industryHint {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #58554f;
+  margin: 4px 0;
+}
+.industryRows .industryHint {
+  margin-top: 16px;
+}
+.industryControl {
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.industryControl [role="group"] {
+  display: flex;
+  border: 1px solid #aaa79f;
+  border-radius: 5px;
+  padding: 3px;
+}
+.industryControl button {
+  border: 0;
+  padding: 10px 14px;
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.industryControl button[aria-pressed="true"] {
+  background: #252321;
+  color: #fff;
+}
+.industryRows > button,
 .industryHead {
   display: grid;
   grid-template-columns: minmax(120px, 1fr) minmax(70px, 1.2fr) 64px;
@@ -283,7 +351,7 @@
   text-align: left;
   color: inherit;
 }
-.industryRows button {
+.industryRows > button {
   border-top: var(--rule);
   font-size: 15px;
   font-family: Arial;
@@ -296,7 +364,7 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.industryRows button:is(:hover, [aria-pressed="true"]) {
+.industryRows > button:is(:hover, [aria-pressed="true"]) {
   background: #eae7f8;
 }
 .industryTrack {
@@ -428,13 +496,13 @@
   .industryHead {
     font-size: 10px;
   }
-  .industryRows button,
+  .industryRows > button,
   .industryHead {
     padding: 11px 3px;
     grid-template-columns: minmax(110px, 1fr) minmax(65px, 1fr) 55px;
     gap: 6px;
   }
-  .industryRows button {
+  .industryRows > button {
     font-size: 14px;
   }
   .home footer {

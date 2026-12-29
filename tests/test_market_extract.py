@@ -1,5 +1,7 @@
 """TC-MKT. Exercise the publisher's single and combined month layout."""
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,6 +24,50 @@ def test_monthly_only_and_stable_order():
     out = market.extract(example())
     assert list(out) == list(market.INDUSTRIES.values())
     assert all(points == list(range(100, 113)) for points in out.values())
+
+
+def test_periods_use_the_two_published_combined_columns():
+    text = example().replace("600 ", "100 ").replace("616.5 ↑3%", "111.5 ↑12%")
+    pairs = market.industry_periods(text)
+    assert pairs["Hardware"] == {"prior": 100, "current": 111.5}
+    for bad in ("112 ↑12%", "111.5 ↓12%", "111.5 ↑14%"):
+        with pytest.raises(ValueError):
+            market.industry_periods(text.replace("111.5 ↑12%", bad, 1))
+
+
+def test_published_pair_directions_and_averages():
+    series = json.loads(market.OUTPUT.read_text("utf8"))
+    pairs = json.loads(market.PERIOD_OUTPUT.read_text("utf8"))
+    assert set(series) == set(pairs)
+    assert all(p["current"] == sum(series[k][-2:]) / 2 for k, p in pairs.items())
+    assert {k for k, p in pairs.items() if (p["current"] - p["prior"]) *
+            (series[k][-1] - series[k][0]) < 0} == {"Banking and finance", "Automotive"}
+
+
+def test_site_rejects_one_changed_index_even_when_shape_is_unchanged(tmp_path):
+    app = tmp_path / "app"
+    app.mkdir()
+    for file in (market.OUTPUT, market.PERIOD_OUTPUT, market.CITY_OUTPUT):
+        shutil.copy(file, app)
+    script = shutil.copy(ROOT / "frontend/prepare-report.mjs", tmp_path)
+    path = app / market.OUTPUT.name
+    path.write_text(path.read_text("utf8").replace("3565", "3566", 1), encoding="utf8")
+    result = subprocess.run(["node", script], cwd=tmp_path, capture_output=True)
+    assert result.returncode != 0 and b"Unverified market edition" in result.stderr
+
+
+def test_unreviewed_bytes_fail_before_opening_pdf_and_replay_does_not_write(tmp_path):
+    with pytest.raises(ValueError, match="Unreviewed"):
+        market.reviewed_extract(b"not a reviewed edition")
+    file = tmp_path / "example.json"
+    batch = {file: {"Hardware": [1, 2]}}
+    assert market.publish(batch, check=False) == 1
+    stamp = file.stat().st_mtime_ns
+    assert market.publish(batch, check=False) == market.publish(batch, check=True) == 0
+    assert file.stat().st_mtime_ns == stamp
+    with pytest.raises(ValueError, match="differ"):
+        market.publish({file: {"Hardware": [2, 1]}}, check=True)
+    assert json.loads(file.read_bytes()) == batch[file]
 
 
 @pytest.mark.parametrize("edit", [

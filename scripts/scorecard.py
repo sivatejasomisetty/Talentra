@@ -202,6 +202,12 @@ def scorecard(data):
     if len(sectors) != 8 or any(len(row) != 13 or any(type(n) is not int or n <= 0 for n in row)
                                 for row in sectors.values()):
         raise ValueError("Review market coverage before publishing")
+    periods = json.loads((ROOT / "frontend/app/industry-periods.json").read_text(encoding="utf8"))
+    if periods.keys() != sectors.keys() or any(
+        not pair["prior"] > 0 or pair["current"] != sum(sectors[k][-2:]) / 2
+        for k, pair in periods.items()
+    ):
+        raise ValueError("Review industry comparison periods before publishing")
     locations = json.loads((ROOT / "frontend/app/cities.json").read_text(encoding="utf8"))
     if len(locations) != 63 or any(
         row["page"] not in (10, 11) or not row["region"]
@@ -266,9 +272,13 @@ def scorecard(data):
         "",
         "The [homepage extract](../frontend/app/market.json) contains monthly index points from [Naukri JobSpeak, November 2026, page 8](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Compare each industry with itself. The publisher's combined October–November headline has a different denominator.",
         "",
-        "| Industry | Nov 2025 | Nov 2026 | Annual change |",
-        "| --- | ---: | ---: | ---: |",
-        *(f"| {key} | {row[0]:,} | {row[-1]:,} | {row[-1]/row[0]-1:+.1%} |"
+        "The [combined columns](../frontend/app/industry-periods.json) use the published two-month levels for both years. Compare 2026 to 2025 within each window. A change in direction is a reason to inspect the monthly history before making a hiring decision.",
+        "",
+        "| Industry | Nov 2025 | Nov 2026 | Nov change | Oct–Nov 2025 | Oct–Nov 2026 | Oct–Nov change |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        *(f"| {key} | {row[0]:,} | {row[-1]:,} | {row[-1]/row[0]-1:+.1%} | "
+          f"{periods[key]['prior']:,} | {periods[key]['current']:,} | "
+          f"{periods[key]['current']/periods[key]['prior']-1:+.1%} |"
           for key, row in sorted(sectors.items(), key=lambda item: item[1][-1]/item[1][0], reverse=True)),
         "",
         f"Across [the {len(locations)} location pairs](../frontend/app/cities.json), hiring activity rose in {gains} and fell in {len(locations)-gains} from October–November 2025 to October–November 2026. Each location counts once. The [city tables on pages 10–11](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=10) include a separate November column that the comparison excludes. These index changes cannot establish a national hiring rate or a count of Talentra applications.",

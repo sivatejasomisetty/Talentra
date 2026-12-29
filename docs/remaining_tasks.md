@@ -2,6 +2,11 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Market analysis · 29 December
+
+- [x] Verify the published monthly and combined industry windows against the November JobSpeak report. Check both windows on the homepage and in the [scorecard](scorecard.md#public-market-indicators).
+- [ ] The product and privacy owners must identify the licensed source, allowed uses, permitted fields and retention limit. Operations must then test restart, concurrent delivery and deletion in the authorised sandbox. The [offline tests](../tests/test_market_intake.py) use synthetic rows.
+
 ## Workspace deployment · 29 December
 
 - [x] Install the standalone API wheel outside the checkout. Verify browser settings, four anonymous denials through Next.js and a failed readiness check without a database.

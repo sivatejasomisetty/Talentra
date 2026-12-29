@@ -7,6 +7,6 @@ AC-005,FR-003,G5,STK-005,benchmarks/qa_hiring.py,Isolated demo comparisons for r
 AC-006,FR-003,G5,STK-004,backend/tests/hiring.cjs,Denied requests and interrupted refreshes plus tenant and role mismatches in the browser fixture,Repeat with a revoked assignment and an expired external identity.
 AC-007,FR-004,G5,STK-004,frontend/progression.test.mjs,Progression distinguishes unavailable observations from measured zero,Verify unavailable reasons in all remaining reports and exports.
 AC-008,FR-004,G5,STK-014,backend/tests/progression-sql.cjs,Five SQL cohorts match the progression response and CSV counts,Reconcile every authorised export with representative tenant data at the same cutoff.
-AC-009,FR-005,G1,STK-001,backend/tests/home.cjs,Homepage separates monthly industry and two-month location comparisons from benchmark counts,Obtain editorial review for the next dated edition.
-AC-010,FR-006,G4,STK-013,docs/ddd/competitor_coverage.csv,Only public research references are documented,Review field rights and test refusal before enabling a provider adapter.
-AC-011,FR-006,G4,STK-012,,No authorised external batch fixture,Prove rejection reasons and duplicate-free replay on an approved sandbox.
+AC-009,FR-005,G1,STK-001,backend/tests/home.cjs,Homepage compares monthly and two-month industry indices and keeps location pairs separate from benchmark counts,Obtain editorial review for the next dated edition.
+AC-010,FR-006,G4,STK-013,tests/test_market_intake.py,Synthetic tests refuse missing or expired permission and mismatched source or field scope before reading rows,Confirm the agreement and test the actual adapter against the approved field list.
+AC-011,FR-006,G4,STK-012,tests/test_market_intake.py,Synthetic replay stages two of six rows and rejects four with reasons. Retrying adds zero rows.,No authorised external batch has been tested. Verify durable retries and concurrent imports in an approved sandbox.

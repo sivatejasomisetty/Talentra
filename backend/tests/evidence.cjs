@@ -120,6 +120,7 @@ const assert = require("node:assert/strict");
     assert.match(await detail.innerText(), /restore a backup/);
     await register.selectOption("cases");
     await score.getByRole("button", { name: /AC-011/ }).click();
+    assert.match(await detail.innerText(), /Retrying adds zero rows/);
     assert.match(await detail.innerText(), /No authorised external batch/);
     await register.selectOption("quality");
     await score.getByRole("button", { name: /NFR-002/ }).click();

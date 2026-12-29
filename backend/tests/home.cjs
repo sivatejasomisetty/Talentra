@@ -135,6 +135,62 @@ async function run() {
     await page.goto(shared, { waitUntil: "networkidle" });
     assert.equal(await base.inputValue(), "Hubli");
     assert.equal(await peer.inputValue(), "Bengaluru");
+    const trends = page.getByRole("region", {
+      name: "Compare industry trends",
+    });
+    const firstIndustry = trends.getByLabel("First industry");
+    const secondIndustry = trends.getByLabel("Second industry");
+    const slider = trends.getByLabel("Compare through month");
+    const rates = trends.locator(".trendChoice strong");
+    assert.equal(await firstIndustry.locator("option").count(), 52);
+    assert.deepEqual(await rates.allTextContents(), ["-13.3%", "-24.4%"]);
+    await firstIndustry.selectOption("Recruitment");
+    assert.equal(await secondIndustry.inputValue(), "Hardware");
+    assert.equal(
+      await secondIndustry.locator("option:disabled").innerText(),
+      "Recruitment",
+    );
+    await slider.focus();
+    await page.keyboard.press("Home");
+    assert.deepEqual(await rates.allTextContents(), ["0.0%", "0.0%"]);
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await rates.first().textContent(), "+28.6%");
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (url) => {
+            window.trendLink = url;
+          },
+        },
+      }),
+    );
+    await trends.getByRole("button", { name: /Copy view link/ }).click();
+    await trends.getByRole("button", { name: /Link copied/ }).waitFor();
+    const trendLink = await page.evaluate(() => window.trendLink);
+    assert.equal(
+      trendLink,
+      origin + "/?compare=Recruitment&compare=Hardware&asOf=Dec+2025#trends",
+    );
+    await page.goto(trendLink, { waitUntil: "networkidle" });
+    assert.equal(await firstIndustry.inputValue(), "Recruitment");
+    assert.equal(await slider.inputValue(), "1");
+    assert.equal(await rates.first().textContent(), "+28.6%");
+    await firstIndustry.selectOption("Water Treatment / Waste Management");
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 940 });
+      assert.ok(
+        await trends.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      );
+      await trends.screenshot({
+        path: path.join(os.tmpdir(), "talentra-trends-" + width + ".png"),
+      });
+    }
+    await page.goto(
+      origin + "/?compare=Retail&compare=Retail&asOf=Dec+2025#trends",
+      { waitUntil: "networkidle" },
+    );
+    assert.equal(await firstIndustry.inputValue(), "Software");
+    assert.equal(await slider.inputValue(), "12");
     await page.goto(origin, { waitUntil: "networkidle" });
     for (const width of [320, 360, 390, 768, 1050, 1440]) {
       await page.setViewportSize({ width, height: 930 });
@@ -264,9 +320,14 @@ async function run() {
       await sources.getByText(totalShare, { exact: true }).first().waitFor();
       const lines = sources.locator(".sourceLine");
       const firstRate = await lines.first().locator("strong").innerText();
-      const joinedFilter = page.locator(".slice").filter({ hasText: /joined/i });
+      const joinedFilter = page
+        .locator(".slice")
+        .filter({ hasText: /joined/i });
       await joinedFilter.click();
-      assert.equal(await lines.first().locator("strong").innerText(), firstRate);
+      assert.equal(
+        await lines.first().locator("strong").innerText(),
+        firstRate,
+      );
       assert.equal(await rate.innerText(), totalShare);
       await joinedFilter.click();
       await lines.first().click();

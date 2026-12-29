@@ -115,3 +115,37 @@ def test_city_table_rejects_invalid_editions(old, new):
     pages[10] = pages[10].replace(old, new, 1)
     with pytest.raises(ValueError):
         market.extract_cities(pages)
+
+
+def trend_pages():
+    pages = {}
+    for page, count in [(8, 28), (9, 24)]:
+        rows = [f"Group {chr(65 + page)}{chr(65 + i // 26)}{chr(65 + i % 26)} "
+                + "100 " * 12 + "110 112 111 ↑11%" for i in range(count)]
+        pages[page] = " ".join([market.HEADER, *rows, "Annexure Industry Data", market.CITY_NOTE])
+    return pages
+
+
+def test_full_industry_annexure():
+    rows = market.industry_trends(trend_pages())
+    assert len(rows) == 52
+    assert rows["Group JAA"] == {"page": 9, "values": [100] * 11 + [110, 112]}
+    actual = json.loads(market.TRENDS_OUTPUT.read_text())
+    for label, values in json.loads(market.OUTPUT.read_text()).items():
+        assert actual[label] == {"page": 8, "values": values}
+    pages = trend_pages()
+    pages[9] = market.HEADER + " " + pages[9].split("% ", 1)[1]
+    with pytest.raises(ValueError, match="Incomplete industry table"):
+        market.industry_trends(pages)
+
+
+@pytest.mark.parametrize("old,new", [
+    ("Feb'26 Mar'26", "Mar'26 Feb'26"), ("Group JAA", "Group IAA"),
+    ("110 112", "112"), ("111 ↑11%", "110 ↑10%"), ("↑11%", "↓11%"),
+    ("↑11%", "↑10%"), ("↑11%", "↑11% extra"), ("100 ", "0 "),
+])
+def test_invalid_industry_annexure(old, new):
+    pages = trend_pages()
+    pages[9] = pages[9].replace(old, new, 1)
+    with pytest.raises(ValueError):
+        market.industry_trends(pages)

@@ -7,6 +7,7 @@ import { roles, groups } from "./login/roles";
 import market from "./market.json";
 import periods from "./industry-periods.json";
 import Cities from "./cities.jsx";
+import IndustryTrends from "./industry-trends.jsx";
 import "./home.css";
 
 const Workspace = dynamic(() => import("./dashboard"), {
@@ -179,8 +180,8 @@ function Industries({ sector, choose, combined, setCombined }) {
         </div>
         <div className="industryActions">
           <Share path={"/?" + params + "#industries"} />
-          <a className="cityJump" href="#cities">
-            Compare locations ↓
+          <a className="cityJump" href="#trends">
+            Compare all 52 industries ↓
           </a>
         </div>
         <details>
@@ -385,6 +386,7 @@ export default function Home({ connected }) {
         combined={combined}
         setCombined={setCombined}
       />
+      <IndustryTrends source={source} months={months} />
       <Cities source={source} />
       <aside className="careerSignal">
         <div>

@@ -1,4 +1,4 @@
-"""Extract the reviewed November 2026 JobSpeak tables on pages 8, 10 and 11."""
+"""Extract the reviewed November 2026 JobSpeak tables on pages 8–11."""
 import argparse
 from hashlib import sha256
 import json
@@ -9,6 +9,7 @@ from tempfile import NamedTemporaryFile
 OUTPUT = Path(__file__).resolve().parents[1] / "frontend/app/market.json"
 CITY_OUTPUT = OUTPUT.with_name("cities.json")
 PERIOD_OUTPUT = OUTPUT.with_name("industry-periods.json")
+TRENDS_OUTPUT = OUTPUT.with_name("industry-trends.json")
 EDITION = "73aef2d3e29426ea9789eec2428fca03d60bb7a454fa897f27a12f57fbc5cf70"
 CITY_HEADER = ["State", "City", "Oct-Nov'25", "Oct-Nov'26", "Nov'26", "YOY(%)"]
 CITY_NOTE = "*All YoY figures compare Oct-Nov 2026 with Oct-Nov 2025"
@@ -123,6 +124,37 @@ def extract_cities(pages):
     return dict(sorted(result.items()))
 
 
+def industry_trends(pages):
+    """Read the two complete industry tables, excluding both combined columns."""
+    result = {}
+    footer = "Annexure Industry Data " + CITY_NOTE
+    for page, expected in ((8, 28), (9, 24)):
+        text = " ".join(pages[page].split())
+        if not text.startswith(HEADER + " ") or not text.endswith(footer):
+            raise ValueError(f"Unexpected industry table on page {page}")
+        rows = re.findall(r"([^%]+%)", text[len(HEADER):-len(footer)])
+        if len(rows) != expected or "".join(rows).strip() != text[len(HEADER):-len(footer)].strip():
+            raise ValueError(f"Incomplete industry table on page {page}")
+        for row in rows:
+            fields = row.split()
+            label = " ".join(fields[:-16]).replace("Ru bber", "Rubber").replace("M etals", "Metals")
+            label = INDUSTRIES.get(label, label)
+            prior, *months, current, printed = fields[-16:]
+            if (not re.fullmatch(r"[A-Z][A-Za-z &/]+", label) or label in result
+                    or not all(re.fullmatch(r"[1-9][0-9]*", x) for x in months)
+                    or not all(re.fullmatch(r"[1-9][0-9]*(?:\.5)?", x) for x in (prior, current))
+                    or not re.fullmatch(r"[↑↓][0-9]+(?:\.\d)?%", printed)):
+                raise ValueError(f"Invalid industry observation on page {page}")
+            values = list(map(int, months))
+            signed = float(printed[1:-1]) * (1 if printed.startswith("↑") else -1)
+            tolerance = 0.05 if "." in printed else 0.5
+            if (sum(values[-2:]) != 2 * float(current)
+                    or abs(100 * (float(current) / float(prior) - 1) - signed) > tolerance + 1e-9):
+                raise ValueError(f"Industry change does not reconcile for {label}")
+            result[label] = {"page": page, "values": values}
+    return dict(sorted(result.items()))
+
+
 def reviewed_extract(pdf):
     # Parse the same bytes we verified. A new edition requires editorial review.
     if sha256(pdf).hexdigest() != EDITION:
@@ -131,7 +163,9 @@ def reviewed_extract(pdf):
     with pymupdf.open(stream=pdf, filetype="pdf") as doc:
         page = doc[7].get_text()
         cities = extract_cities({p: doc[p-1].get_text() for p in REGIONS})
-        return {OUTPUT: extract(page), CITY_OUTPUT: cities, PERIOD_OUTPUT: industry_periods(page)}
+        trends = industry_trends({8: page, 9: doc[8].get_text()})
+        return {OUTPUT: extract(page), CITY_OUTPUT: cities, PERIOD_OUTPUT: industry_periods(page),
+                TRENDS_OUTPUT: trends}
 
 
 def publish(extracts, check):
@@ -159,7 +193,7 @@ def main():
         count = publish(data, args.check)
     except ValueError as exc:
         raise SystemExit(str(exc)) from None
-    print(f"Verified 104 monthly observations, 8 two-month industry pairs and "
+    print(f"Verified {len(data[TRENDS_OUTPUT]) * 13} monthly observations, 8 two-month industry pairs and "
           f"{len(data[CITY_OUTPUT])} location pairs. Files updated {count}.")
 
 

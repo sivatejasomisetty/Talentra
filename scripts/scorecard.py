@@ -218,6 +218,13 @@ def scorecard(data):
     if len(sectors) != 8 or any(len(row) != 13 or any(type(n) is not int or n <= 0 for n in row)
                                 for row in sectors.values()):
         raise ValueError("Review market coverage before publishing")
+    trends = json.loads((ROOT / "frontend/app/industry-trends.json").read_text(encoding="utf8"))
+    if (len(trends) != 52 or any(sum(row["page"] == p for row in trends.values()) != count
+                                 for p, count in ((8, 28), (9, 24)))
+            or any(len(row["values"]) != 13 or any(type(n) is not int or n <= 0 for n in row["values"])
+                   for row in trends.values())
+            or any(trends.get(k, {}).get("values") != values for k, values in sectors.items())):
+        raise ValueError("Review industry trends and featured monthly observations")
     periods = json.loads((ROOT / "frontend/app/industry-periods.json").read_text(encoding="utf8"))
     if periods.keys() != sectors.keys() or any(
         not pair["prior"] > 0 or pair["current"] != sum(sectors[k][-2:]) / 2
@@ -285,6 +292,8 @@ def scorecard(data):
         archive_evidence(release, archive),
         "",
         "## Public market indicators",
+        "",
+        "The [industry comparison](../frontend/app/industry-trends.json) covers 52 industries and 676 monthly observations from [JobSpeak pages 8 and 9](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Each line shows the percentage change from its own November 2025 index. A shared link preserves both industries and the selected month. The index measures hiring activity and cannot establish application volume or headcount.",
         "",
         "The [homepage extract](../frontend/app/market.json) contains monthly index points from [Naukri JobSpeak, November 2026, page 8](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Compare each industry with itself. The publisher's combined October–November headline has a different denominator.",
         "",

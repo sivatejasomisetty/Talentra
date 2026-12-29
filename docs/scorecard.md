@@ -19,6 +19,8 @@ These are evidence-based working artifacts, not independent jury sign-off.
 
 ## Public market indicators
 
+The [industry comparison](../frontend/app/industry-trends.json) covers 52 industries and 676 monthly observations from [JobSpeak pages 8 and 9](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Each line shows the percentage change from its own November 2025 index. A shared link preserves both industries and the selected month. The index measures hiring activity and cannot establish application volume or headcount.
+
 The [homepage extract](../frontend/app/market.json) contains monthly index points from [Naukri JobSpeak, November 2026, page 8](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Compare each industry with itself. The publisher's combined October–November headline has a different denominator.
 
 The [combined columns](../frontend/app/industry-periods.json) use the published two-month levels for both years. Compare 2026 to 2025 within each window. A change in direction is a reason to inspect the monthly history before making a hiring decision.

@@ -392,7 +392,7 @@
 .checks button[aria-pressed=true]{background:#5146cf;color:white}
 .checks a{margin-left:auto}
 @media(prefers-reduced-motion:no-preference){
-.shell :is(button,.secondary){transition:transform .12s ease-out,background-color .16s,color .16s}
+.shell :is(button,.secondary){transition:transform .12s ease-out}
 .shell button:active:not(:disabled){transform:translateY(2px) scale(.985)}
 .shell .network button:active:not(:disabled){transform:translate(-50%,-50%) scale(.98)}
 .entryForm,.desk{animation:arrive .2s ease-out}

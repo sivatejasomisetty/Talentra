@@ -34,6 +34,20 @@
   text-transform: capitalize;
   color: #5146cf;
 }
+.screening [role="alert"] {
+  border-left: 3px solid #9e3218;
+  padding: 10px 12px;
+  background: #ffe9df;
+  color: #842910;
+}
+.screening [aria-invalid="true"] {
+  outline: 2px solid #9e3218;
+  outline-offset: 5px;
+}
+.screening :is(input, textarea, select):focus-visible {
+  outline: 3px solid #5146cf;
+  outline-offset: 2px;
+}
 .workbench label {
   display: block;
   font-size: 14px;

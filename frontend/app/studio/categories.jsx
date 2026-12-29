@@ -308,7 +308,12 @@ export default function Categories({
               {trend.map((t) => (
                 <button
                   key={t.month}
-                  aria-label={t.month + " · " + fmt(t[metric])}
+                  aria-label={
+                    new Date(t.month + "-01T00:00:00Z").toLocaleDateString(
+                      "en-US",
+                      { month: "short", year: "numeric", timeZone: "UTC" },
+                    ) + " · " + title + " · " + fmt(t[metric])
+                  }
                   title={t.month + " · " + fmt(t[metric])}
                   aria-pressed={period === t.month}
                   onFocus={() => look(t.month)}

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./hiring.css";
 import { PrivatePhone } from "./private-phone";
 import { QueueBreakdown } from "./queue.jsx";
@@ -22,26 +22,63 @@ const issue = (status) =>
   })[status] ||
   "Service unavailable. Refresh to check the latest status before retrying.";
 
-export function Questionnaire({ form }) {
+export function Questionnaire({ form, problem, clearProblem }) {
+  const group = useRef(null);
+  useEffect(() => {
+    if (!problem) return;
+    const inputs = [
+      ...group.current.querySelectorAll("input, select, textarea"),
+    ];
+    const target = problem.question
+      ? inputs.find((input) => input.name === "q-" + problem.question)
+      : inputs[0];
+    (target ?? group.current).focus();
+  }, [problem]);
   return (
-    <fieldset className="screening">
+    <fieldset
+      className="screening"
+      ref={group}
+      tabIndex={-1}
+      aria-describedby={problem ? "screening-problem" : undefined}
+      onChange={(event) => {
+        if (
+          problem &&
+          (!problem.question || event.target.name === "q-" + problem.question)
+        )
+          clearProblem();
+      }}
+    >
       <legend>{form.title}</legend>
+      {problem && (
+        <p role="alert" id="screening-problem">
+          {problem.message}
+        </p>
+      )}
       {form.required && <p>Answer at least one question in this section.</p>}
       {form.questions.map((q) => {
         const name = "q-" + q.id;
+        const invalid =
+          problem?.question === q.id
+            ? { "aria-invalid": true, "aria-describedby": "screening-problem" }
+            : {};
         const prompt = q.prompt + (q.required ? " (required)" : " (optional)");
         if (q.type === "text")
           return (
             <label key={name}>
               {prompt}
-              <textarea name={name} required={q.required} maxLength={3000} />
+              <textarea
+                {...invalid}
+                name={name}
+                required={q.required}
+                maxLength={3000}
+              />
             </label>
           );
         if (q.type === "boolean" || q.type === "single_choice")
           return (
             <label key={name}>
               {prompt}
-              <select name={name} required={q.required}>
+              <select {...invalid} name={name} required={q.required}>
                 <option value="">Choose an answer</option>
                 {q.type === "boolean" ? (
                   <>
@@ -60,7 +97,7 @@ export function Questionnaire({ form }) {
           );
         if (q.type === "multiple_choice")
           return (
-            <fieldset key={name}>
+            <fieldset key={name} {...invalid}>
               <legend>{prompt} · Select all that apply</legend>
               {q.options.map((o) => (
                 <label key={o.id}>
@@ -175,11 +212,14 @@ function responses(forms, data) {
         .filter(Boolean);
       if (!values.length) {
         if (q.required)
-          throw Error(
-            "Answer the required question in " +
-              section.title +
-              " · " +
-              q.prompt,
+          throw Object.assign(
+            Error(
+              "Answer the required question in " +
+                section.title +
+                " · " +
+                q.prompt,
+            ),
+            { section: section.id, question: q.id },
           );
         continue;
       }
@@ -189,7 +229,10 @@ function responses(forms, data) {
       answers.push({ question_id: q.id, ...selection });
     }
     if (section.required && answers.length === before)
-      throw Error("Answer at least one question in " + section.title + ".");
+      throw Object.assign(
+        Error("Answer at least one question in " + section.title + "."),
+        { section: section.id },
+      );
   }
   return answers;
 }
@@ -213,6 +256,7 @@ export default function Hiring({
     [message, notify] = useState(""),
     [saving, save] = useState(false);
   const [focus, filter] = useState("all");
+  const [problem, setProblem] = useState(null);
   const paths = {
     assigned: "/recruiter/jobs",
     jobs: "/jobs",
@@ -295,6 +339,7 @@ export default function Hiring({
     return () => controller.abort();
   }, [path, revision, tenant, user, queueRefresh]);
   function go(name, item = null, start = 0, selected = focus) {
+    setProblem(null);
     filter(name === "queue" ? selected : "all");
     display(null);
     warn("");
@@ -561,7 +606,8 @@ export default function Hiring({
                   if (result.forms?.length)
                     body.answers = responses(result.forms, fields);
                 } catch (err) {
-                  warn(err.message);
+                  if (err.section) setProblem(err);
+                  else warn(err.message);
                   return;
                 }
                 write(
@@ -574,7 +620,12 @@ export default function Hiring({
               }}
             >
               {result.forms?.map((form) => (
-                <Questionnaire key={form.id} form={form} />
+                <Questionnaire
+                  key={form.id}
+                  form={form}
+                  problem={problem?.section === form.id ? problem : null}
+                  clearProblem={() => setProblem(null)}
+                />
               ))}
               <label>
                 Cover note (optional)

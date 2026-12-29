@@ -37,6 +37,8 @@ const origin = "http://127.0.0.1:" + port,
     const p = await b.newPage({ viewport: { width: 390, height: 890 } });
     p.setDefaultTimeout(15000);
     const errors = [];
+    const violations = [];
+    const inspect = await require("./scan-page.cjs")(p, violations);
     let progressionRequests = 0,
       blockHistory = false,
       corruptHistory = false;
@@ -798,6 +800,8 @@ const origin = "http://127.0.0.1:" + port,
     await picker.waitFor();
     assert.equal(await picker.inputValue(), "");
     await picker.selectOption(tenant);
+    await p.getByText("Share workspace access links").waitFor();
+    await inspect("workspace selection");
     await p.getByText("Share workspace access links").click();
     const links = p
       .locator("details")
@@ -875,6 +879,7 @@ const origin = "http://127.0.0.1:" + port,
     await tools.fill("Python\npython");
     await p.getByText("Publish and assign", { exact: true }).click();
     await p.getByText(/has duplicate options/).waitFor();
+    await inspect("posting form validation");
     assert.equal(published, false);
     assert.equal(overviewRequests, beforePublication);
     await tools.fill("PostgreSQL\nPython");
@@ -916,6 +921,7 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByText("Schedule conflict").waitFor();
     await p.getByText("Apply for this shift").click();
     await p.getByLabel("Note to employer").fill("Available");
+    await inspect("gig application");
     await p.getByText("Submit gig application").click();
     await p.getByText(/Application submitted. Check/).waitFor();
     await p.getByText("My applications", { exact: true }).click();
@@ -991,6 +997,7 @@ const origin = "http://127.0.0.1:" + port,
     const buttons = p.getByText("Accept brief", { exact: true });
     await buttons.last().waitFor();
     assert.ok(await buttons.last().isDisabled());
+    await inspect("consultant briefs");
     await buttons.first().click();
     await p
       .locator(".marketplace h3")
@@ -1009,6 +1016,7 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByText("Nila Analytics", { exact: true }).first().waitFor();
     await p.getByText("Review balance difference").waitFor();
     await p.getByText("INR 3,849.23").waitFor();
+    await inspect("billing reconciliation");
     await p.getByText(/10 of 10 seats|10 \/ 10 seats/).waitFor();
     await p.getByText("USD", { exact: true }).click();
     await p.getByText("USD 1,200.01").waitFor();
@@ -1021,6 +1029,7 @@ const origin = "http://127.0.0.1:" + port,
     await login("Platform admin");
     await p.getByText("History can be changed").waitFor();
     await p.getByText("1 of 2 tables need review").waitFor();
+    await inspect("platform checks");
     console.log(
       "Currency separation, balance mismatch, seat usage and runtime warning passed",
     );
@@ -1033,8 +1042,20 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByLabel(/Preferred shift/).selectOption(choiceA);
     await p.getByText("Submit application").click();
     await p.getByText(/Answer the required question in Screening/).waitFor();
+    const skillGroup = p.locator('.screening fieldset[aria-invalid="true"]');
+    await skillGroup.locator("input:focus").waitFor();
+    assert.equal(
+      await skillGroup.getAttribute("aria-describedby"),
+      "screening-problem",
+    );
+    assert.equal(
+      await p.getByLabel(/Your experience/).inputValue(),
+      "Data engineering",
+    );
+    await inspect("screening validation");
     assert.ok(!sent);
     await p.getByRole("checkbox", { name: "PostgreSQL" }).check();
+    assert.equal(await p.locator("#screening-problem").count(), 0);
     await p.getByLabel(/Cover note/).fill("My portfolio");
     await p.getByText("Submit application").click();
     await p.getByText("Application submitted.").waitFor();
@@ -1042,11 +1063,13 @@ const origin = "http://127.0.0.1:" + port,
     assert.ok(sent);
     await p.getByText("My profile", { exact: true }).click();
     await p.getByLabel("Full name").waitFor();
+    await inspect("candidate profile");
     await p.getByText("Save profile", { exact: true }).click();
     await p.getByText("Profile saved.").waitFor();
     await p.getByRole("button", { name: "Private phone", exact: true }).click();
     await p.getByLabel("Number country").selectOption("IN");
     await p.getByLabel("International phone").fill("+14155550100");
+    await inspect("private phone");
     await p.getByText("Save private phone").click();
     await p.getByText(/Use .91 followed/).waitFor();
     assert.equal(phoneWrites, 0);
@@ -1083,6 +1106,7 @@ const origin = "http://127.0.0.1:" + port,
     assert.equal(await direct.getAttribute("aria-pressed"), "false");
     await comparison.getByLabel("Source measure").selectOption("rate");
     await direct.getByText("1.21%").waitFor();
+    await inspect("recruiter sources");
     assert.ok(
       await comparison.evaluate((el) => el.scrollWidth <= el.clientWidth),
     );
@@ -1099,6 +1123,8 @@ const origin = "http://127.0.0.1:" + port,
       "Recruiter scope and timestamp overflow the mobile header",
     );
     await p.setViewportSize({ width: 390, height: 890 });
+    await p.locator("#headline").waitFor();
+    await inspect("recruiter overview");
     assert.equal(
       await p.getByText("Active affiliations", { exact: true }).count(),
       0,
@@ -1155,6 +1181,7 @@ const origin = "http://127.0.0.1:" + port,
         .getByText(answer, { exact: true })
         .waitFor();
     }
+    await inspect("recruiter review");
     await p.getByText("Hide responses").click();
     denied = true;
     await p.getByText("Review responses").click();
@@ -1247,6 +1274,10 @@ const origin = "http://127.0.0.1:" + port,
     await age.getByText(/124 published jobs become 100 open jobs/).click();
     await age.getByText("Over capacity", { exact: true }).waitFor();
     await age.getByText(/Review capacity on 1 posting/).waitFor();
+    await p
+      .getByRole("button", { name: "Jan 2026 · Applications · 120" })
+      .waitFor();
+    await inspect("job demand");
     await p.getByRole("link", { name: "Progression", exact: true }).click();
     await p.getByText("62.5%", { exact: true }).waitFor();
     await p.getByText("Screen to shortlist", { exact: true }).waitFor();
@@ -1405,6 +1436,7 @@ const origin = "http://127.0.0.1:" + port,
     await picker.selectOption(tenant);
     await p.getByRole("link", { name: "Progression", exact: true }).click();
     await p.getByText("62.5%", { exact: true }).waitFor();
+    await inspect("progression");
     blockHistory = true;
     await exportReport.click();
     await p.getByText(/Could not open this workspace/).waitFor();
@@ -1496,6 +1528,7 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByText("Share with university").click();
     await p.getByLabel("University", { exact: true }).selectOption(university);
     await p.getByLabel("Share for").selectOption("30");
+    await inspect("student consent");
     await p.getByText("Share application", { exact: true }).click();
     await p.getByText(/Application shared until/).waitFor();
     await p.getByText("Revoke placement access").click();
@@ -1504,6 +1537,7 @@ const origin = "http://127.0.0.1:" + port,
     assert.equal(shared, false);
     await login("Employer admin", employerLink);
     await p.getByText("Manage gigs and assignments").waitFor();
+    await inspect("employer overview");
     await login("Placement officer", campusLink);
     await p.getByRole("region", { name: "Placement report" }).waitFor();
     await p.getByText("20.0%", { exact: true }).waitFor();
@@ -1512,6 +1546,7 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByText("2 applications · joined").waitFor();
     await p.getByText("Dates and criteria").click();
     await p.getByText(/Maximum active backlogs 0/).waitFor();
+    await inspect("campus report");
     assert.equal(directoryCalls, beforeLinks);
     assert.ok(
       await p.evaluate(
@@ -1616,6 +1651,8 @@ const origin = "http://127.0.0.1:" + port,
     console.log(
       "Scheduled reports, hidden tabs, reordered statuses and revoked access passed",
     );
+    console.log("Workspace accessibility findings", violations);
+    assert.deepEqual(violations, []);
     assert.deepEqual(errors, []);
     console.log(
       "Mock identity, workspace selection, application, stale decision and stage update passed",

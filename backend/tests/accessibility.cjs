@@ -4,8 +4,7 @@ const axe = require("axe-core");
 const assert = require("node:assert/strict");
 const origin = new URL(process.env.TEST_ORIGIN);
 assert.equal(origin.hostname, "127.0.0.1");
-const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-
+const scanner = require("./scan-page.cjs");
 async function run() {
   const browser = await chromium.launch({ channel: "chrome" });
   const failures = [];
@@ -16,30 +15,7 @@ async function run() {
         viewport: { width, height: 900 },
         reducedMotion: "reduce",
       });
-      // Install locally before navigation. No CDN or external audit service.
-      await page.addInitScript({ content: axe.source });
-      async function inspect(name) {
-        const issues = await page.evaluate(async (tags) => {
-          const result = await window.axe.run({
-            runOnly: { type: "tag", values: tags },
-            resultTypes: ["violations"],
-          });
-          return result.violations.map((v) => ({
-            rule: v.id,
-            count: v.nodes.length,
-            example: v.nodes[0].target,
-            reason: v.nodes[0].failureSummary,
-          }));
-        }, tags);
-        for (const issue of issues) failures.push({ name, width, ...issue });
-        if (
-          await page.evaluate(
-            () => document.documentElement.scrollWidth > innerWidth,
-          )
-        )
-          failures.push({ name, width, rule: "horizontal page overflow" });
-        checks++;
-      }
+      const inspect = await scanner(page, failures);
       for (const path of [
         "/",
         "/simulation",
@@ -54,6 +30,7 @@ async function run() {
         });
         assert.equal(response.status(), 200);
         await inspect(path);
+        checks++;
         if (path === "/") {
           const months = page.locator(".marketBars button");
           assert.equal(await months.count(), 13);
@@ -90,6 +67,7 @@ async function run() {
         await page.keyboard.press("Enter");
         await page.locator(".desk h1").waitFor();
         await inspect(role);
+        checks++;
         await page
           .getByRole("button", { name: "Sign out", exact: true })
           .press("Enter");

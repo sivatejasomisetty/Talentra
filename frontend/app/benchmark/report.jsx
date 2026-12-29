@@ -1,6 +1,7 @@
 "use client";
 import { scenario } from "./scenario.mjs";
 import ReportHeader from "../report-header";
+import MonthlyOutcomes from "../monthly-outcomes.jsx";
 import snapshot from "./results.json";
 import { Mix, Share } from "../visuals";
 import { useState, useEffect } from "react";
@@ -63,8 +64,10 @@ function Report({ data }) {
     [status, stage] = useState("");
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const span = Number(params.get("days"));
-    if ([30, 90].includes(span)) period(span);
+    const requested = Number(params.get("days"));
+    const span = [30, 90].includes(requested) ? requested : 0;
+    if (span) period(span);
+    const firstDay = span ? dateKey(Date.parse(dateKey(data.at)) - (span - 1) * day) : "";
     for (const [name, index, apply] of [
       ["source", 1, channel],
       ["status", 2, stage],
@@ -76,7 +79,7 @@ function Report({ data }) {
     if (
       key &&
       /^\d{4}-\d{2}$/.test(key) &&
-      data.cells.some((r) => r[0].startsWith(key))
+      data.cells.some((r) => r[0] >= firstDay && r[0].startsWith(key))
     )
       focus(key);
   }, [data]);
@@ -131,7 +134,7 @@ function Report({ data }) {
   return (
     <>
       <div className="dataset">
-        <span>{data.simulated ? "Illustrative hiring data · 12 months" : "Measured PostgreSQL load test · uniform seed"}</span>
+        <span>{data.simulated ? "Illustrative hiring data · 365 days" : "Measured PostgreSQL load test · uniform seed"}</span>
         <a href={data.simulated ? "/benchmark" : "/simulation"}>{data.simulated ? "View database benchmark →" : "Explore hiring simulation →"}</a>
       </div>
       <div className="tools">
@@ -205,6 +208,18 @@ function Report({ data }) {
           </div>
         </div>
       </section>
+      {data.simulated && (
+        <MonthlyOutcomes
+          rows={bySource.map(([date, , state, value]) => ({
+            month: date.slice(0, 7), value, joined: state === "joined" ? value : 0,
+          }))}
+          snapshot={data.at}
+          span={cutoff}
+          source={(source || "All sources") + " · All statuses"}
+          selected={month}
+          onSelect={focus}
+        />
+      )}
       {data.simulated ? (
         <section className="flow">
           <h2>How far applications progressed</h2>

@@ -2,6 +2,12 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Hiring activity · 29 December
+
+- [x] Reuse the permitted application set for job rankings and chart totals. Check five inline scopes and verify that an assignment-only request skips affiliations.
+- [x] Test the [monthly joined share](backend_integration.md#hiring-overview-and-monthly-activity) for mixed job families, missing months, source selection and UTC month boundaries.
+- [ ] Performance owner to measure sparse and dense assignments under the approved application role. Compare temporary disk use and latency against `7a4a4cc` and keep the Q05 owner benchmark separate.
+
 ## Market analysis · 29 December
 
 - [x] Verify the published monthly and combined industry windows against the November JobSpeak report. Check both windows on the homepage and in the [scorecard](scorecard.md#public-market-indicators).

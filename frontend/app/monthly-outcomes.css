@@ -1,0 +1,146 @@
+.outcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 5%;
+  padding: 36px 0;
+  border-block: 1px solid #bdbab0;
+  margin: 22px 0;
+  font-variant-numeric: tabular-nums;
+}
+.outcome .outcomeRate {
+  display: block;
+  font: 500 clamp(48px, 5.5vw, 86px)/1.18 Arial;
+  letter-spacing: -0.065em;
+  margin: 10px 0;
+}
+.outcomeReadout p {
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 5px 0 12px;
+}
+.outcome .outcomeKey {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.outcomeKey span:last-child {
+  color: #973915;
+}
+.outcome .outcomePicker {
+  display: none;
+}
+.outcomePlot {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  margin: 26px 0 49px;
+}
+.outcomeScale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #595750;
+  font: 12px monospace;
+}
+.outcomeGraph {
+  display: flex;
+  position: relative;
+  height: 184px;
+  border-block: 1px solid #bab6a9;
+  background: linear-gradient(#d9d7ce 1px, transparent 1px) 0 0 /100% 25%;
+}
+.outcomeGraph svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 1;
+}
+.outcomeGraph button {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  color: inherit;
+  border-radius: 0;
+}
+.outcomeGraph button.partial {
+  background: repeating-linear-gradient(
+    -45deg,
+    #28232a0d 0 1px,
+    transparent 1px 6px
+  );
+}
+.outcomeGraph button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background-color: #5245cf18;
+}
+.outcomeGraph button:focus-visible {
+  outline: 2px solid #262020;
+}
+.outcomeGraph button i {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  background: #5146cf;
+  border-radius: 100%;
+  z-index: 2;
+}
+.outcomeGraph button:is(:hover, :focus-visible, [aria-pressed="true"]) i {
+  box-shadow:
+    0 0 0 3px #faf8f1,
+    0 0 0 5px #5146cf;
+}
+.outcomeTick {
+  position: absolute;
+  top: calc(100% + 13px);
+  left: 50%;
+  transform: translateX(-50%);
+  font: 12px monospace;
+}
+.outcomeTick small {
+  display: block;
+  font-size: 11px;
+}
+@media (max-width: 850px) {
+  .outcome {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    padding: 24px 0;
+  }
+  .outcomeGraph {
+    height: 150px;
+  }
+}
+@media (max-width: 540px) {
+  .outcome .outcomeReset {
+    display: none;
+  }
+  .outcome .outcomePicker {
+    display: block;
+    border: 1px solid #b7b4a8;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    padding: 10px;
+    border-radius: 4px;
+    width: 100%;
+  }
+  .outcomeGraph:has(button:nth-of-type(8)) .outcomeTick[data-even="false"] {
+    visibility: hidden;
+  }
+  .outcomePlot {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+  .outcomeTick {
+    font-size: 11px;
+  }
+}

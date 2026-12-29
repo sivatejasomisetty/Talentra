@@ -134,6 +134,20 @@ Request `GET /api/v1/analytics/overview?role=recruiter` or `GET /api/v1/analytic
 
 If a pipeline disappears or a recruiter request returns 401 or 403, discard the job queue, analytics and workspace choices. A persisted browser history restore returns to sign-in. A loaded snapshot can remain visible until another access check or expiry. Revocation does not retract files already downloaded. Repeat the checks with a multi-role account in two staging sessions before sign-off.
 
+## Hiring overview and monthly activity
+
+The staff overview runs in the existing read-only, repeatable-read request transaction. After the role check, a single statement selects visible jobs and their visible applications. Each posting is counted once, including jobs with zero visible applications. The same counts feed open job age, current capacity and the top ten list. The statement also groups visible events by application before calculating missing history and the median time to first join. Events before submission or after the snapshot are excluded. Only the aggregate results leave PostgreSQL.
+
+At revision `7a4a4cc` the overview handler issued 14 statements for a recruiter and 16 for an administrator, including the role query and excluding authentication and context setup. It now issues two and three respectively. The third query counts permitted active affiliations and their creation months. A recruiter request never executes it. Materialized rows are local to one SQL statement. No report cache survives a change of workspace or assignment.
+
+In **Activity**, select a submission month to see how many applications are currently marked joined. The percentage divides joined applications by all submissions in that UTC month. The overall line divides summed counts across the displayed months. A gap means no submissions, while a zero means submissions exist with no current joins. Recent cohorts have less follow-up. The chart does not measure unique hires or the month of the joining event. The public simulation uses the same arithmetic on generated data and keeps the denominator across all statuses when a status is selected.
+
+### Verification and performance
+
+Run `node backend/tests/open-jobs-sql.cjs` with backend dependencies installed. The test executes PostgreSQL queries on read-only inline fixtures. It substitutes assignment and role flags for policy functions. Check the chart with `node --test frontend/monthly-outcomes.test.mjs`. Run `python scripts/verify_release.py` for both website modes.
+
+Before sign-off, measure the same approved tenant and role on both API revisions with ingestion idle. Compare every aggregate at the same cutoff, including empty jobs, revoked assignments, and roles with sparse and dense assignments. Inspect temporary blocks for the materialized application set and history grouping. Capture response time and execution plans under the restricted runtime role. The reduction in statement count cannot establish latency or close the separate [Q05 experiment](gate_review.md#recruiter-job-counts).
+
 ## Open job age
 
 Signed-in recruiters and employer or tenant administrators open **Demand**. The existing `GET /api/v1/analytics/overview` includes `open_job_age` alongside the all-time metrics. It uses the overview cutoff, tenant and job assignments. The response contains counts only. A placement-only role lacks this measure. An older API or a null field displays an unavailable message.

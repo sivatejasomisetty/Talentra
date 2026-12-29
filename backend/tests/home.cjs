@@ -228,14 +228,53 @@ async function run() {
     if (!privateSite) {
       await page.locator('a[href="/simulation"]').first().click();
       await page.getByText("Hiring simulation", { exact: true }).waitFor();
+      const trend = page.getByRole("region", {
+        name: "Joined share by submission month",
+      });
+      const months = trend.locator(".outcomeGraph button");
+      await months.first().waitFor();
+      const count = await months.count();
+      assert.ok(count >= 12 && count <= 13);
+      const rate = trend.locator(".outcomeRate");
+      const totalShare = await rate.innerText();
+      assert.ok(
+        (await page.getByTestId("joined-rate").innerText()).startsWith(
+          totalShare,
+        ),
+      );
+      await months.nth(2).focus();
+      await page.keyboard.press("Enter");
+      assert.equal(await months.nth(2).getAttribute("aria-pressed"), "true");
+      assert.ok(
+        (await page.getByTestId("joined-rate").innerText()).startsWith(
+          await rate.innerText(),
+        ),
+      );
+      if (page.viewportSize().width <= 540)
+        await trend.getByLabel("Inspect submission month").selectOption("");
+      else await trend.getByRole("button", { name: "Show all months" }).click();
+      assert.equal(await rate.innerText(), totalShare);
       await page.getByText("View database benchmark", { exact: false }).click();
       await page.getByText("Synthetic benchmark", { exact: true }).waitFor();
-      await page.goto(origin + "/?days=30&unknown=ignore");
-      await page.waitForURL(origin + "/simulation?days=30");
+      await page.goto(origin + "/?days=30&unknown=ignore&month=2026-01");
+      await page.waitForURL(origin + "/simulation?days=30&month=2026-01");
       await page.waitForFunction(
         () =>
           document.querySelector('[aria-label="Submission dates"]')?.value ===
           "30",
+      );
+      assert.ok((await months.count()) <= 3);
+      await trend.getByText("All months shown").waitFor();
+      assert.ok(
+        (await page.getByTestId("joined-rate").innerText()).startsWith(
+          await rate.innerText(),
+        ),
+      );
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        ),
+        false,
       );
     }
     assert.deepEqual(unexpected, []);

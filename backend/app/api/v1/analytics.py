@@ -1,4 +1,3 @@
-from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -97,10 +96,6 @@ class AnalyticsOverview(BaseModel):
     top_skills_in_demand: list[ChartPoint]
     top_jobs_by_applications: list[TopJob]
     data_quality: AnalyticsDataQuality
-
-
-def _chart_rows(rows: Sequence[Mapping[str, object]]) -> list[dict[str, str | int]]:
-    return [{"label": str(row["label"]), "value": int(row["value"] or 0)} for row in rows]
 
 
 # The UI requests one role per report. Never fall back to another grant
@@ -256,42 +251,102 @@ def progression(
     }
 
 
-TOP_JOBS = text("""
-    SELECT j.public_id AS reference, j.title, j.positions_available AS positions,
-           coalesce(nullif(btrim(j.city_name), ''), 'Location not specified') AS city,
-           split_part(j.job_status_key, '.', 2) AS status,
-           count(a.id) AS applications,
-           count(a.id) FILTER (
-               WHERE a.application_status_key = 'application_status.joined'
-           ) AS joined
-    FROM recruitment.job_requirement j
-    LEFT JOIN recruitment.application a
-      ON a.job_requirement_id = j.id AND a.tenant_id = j.tenant_id AND a.submitted_at <= now()
-    WHERE j.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
-    GROUP BY j.id, j.public_id, j.positions_available, j.title, j.city_name, j.job_status_key
-    ORDER BY applications DESC, j.title, j.public_id
-    LIMIT 10
-""")
-
-
-# Use the same scoped applications for totals and capacity. Counting a join
-# against a job and counting interest since its last publication are distinct.
-OVERVIEW_TOTALS = text("""
-    WITH visible_jobs AS (
-        SELECT j.id, j.job_status_key, j.published_at, j.application_deadline, j.positions_available
+# One restricted cohort feeds all hiring metrics. RLS still applies to each
+# underlying table. Materialization is scoped to this statement and session.
+OVERVIEW = text("""
+    WITH visible_jobs AS MATERIALIZED (
+        SELECT j.id, j.tenant_id, j.public_id, j.title, j.job_status_key, j.published_at,
+               j.application_deadline, j.positions_available, j.employment_type_key,
+               j.job_category_key,
+               coalesce(nullif(btrim(j.city_name), ''), 'Location not specified') AS city,
+               CASE
+                 WHEN j.title ~* '(^|[^a-z])(hardware|firmware|embedded|electronics|pcb|vlsi|fpga)([^a-z]|$)' THEN 'Hardware'
+                 WHEN j.title ~* '(^|[^a-z])(data|ai|ml|machine learning|analytics)([^a-z]|$)' THEN 'Data & AI'
+                 WHEN j.title ~* '(^|[^a-z])(software|developer|backend|frontend|full[ -]?stack|devops|sde|programmer)([^a-z]|$)' THEN 'Software'
+                 WHEN j.title ~* '(^|[^a-z])(designer|ux|ui)([^a-z]|$)' THEN 'Design'
+                 WHEN j.title ~* '(^|[^a-z])(finance|financial|accountant|audit)([^a-z]|$)' THEN 'Finance'
+                 WHEN j.title ~* '(^|[^a-z])(sales|business development)([^a-z]|$)' THEN 'Sales'
+                 WHEN j.title ~* '(^|[^a-z])(operations|logistics|supply chain)([^a-z]|$)' THEN 'Operations'
+                 ELSE 'Unclassified'
+               END AS family
         FROM recruitment.job_requirement j
         WHERE j.tenant_id = :tenant_id AND j.deleted_at IS NULL
           AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
-    ), visible_applications AS (
-        SELECT a.candidate_profile_id, a.job_requirement_id, a.submitted_at,
-               a.application_status_key = 'application_status.joined' AS joined
+    ), visible_applications AS MATERIALIZED (
+        SELECT a.id, a.candidate_profile_id, a.job_requirement_id, a.submitted_at,
+               split_part(a.application_status_key, '.', 2) AS status,
+               split_part(a.application_source_key, '.', 2) AS source,
+               a.application_status_key = 'application_status.joined' AS joined,
+               a.submitted_at >= now() - interval '720 hours' AS recent,
+               a.application_status_key = 'application_status.applied'
+                   AND a.submitted_at < now() - interval '168 hours' AS aged
         FROM recruitment.application a
-        JOIN visible_jobs j ON j.id = a.job_requirement_id
+        JOIN visible_jobs j ON (j.id, j.tenant_id) = (a.job_requirement_id, a.tenant_id)
         WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now()
     ), per_job AS (
-        SELECT job_requirement_id, count(*) FILTER (WHERE joined) AS taken,
+        SELECT job_requirement_id, count(*) AS applications, count(*) FILTER (WHERE joined) AS taken,
                max(submitted_at) AS latest
         FROM visible_applications GROUP BY job_requirement_id
+    ), top_jobs AS (
+        SELECT j.public_id AS reference, j.title, j.positions_available AS positions, j.city,
+               split_part(j.job_status_key, '.', 2) AS status,
+               coalesce(p.applications, 0) AS applications, coalesce(p.taken, 0) AS joined
+        FROM visible_jobs j LEFT JOIN per_job p ON p.job_requirement_id = j.id
+        ORDER BY applications DESC, j.title, j.public_id LIMIT 10
+    ), history AS (
+        SELECT a.id, min(e.changed_at - a.submitted_at)
+               FILTER (WHERE e.new_status_key = 'application_status.joined') AS time_to_join
+        FROM visible_applications a
+        JOIN recruitment.application_status_event e
+          ON e.application_id = a.id AND e.changed_at BETWEEN a.submitted_at AND now()
+        GROUP BY a.id
+    ), timing AS (
+        SELECT count(*) AS with_history,
+               percentile_cont(0.5) WITHIN GROUP (
+                   ORDER BY extract(epoch FROM time_to_join) / 86400.0
+               ) AS median_days
+        FROM history
+    ), status_counts AS (
+        SELECT status AS label, count(*) AS value FROM visible_applications GROUP BY status
+    ), source_counts AS (
+        SELECT initcap(replace(source, '_', ' ')) AS label, count(*) AS value,
+               count(*) FILTER (WHERE joined) AS joined,
+               count(*) FILTER (WHERE aged) AS aged_applied,
+               count(*) FILTER (WHERE recent) AS recent,
+               count(*) FILTER (WHERE recent AND joined) AS recent_joined,
+               count(*) FILTER (WHERE recent AND aged) AS recent_aged_applied
+        FROM visible_applications GROUP BY source
+    ), families AS (
+        SELECT date_trunc('month', a.submitted_at AT TIME ZONE 'UTC') AS month_start,
+               j.family AS label, count(*) AS value, count(*) FILTER (WHERE a.joined) AS joined
+        FROM visible_applications a JOIN visible_jobs j ON j.id = a.job_requirement_id
+        GROUP BY 1, 2
+    ), months AS (
+        SELECT month_start, sum(value) AS value FROM families
+        WHERE month_start >= date_trunc('month', now() AT TIME ZONE 'UTC') - interval '11 months'
+        GROUP BY month_start
+    ), job_status AS (
+        SELECT split_part(job_status_key, '.', 2) AS label, count(*) AS value
+        FROM visible_jobs GROUP BY job_status_key
+    ), published_jobs AS (
+        SELECT id, city, employment_type_key, job_category_key, positions_available,
+               published_at, application_deadline
+        FROM visible_jobs WHERE job_status_key = 'job_status.published'
+    ), employment AS (
+        SELECT initcap(replace(split_part(employment_type_key, '.', 2), '_', ' ')) AS label,
+               count(*) AS value FROM published_jobs GROUP BY employment_type_key
+    ), categories AS (
+        SELECT initcap(replace(split_part(job_category_key, '.', 2), '_', ' ')) AS label,
+               count(*) AS value FROM published_jobs GROUP BY job_category_key
+    ), cities AS (
+        SELECT city AS label, count(*) AS value FROM published_jobs GROUP BY city
+        ORDER BY value DESC, label LIMIT 10
+    ), skills AS (
+        SELECT s.canonical_name AS label, count(DISTINCT j.id) AS value
+        FROM published_jobs j JOIN recruitment.job_skill js ON js.job_requirement_id = j.id
+        JOIN master.skill s ON s.id = js.skill_id
+        WHERE js.is_required GROUP BY s.canonical_name
+        ORDER BY value DESC, label LIMIT 10
     ), published AS (
         SELECT CASE
                  WHEN j.published_at IS NULL THEN 'missing_date'
@@ -308,8 +363,7 @@ OVERVIEW_TOTALS = text("""
                  ELSE 0
                END AS bucket,
                p.latest IS NULL OR p.latest < j.published_at AS quiet
-        FROM visible_jobs j LEFT JOIN per_job p ON p.job_requirement_id = j.id
-        WHERE j.job_status_key = 'job_status.published'
+        FROM published_jobs j LEFT JOIN per_job p ON p.job_requirement_id = j.id
     ), bands AS (
         SELECT d.start_day, count(p.bucket) AS jobs,
                count(*) FILTER (WHERE quiet) AS without_applications
@@ -323,7 +377,24 @@ OVERVIEW_TOTALS = text("""
            count(DISTINCT candidate_profile_id) AS unique_applicants,
            count(DISTINCT candidate_profile_id) FILTER (WHERE joined) AS unique_joined_applicants,
            count(*) FILTER (WHERE joined) AS joined,
-           count(*) FILTER (WHERE submitted_at >= now() - interval '720 hours') AS applications_last_30_days,
+           count(*) FILTER (WHERE recent) AS applications_last_30_days,
+           (SELECT median_days FROM timing) AS median_days_to_join,
+           count(*) - (SELECT with_history FROM timing) AS missing_history,
+           (SELECT json_agg(s ORDER BY value DESC, label) FROM status_counts s) AS applications_by_status,
+           (SELECT json_agg(s ORDER BY value DESC, label) FROM source_counts s) AS applications_by_source,
+           (SELECT json_agg(json_build_object(
+               'label', to_char(month_start, 'Mon YYYY'), 'value', value
+           ) ORDER BY month_start) FROM months) AS applications_by_month,
+           (SELECT json_agg(json_build_object(
+               'month', to_char(month_start, 'YYYY-MM'), 'label', label, 'value', value, 'joined', joined
+           ) ORDER BY month_start, label) FROM families) AS category_months,
+           (SELECT json_agg(s ORDER BY value DESC, label) FROM job_status s) AS jobs_by_status,
+           (SELECT json_agg(s ORDER BY value DESC, label) FROM employment s) AS jobs_by_employment_type,
+           (SELECT json_agg(s ORDER BY value DESC, label) FROM categories s) AS jobs_by_category,
+           (SELECT json_agg(s ORDER BY value DESC, label) FROM cities s) AS jobs_by_city,
+           (SELECT json_agg(s ORDER BY value DESC, label) FROM skills s) AS top_skills_in_demand,
+           (SELECT json_agg(s ORDER BY applications DESC, title, reference) FROM top_jobs s)
+               AS top_jobs_by_applications,
            CASE WHEN :assigned_only OR security.has_tenant_role(:tenant_id, 'tenant_admin')
                   OR security.has_tenant_role(:tenant_id, 'employer_admin')
            THEN (SELECT json_build_object(
@@ -338,6 +409,32 @@ OVERVIEW_TOTALS = text("""
 """)
 
 
+# A recruiter reporting under an assignment must never query tenant-wide affiliations.
+AFFILIATIONS = text("""
+    WITH active AS (
+        SELECT candidate_profile_id, created_at
+        FROM profile.candidate_tenant_affiliation
+        WHERE tenant_id = :tenant_id
+          AND affiliation_status_key = 'affiliation_status.active' AND created_at <= now()
+          AND (start_date IS NULL OR start_date <= CURRENT_DATE)
+          AND (end_date IS NULL OR end_date >= CURRENT_DATE)
+          AND NOT security.is_blocked_from_candidate(candidate_profile_id)
+    ), months AS (
+        SELECT date_trunc('month', created_at AT TIME ZONE 'UTC') AS month_start,
+               count(DISTINCT candidate_profile_id) AS value
+        FROM active
+        WHERE created_at >= (date_trunc('month', now() AT TIME ZONE 'UTC') - interval '11 months')
+                            AT TIME ZONE 'UTC'
+        GROUP BY 1
+    )
+    SELECT count(DISTINCT candidate_profile_id) AS registered_candidates,
+           (SELECT json_agg(json_build_object(
+               'label', to_char(month_start, 'Mon YYYY'), 'value', value
+           ) ORDER BY month_start) FROM months) AS registrations_by_month
+    FROM active
+""")
+
+
 @router.get("/overview", response_model=AnalyticsOverview)
 def get_analytics_overview(
     session: Session = STAFF_SESSION,
@@ -348,291 +445,30 @@ def get_analytics_overview(
     tenant_id, granted = _analytics_scope(session, principal, requested_tenant_id, role)
     assigned_only = granted == "recruiter"
     params = {"tenant_id": tenant_id, "assigned_only": assigned_only}
-    metrics_row = session.execute(OVERVIEW_TOTALS, params).mappings().one()
-    metrics = {key: int(value or 0) for key, value in metrics_row.items()
-               if key not in ("snapshot_at", "open_job_age")}
-
-    # Affiliations are tenant-wide and cannot be attributed to assigned jobs.
-    metrics["registered_candidates"] = None if assigned_only else int(
-        session.execute(
-            text(
-                """
-                SELECT count(DISTINCT candidate_profile_id)
-                FROM profile.candidate_tenant_affiliation
-                WHERE tenant_id = :tenant_id
-                  AND affiliation_status_key = 'affiliation_status.active' AND created_at <= now()
-                  AND (start_date IS NULL OR start_date <= CURRENT_DATE)
-                  AND (end_date IS NULL OR end_date >= CURRENT_DATE)
-                  AND NOT security.is_blocked_from_candidate(candidate_profile_id)
-                """
-            ),
-            params,
-        ).scalar_one()
-        or 0
+    row = session.execute(OVERVIEW, params).mappings().one()
+    affiliations = None if assigned_only else session.execute(
+        AFFILIATIONS, {"tenant_id": tenant_id}
+    ).mappings().one()
+    metrics = {key: row[key] for key in (
+        "total_jobs", "published_jobs", "applications", "unique_applicants",
+        "unique_joined_applicants", "joined", "applications_last_30_days", "median_days_to_join",
+    )}
+    metrics["registered_candidates"] = affiliations["registered_candidates"] if affiliations else None
+    metrics["applications_per_job"] = (
+        round(metrics["applications"] / metrics["total_jobs"], 2) if metrics["total_jobs"] else 0
     )
-    metrics["applications_per_job"] = round(
-        metrics["applications"] / metrics["total_jobs"], 2
-    ) if metrics["total_jobs"] else 0
-    median_days_to_join = session.execute(
-        text(
-            """
-            SELECT percentile_cont(0.5) WITHIN GROUP (
-                       ORDER BY extract(epoch FROM joined.joined_at - joined.submitted_at) / 86400.0
-                   ) AS median_days
-            FROM (
-                SELECT a.id, a.submitted_at, min(e.changed_at) AS joined_at
-                FROM recruitment.application a
-                JOIN recruitment.job_requirement j
-                  ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-                JOIN recruitment.application_status_event e
-                  ON e.application_id = a.id
-                 AND e.new_status_key = 'application_status.joined'
-                 AND e.changed_at BETWEEN a.submitted_at AND now()
-                WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now() AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
-                  AND j.deleted_at IS NULL
-                GROUP BY a.id, a.submitted_at
-            ) AS joined
-            """
-        ),
-        params,
-    ).scalar_one()
-    metrics["median_days_to_join"] = (
-        float(median_days_to_join) if median_days_to_join is not None else None
-    )
-
-    status_rows = session.execute(
-        text(
-            """
-            SELECT split_part(a.application_status_key, '.', 2) AS label, count(*) AS value
-            FROM recruitment.application a
-            JOIN recruitment.job_requirement j
-              ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now() AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
-            GROUP BY a.application_status_key
-            ORDER BY value DESC, label
-            """
-        ),
-        params,
-    ).mappings().all()
-    applications_by_month = session.execute(
-        text(
-            """
-            SELECT to_char(date_trunc('month', a.submitted_at AT TIME ZONE 'UTC'), 'Mon YYYY') AS label,
-                   count(*) AS value,
-                   date_trunc('month', a.submitted_at AT TIME ZONE 'UTC') AS month_sort
-            FROM recruitment.application a
-            JOIN recruitment.job_requirement j
-              ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now() AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
-              AND j.deleted_at IS NULL
-              AND a.submitted_at >= (date_trunc('month', now() AT TIME ZONE 'UTC') - interval '11 months') AT TIME ZONE 'UTC'
-            GROUP BY date_trunc('month', a.submitted_at AT TIME ZONE 'UTC')
-            ORDER BY month_sort
-            """
-        ),
-        params,
-    ).mappings().all()
-    registrations_by_month = [] if assigned_only else session.execute(
-        text(
-            """
-            SELECT to_char(date_trunc('month', created_at AT TIME ZONE 'UTC'), 'Mon YYYY') AS label,
-                   count(DISTINCT candidate_profile_id) AS value,
-                   date_trunc('month', created_at AT TIME ZONE 'UTC') AS month_sort
-            FROM profile.candidate_tenant_affiliation
-            WHERE tenant_id = :tenant_id
-              AND affiliation_status_key = 'affiliation_status.active' AND created_at <= now()
-              AND (start_date IS NULL OR start_date <= CURRENT_DATE)
-              AND (end_date IS NULL OR end_date >= CURRENT_DATE)
-              AND NOT security.is_blocked_from_candidate(candidate_profile_id)
-              AND created_at >= (date_trunc('month', now() AT TIME ZONE 'UTC') - interval '11 months') AT TIME ZONE 'UTC'
-            GROUP BY date_trunc('month', created_at AT TIME ZONE 'UTC')
-            ORDER BY month_sort
-            """
-        ),
-        params,
-    ).mappings().all()
-    employment_rows = session.execute(
-        text(
-            """
-            SELECT initcap(replace(split_part(employment_type_key, '.', 2), '_', ' ')) AS label,
-                   count(*) AS value
-            FROM recruitment.job_requirement
-            WHERE tenant_id = :tenant_id
-              AND (NOT :assigned_only OR security.is_assigned_job_member(id, tenant_id))
-              AND job_status_key = 'job_status.published'
-              AND deleted_at IS NULL
-            GROUP BY employment_type_key
-            ORDER BY value DESC, label
-            """
-        ),
-        params,
-    ).mappings().all()
-    job_status_rows = session.execute(
-        text(
-            """
-            SELECT split_part(job_status_key, '.', 2) AS label, count(*) AS value
-            FROM recruitment.job_requirement
-            WHERE tenant_id = :tenant_id
-              AND (NOT :assigned_only OR security.is_assigned_job_member(id, tenant_id)) AND deleted_at IS NULL
-            GROUP BY job_status_key
-            ORDER BY value DESC, label
-            """
-        ),
-        params,
-    ).mappings().all()
-    city_rows = session.execute(
-        text(
-            """
-            SELECT coalesce(nullif(btrim(city_name), ''), 'Location not specified') AS label,
-                   count(*) AS value
-            FROM recruitment.job_requirement
-            WHERE tenant_id = :tenant_id
-              AND (NOT :assigned_only OR security.is_assigned_job_member(id, tenant_id))
-              AND job_status_key = 'job_status.published'
-              AND deleted_at IS NULL
-            GROUP BY coalesce(nullif(btrim(city_name), ''), 'Location not specified')
-            ORDER BY value DESC, label
-            LIMIT 10
-            """
-        ),
-        params,
-    ).mappings().all()
-    category_months = session.execute(
-        text("""
-            WITH classified AS MATERIALIZED (
-                SELECT j.id, j.tenant_id,
-                       CASE
-                         WHEN j.title ~* '(^|[^a-z])(hardware|firmware|embedded|electronics|pcb|vlsi|fpga)([^a-z]|$)' THEN 'Hardware'
-                         WHEN j.title ~* '(^|[^a-z])(data|ai|ml|machine learning|analytics)([^a-z]|$)' THEN 'Data & AI'
-                         WHEN j.title ~* '(^|[^a-z])(software|developer|backend|frontend|full[ -]?stack|devops|sde|programmer)([^a-z]|$)' THEN 'Software'
-                         WHEN j.title ~* '(^|[^a-z])(designer|ux|ui)([^a-z]|$)' THEN 'Design'
-                         WHEN j.title ~* '(^|[^a-z])(finance|financial|accountant|audit)([^a-z]|$)' THEN 'Finance'
-                         WHEN j.title ~* '(^|[^a-z])(sales|business development)([^a-z]|$)' THEN 'Sales'
-                         WHEN j.title ~* '(^|[^a-z])(operations|logistics|supply chain)([^a-z]|$)' THEN 'Operations'
-                         ELSE 'Unclassified'
-                       END AS label
-                FROM recruitment.job_requirement j
-                WHERE j.tenant_id = :tenant_id AND j.deleted_at IS NULL
-                  AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
-            )
-            SELECT to_char(a.submitted_at AT TIME ZONE 'UTC', 'YYYY-MM') AS month,
-                   j.label, count(*) AS value,
-                   count(*) FILTER (WHERE a.application_status_key = 'application_status.joined') AS joined
-            FROM recruitment.application a
-            JOIN classified j ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now()
-            GROUP BY 1, 2 ORDER BY 1, 2
-        """), params,
-    ).mappings().all()
-    category_rows = session.execute(
-        text(
-            """
-            SELECT initcap(replace(split_part(job_category_key, '.', 2), '_', ' ')) AS label,
-                   count(*) AS value
-            FROM recruitment.job_requirement
-            WHERE tenant_id = :tenant_id
-              AND (NOT :assigned_only OR security.is_assigned_job_member(id, tenant_id))
-              AND job_status_key = 'job_status.published'
-              AND deleted_at IS NULL
-            GROUP BY job_category_key
-            ORDER BY value DESC, label
-            """
-        ),
-        params,
-    ).mappings().all()
-    source_rows = session.execute(
-        text(
-            """
-            SELECT initcap(replace(split_part(a.application_source_key, '.', 2), '_', ' ')) AS label,
-                   count(*) AS value,
-                   count(*) FILTER (WHERE a.application_status_key = 'application_status.joined') AS joined,
-                   count(*) FILTER (WHERE a.application_status_key = 'application_status.applied'
-                       AND a.submitted_at < now() - interval '168 hours') AS aged_applied,
-                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '720 hours') AS recent,
-                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '720 hours'
-                       AND a.application_status_key = 'application_status.joined') AS recent_joined,
-                   count(*) FILTER (WHERE a.submitted_at >= now() - interval '720 hours'
-                       AND a.application_status_key = 'application_status.applied'
-                       AND a.submitted_at < now() - interval '168 hours') AS recent_aged_applied
-            FROM recruitment.application a
-            JOIN recruitment.job_requirement j
-              ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now() AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
-            GROUP BY a.application_source_key
-            ORDER BY value DESC, label
-            """
-        ),
-        params,
-    ).mappings().all()
-    top_job_rows = session.execute(TOP_JOBS, params).mappings().all()
-    skill_rows = session.execute(
-        text(
-            """
-            SELECT s.canonical_name AS label, count(DISTINCT j.id) AS value
-            FROM recruitment.job_requirement j
-            JOIN recruitment.job_skill js ON js.job_requirement_id = j.id
-            JOIN master.skill s ON s.id = js.skill_id
-            WHERE j.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
-              AND j.job_status_key = 'job_status.published'
-              AND j.deleted_at IS NULL
-              AND js.is_required
-            GROUP BY s.canonical_name
-            ORDER BY value DESC, label
-            LIMIT 10
-            """
-        ),
-        params,
-    ).mappings().all()
-    missing_history = session.execute(
-        text(
-            """
-            SELECT count(*)
-            FROM recruitment.application a
-            JOIN recruitment.job_requirement j
-              ON j.id = a.job_requirement_id AND j.tenant_id = a.tenant_id
-            WHERE a.tenant_id = :tenant_id AND a.submitted_at <= now() AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id))
-              AND j.deleted_at IS NULL
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM recruitment.application_status_event e
-                  WHERE e.application_id = a.id
-                    AND e.changed_at BETWEEN a.submitted_at AND now()
-              )
-            """
-        ),
-        params,
-    ).scalar_one()
-
     return {
         "scope": "tenant",
         "report_role": granted,
         "tenant_id": str(tenant_id),
-        "snapshot_at": metrics_row["snapshot_at"],
+        "snapshot_at": row["snapshot_at"],
         "metrics": metrics,
-        "open_job_age": metrics_row["open_job_age"],
-        "applications_by_status": _chart_rows(status_rows),
-        "applications_by_month": _chart_rows(applications_by_month),
-        "applications_by_source": [dict(row) for row in source_rows],
-        "registrations_by_month": _chart_rows(registrations_by_month),
-        "jobs_by_status": _chart_rows(job_status_rows),
-        "jobs_by_employment_type": _chart_rows(employment_rows),
-        "jobs_by_city": _chart_rows(city_rows),
-        "category_months": [dict(row) for row in category_months],
-        "jobs_by_category": _chart_rows(category_rows),
-        "top_skills_in_demand": _chart_rows(skill_rows),
-        "top_jobs_by_applications": [
-            {
-                "reference": str(row["reference"]),
-                "positions": int(row["positions"]),
-                "title": str(row["title"]),
-                "city": str(row["city"]),
-                "status": str(row["status"]),
-                "applications": int(row["applications"] or 0),
-                "joined": int(row["joined"] or 0),
-            }
-            for row in top_job_rows
-        ],
-        "data_quality": {
-            "applications_missing_status_history": int(missing_history or 0),
-        },
+        "open_job_age": row["open_job_age"],
+        "registrations_by_month": (affiliations["registrations_by_month"] or []) if affiliations else [],
+        **{key: row[key] or [] for key in (
+            "applications_by_status", "applications_by_month", "applications_by_source",
+            "jobs_by_status", "jobs_by_employment_type", "jobs_by_city", "category_months",
+            "jobs_by_category", "top_skills_in_demand", "top_jobs_by_applications",
+        )},
+        "data_quality": {"applications_missing_status_history": row["missing_history"]},
     }

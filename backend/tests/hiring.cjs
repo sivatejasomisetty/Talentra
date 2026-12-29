@@ -1059,6 +1059,21 @@ const origin = "http://127.0.0.1:" + port,
     );
     await p.getByRole("link", { name: "Activity", exact: true }).click();
     await p.getByText("Monthly submissions to your assigned jobs.").waitFor();
+    const outcomes = p.getByRole("region", {
+      name: "Joined share by submission month",
+    });
+    await outcomes
+      .getByText("68 of 2,706 applications marked joined.")
+      .waitFor();
+    await outcomes
+      .getByRole("button", { name: /Dec 2026, partial month/ })
+      .click();
+    await outcomes.getByText("1 of 374 applications marked joined.").waitFor();
+    await outcomes.getByText("0.27%", { exact: true }).waitFor();
+    await p.getByLabel("Monthly series").selectOption("3");
+    await outcomes.getByText("11 of 962 applications marked joined.").waitFor();
+    assert.equal(await outcomes.getByRole("button").count(), 3);
+    await p.getByLabel("Monthly series").selectOption("12");
     assert.equal(
       await p.getByText("New active affiliations", { exact: true }).count(),
       0,

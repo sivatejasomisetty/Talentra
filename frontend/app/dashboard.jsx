@@ -2,6 +2,7 @@
 import Progression from "./progression.jsx";
 import JobCapacity from "./job-capacity.jsx";
 import JobAge from "./job-age.jsx";
+import MonthlyOutcomes from "./monthly-outcomes.jsx";
 import Operations from "./operations";
 import Marketplace from "./marketplace";
 import { CampusReport, StudentSharing } from "./campus";
@@ -290,6 +291,14 @@ function Details({ data, view }) {
             ))}
           </select>
         </div>
+        {view === "activity" && (
+          <MonthlyOutcomes
+            key={months}
+            rows={data.category_months}
+            snapshot={data.snapshot_at}
+            span={months}
+          />
+        )}
         <div className="grid charts">
           {series.map(([title, values], i) => {
             if (i === 1 && m.registered_candidates === null) return null;

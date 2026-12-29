@@ -299,6 +299,8 @@ def scorecard(data):
         "",
         "The [selection query](../backend/tests/open-jobs-sql.cjs) passed 48 combinations of role requests and simulated grant flags. A recruiter view excludes workspace-wide affiliation measures. Repeat the [two-session check](team_access.md#check-a-shared-hiring-report) with current PostgreSQL grants and an external identity provider before accepting AC-004.",
         "",
+        "The [hiring overview](backend_integration.md#hiring-overview-and-monthly-activity) now issues two report statements for a recruiter and three for an administrator, including role selection. Five inline scopes cover tenant and job assignment filters, status history, job capacity and empty results. [Monthly activity tests](../frontend/monthly-outcomes.test.mjs) check the weighted joined share and empty periods. Restricted-role response time and temporary disk usage still need measurement.",
+        "",
         "## Open job age · KPI 11",
         "",
         "The [Demand report](backend_integration.md#open-job-age) counts eligible open jobs older than 30 days. The [inline SQL checks](../backend/tests/open-jobs-sql.cjs) cover five scopes. The public illustration matches the daily closing inventory across 365 simulated snapshots. Runtime permissions and scale remain unverified for this measure.",

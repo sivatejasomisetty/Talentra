@@ -92,72 +92,77 @@ export default function MonthlyOutcomes({
           <span>Submission month · UTC</span>
           <span>Overall {pct(series.rate)}</span>
         </div>
-        <div className="outcomePlot">
-          <div aria-hidden="true" className="outcomeScale">
-            <span>{max}%</span>
-            <span>0%</span>
-          </div>
-          <div className="outcomeGraph">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-            >
-              {series.rate !== null && (
-                <line
-                  x1="0"
-                  x2="100"
-                  y1={y(series.rate)}
-                  y2={y(series.rate)}
-                  stroke="#ae4119"
-                  strokeDasharray="5 4"
-                  strokeWidth="1.5"
+        <div style={{ overflowX: "auto" }}>
+          <div
+            className="outcomePlot"
+            style={{ minWidth: 42 + points.length * 24 }}
+          >
+            <div aria-hidden="true" className="outcomeScale">
+              <span>{max}%</span>
+              <span>0%</span>
+            </div>
+            <div className="outcomeGraph">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+              >
+                {series.rate !== null && (
+                  <line
+                    x1="0"
+                    x2="100"
+                    y1={y(series.rate)}
+                    y2={y(series.rate)}
+                    stroke="#ae4119"
+                    strokeDasharray="5 4"
+                    strokeWidth="1.5"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
+                <path
+                  d={path}
+                  fill="none"
+                  stroke="#5146cf"
+                  strokeWidth="2.5"
                   vectorEffect="non-scaling-stroke"
                 />
-              )}
-              <path
-                d={path}
-                fill="none"
-                stroke="#5146cf"
-                strokeWidth="2.5"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-            {points.map((p, i) => (
-              <button
-                type="button"
-                key={p.key}
-                className={p.partial ? "partial" : ""}
-                aria-pressed={p === active}
-                aria-label={
-                  p.label +
-                  (p.partial ? ", partial month" : "") +
-                  (p.value
-                    ? ", " +
-                      n(p.joined) +
-                      " of " +
-                      n(p.value) +
-                      " joined, " +
-                      pct(p.rate)
-                    : ", no submissions")
-                }
-                onClick={() => select(p === active ? "" : p.key)}
-              >
-                {p.rate === null ? (
-                  <span className="noPoint">—</span>
-                ) : (
-                  <i style={{ top: y(p.rate) + "%" }} />
-                )}
-                <span className="outcomeTick" data-even={i % 2 === 0}>
-                  {p.label.slice(0, 3)}
-                  {(i === 0 ||
-                    p.key.endsWith("-01") ||
-                    i === points.length - 1) && (
-                    <small>{p.key.slice(0, 4)}</small>
+              </svg>
+              {points.map((p, i) => (
+                <button
+                  type="button"
+                  key={p.key}
+                  className={p.partial ? "partial" : ""}
+                  aria-pressed={p === active}
+                  aria-label={
+                    p.label +
+                    (p.partial ? ", partial month" : "") +
+                    (p.value
+                      ? ", " +
+                        n(p.joined) +
+                        " of " +
+                        n(p.value) +
+                        " joined, " +
+                        pct(p.rate)
+                      : ", no submissions")
+                  }
+                  onClick={() => select(p === active ? "" : p.key)}
+                >
+                  {p.rate === null ? (
+                    <span className="noPoint">—</span>
+                  ) : (
+                    <i style={{ top: y(p.rate) + "%" }} />
                   )}
-                </span>
-              </button>
-            ))}
+                  <span className="outcomeTick" data-even={i % 2 === 0}>
+                    {p.label.slice(0, 3)}
+                    {(i === 0 ||
+                      p.key.endsWith("-01") ||
+                      i === points.length - 1) && (
+                      <small>{" " + p.key.slice(0, 4)}</small>
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         <p className="caption">

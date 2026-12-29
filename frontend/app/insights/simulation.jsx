@@ -158,36 +158,40 @@ function Plot({ row, small = false }) {
               : "No eligible observations"}
         </strong>
       </div>
-      <div className="trendCanvas">
-        {chart}
-        <div className="probes" onMouseLeave={() => set(null)}>
-          {trend.map((t, i) => (
-            <button
-              key={t.start}
-              aria-label={
-                t.start +
-                " to " +
-                t.end +
-                " · " +
-                format(id, t.value) +
-                (compare ? " vs " + format(id, t.prior) : "")
-              }
-              onMouseEnter={() => set(i)}
-              onFocus={() => set(i)}
-              onBlur={() => set(null)}
-              onClick={() => set(i)}
-            />
-          ))}
+      <div style={{ overflowX: "auto" }}>
+        <div style={{ minWidth: trend.length * 24 }}>
+          <div className="trendCanvas">
+            {chart}
+            <div className="probes" onMouseLeave={() => set(null)}>
+              {trend.map((t, i) => (
+                <button
+                  key={t.start}
+                  aria-label={
+                    t.start +
+                    " to " +
+                    t.end +
+                    " · " +
+                    format(id, t.value) +
+                    (compare ? " vs " + format(id, t.prior) : "")
+                  }
+                  onMouseEnter={() => set(i)}
+                  onFocus={() => set(i)}
+                  onBlur={() => set(null)}
+                  onClick={() => set(i)}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="trendMeta">
+            <span>{date(trend[0].start)}</span>
+            <span>
+              {size > 1 && span(trend.at(-1).start, trend.at(-1).end) < size
+                ? "Final interval is partial"
+                : "Inspect a point"}
+            </span>
+            <span>{date(trend.at(-1).end)}</span>
+          </div>
         </div>
-      </div>
-      <div className="trendMeta">
-        <span>{date(trend[0].start)}</span>
-        <span>
-          {size > 1 && span(trend.at(-1).start, trend.at(-1).end) < size
-            ? "Final interval is partial"
-            : "Inspect a point"}
-        </span>
-        <span>{date(trend.at(-1).end)}</span>
       </div>
     </div>
   );

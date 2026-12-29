@@ -168,6 +168,30 @@
   );
   border-bottom: 1px solid #d8d3ff;
 }
+.marketScroll {
+  overflow-x: auto;
+  /* Start at the latest month on narrow screens. Keep chronology left to right. */
+  direction: rtl;
+}
+.marketScroll > div {
+  direction: ltr;
+  min-width: 360px;
+}
+.home .marketBars button:focus-visible {
+  outline-offset: -3px;
+  outline-color: white;
+}
+@media (max-width: 440px) {
+  .marketScroll > div {
+    min-width: 312px;
+  }
+  .marketBars {
+    gap: 0;
+  }
+  .marketScroll .marketBars button {
+    padding-inline: 2px;
+  }
+}
 .marketBars button {
   border: 0;
   background: none;

@@ -265,7 +265,9 @@ async function run() {
       const linkGroup = await link.evaluate(
         (el) => el.parentElement.querySelector("h3").textContent,
       );
-      const name = await link.getAttribute("aria-label");
+      const name = await link.locator("strong").evaluate(
+        (el) => el.firstChild.textContent.trim(),
+      );
       await link.click();
       await page
         .getByRole("button", { name, exact: true })

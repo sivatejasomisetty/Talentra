@@ -220,6 +220,7 @@ def build_and_test(env, private):
                 run("node", API / "tests/hiring.cjs", env={**env, "TALENTRA_TEST_PORT": str(port)})
             else:
                 verify_public(port)
+                run("node", API / "tests/accessibility.cjs", env={**env, "TEST_ORIGIN": f"http://{HOST}:{port}"})
                 run("node", API / "tests/insights.cjs", env={**env, "TEST_ORIGIN": f"http://{HOST}:{port}"})
                 run("node", API / "tests/studio.cjs", env={**env, "TEST_ORIGIN": f"http://{HOST}:{port}"})
                 run("node", API / "tests/evidence.cjs", env={**env, "TEST_ORIGIN": f"http://{HOST}:{port}"})

@@ -217,7 +217,7 @@ function ArchiveChart() {
                   return (
                     <button
                       key={source}
-                      aria-label={caption}
+                      aria-description={caption}
                       title={caption}
                       aria-pressed={active}
                       style={{
@@ -231,6 +231,9 @@ function ArchiveChart() {
                       }}
                       onClick={() => focus(active ? null : { label, source })}
                     >
+                      <span className="archiveContext">
+                        {label} · {source} ·{" "}
+                      </span>
                       <span>{fmt(n)}</span>
                       <small>{short(n)}</small>
                     </button>

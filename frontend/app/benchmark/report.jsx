@@ -190,7 +190,7 @@ function Report({ data }) {
               <button
                 key={key}
                 title={label(key) + " · " + number(count)}
-                aria-label={label(key) + " · " + number(count)}
+                aria-description={label(key) + " · " + number(count) + " applications"}
                 aria-pressed={key === month}
                 onClick={() => focus(key === month ? "" : key)}
               >

@@ -336,6 +336,9 @@
 .months button:hover i,.months button[aria-pressed=true] i{background:#ed5929}
 .months button[aria-pressed=true] span{font-weight:bold}
 .months small{font:13px Arial}
+.months {overflow-x:auto}
+.months button {min-width:24px}
+.shell :is(.months,.archiveTrend,.probes,.outcomeGraph) button:focus-visible {outline-offset:-3px}
 .benchstats{display:grid;grid-template-columns:repeat(4,1fr);padding:24px 0 0;gap:18px}
 .benchstats strong{font:clamp(27px,2.7vw,44px) Arial;letter-spacing:-.055em}
 .slowest{font:32px Georgia;border-bottom:1px solid #333;padding:24px 0}

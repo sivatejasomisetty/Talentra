@@ -2,6 +2,12 @@
 
 Gate 2 remains open. This review supersedes earlier milestone status estimates. Use the [acceptance matrix](acceptance_matrix.csv) for individual exceptions.
 
+## Accessibility review
+
+The offline release check runs [the Chrome accessibility test](../backend/tests/accessibility.cjs) on the local public build. It checks seven routes and all ten sample workspaces at 320, 390 and 1,280 CSS pixels. It requests reduced motion, uses keyboard input to select, enter and leave each role, and checks for page overflow and automated axe-core violations tagged WCAG 2.0–2.2 A or AA. The scan covers initial page states. It does not certify conformance or verify private records.
+
+Before closing NFR-007, record the reviewer, browser, assistive technology and build. Use Tab and Shift+Tab without a mouse through role selection, the monthly chart, a queue decision and an export. Check that every focused month is visible, that a screen reader announces the date, unit and value, and that a denied refresh removes stale results. Repeat with 200% and 400% browser zoom. Check the private build with an approved account and document failures by route and role.
+
 ## Offline release check
 
 From a checkout with Python 3.11 or later, Node.js, npm and Chrome, activate a project virtual environment and install the dependencies once.

@@ -77,27 +77,29 @@ function Pulse({ sector, choose, month, pick }) {
           Index points
         </span>
       </div>
-      <div className="marketBars" role="group" aria-label="Monthly index">
-        {series.map((value, i) => (
-          <button
-            key={i}
-            aria-pressed={i === month}
-            aria-label={months[i] + ", " + n(value) + " index points"}
-            onClick={() => pick(i)}
-            onFocus={() => pick(i)}
-            onPointerMove={(e) => {
-              if (e.pointerType === "mouse" && (e.movementX || e.movementY))
-                pick(i);
-            }}
-          >
-            <span style={{ height: (100 * value) / limit + "%" }} />
-          </button>
-        ))}
-      </div>
-      <div className="marketAxis">
-        <span>Nov ’25</span>
-        <span>May ’26</span>
-        <span>Nov ’26</span>
+      <div className="marketScroll">
+        <div className="marketBars" role="group" aria-label="Monthly index">
+          {series.map((value, i) => (
+            <button
+              key={i}
+              aria-pressed={i === month}
+              aria-label={months[i] + ", " + n(value) + " index points"}
+              onClick={() => pick(i)}
+              onFocus={() => pick(i)}
+              onPointerMove={(e) => {
+                if (e.pointerType === "mouse" && (e.movementX || e.movementY))
+                  pick(i);
+              }}
+            >
+              <span style={{ height: (100 * value) / limit + "%" }} />
+            </button>
+          ))}
+        </div>
+        <div className="marketAxis">
+          <span>Nov ’25</span>
+          <span>May ’26</span>
+          <span>Nov ’26</span>
+        </div>
       </div>
       <div className="marketFoot">
         <a href={citation} target="_blank" rel="noreferrer">
@@ -120,7 +122,7 @@ function Directory() {
           {keys.map((key) => {
             const [, name, desc] = roles.find(([id]) => id === key);
             return (
-              <a key={key} aria-label={name} href={"/login#join?role=" + key}>
+              <a key={key} href={"/login#join?role=" + key}>
                 <strong>
                   {name} <span aria-hidden="true">↗</span>
                 </strong>

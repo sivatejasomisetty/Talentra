@@ -8,7 +8,7 @@
 .archivePlot,
 .archiveNotes {
   display: grid;
-  grid-template-columns: minmax(0, 2.45fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2.45fr) minmax(390px, 1fr);
   gap: 4%;
   padding: 32px 0;
   border-top: 1px solid #252321;
@@ -41,6 +41,14 @@
 .archiveLine strong {
   font-weight: 550;
   overflow-wrap: anywhere;
+}
+.archiveContext {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
 }
 .archiveLine > :first-child {
   text-align: left;
@@ -94,6 +102,7 @@
   border-top: 1px solid #c7c3b8;
 }
 .archiveTrend {
+  overflow-x: auto;
   display: flex;
   gap: 3px;
   align-items: stretch;
@@ -107,6 +116,7 @@
   );
 }
 .archiveTrend button {
+  min-width: 24px;
   flex: 1;
   display: flex;
   align-items: flex-end;
@@ -143,14 +153,14 @@
 .archiveNotes a {
   color: #4538bb;
 }
-@media (max-width: 1120px) {
+@media (max-width: 1200px) {
   .archivePlot {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
   .archivePlot aside {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0 5%;
     border-left: 0;
     padding: 0;
@@ -183,7 +193,7 @@
     font-size: 10px;
     overflow-wrap: anywhere;
   }
-  .archiveLine button > span,
+  .archiveLine button > span:not(.archiveContext),
   .archiveLine strong > span {
     display: none;
   }

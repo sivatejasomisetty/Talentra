@@ -1,0 +1,88 @@
+.sourceCompare {
+  margin: 32px 0 12px;
+  border-top: 1px solid;
+  padding-top: 20px;
+}
+.sourceCompare .tools {
+  flex-wrap: wrap;
+}
+.sourceSummary {
+  padding: 18px 0;
+}
+.sourceSummary p {
+  margin: 10px 0 0;
+  font-size: 15px;
+}
+.sourceScale {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 calc(76px + 14px) 6px calc(26% + 14px);
+  font: 12px monospace;
+}
+.sourceLine {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 26% minmax(0, 1fr) 76px;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  padding: 15px 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid #dcd9cd;
+  font: 15px Arial;
+  color: inherit;
+}
+.sourceLine:hover,
+.sourceLine[aria-pressed="true"] {
+  background: #eceaf9;
+}
+.sourceLine span:first-child {
+  overflow-wrap: anywhere;
+}
+.sourceLine small {
+  display: block;
+  margin-top: 5px;
+  color: #58554f;
+}
+.sourceLine strong {
+  text-align: right;
+  font: 600 14px monospace;
+}
+.sourceTrack {
+  height: 13px;
+  position: relative;
+  background: #e4e1da;
+}
+.sourceTrack i {
+  display: block;
+  height: 100%;
+  background: #5146cf;
+}
+.sourceLine[aria-pressed="true"] i {
+  background: #18816f;
+}
+.sourceTrack b {
+  position: absolute;
+  top: -6px;
+  height: 25px;
+  border-left: 2px solid #252321;
+  box-shadow: 1px 0 white;
+}
+@media (max-width: 520px) {
+  .sourceLine {
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+  }
+  .sourceTrack {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .sourceLine small {
+    display: inline;
+    margin-left: 8px;
+  }
+  .sourceScale {
+    margin-inline: 0;
+  }
+}

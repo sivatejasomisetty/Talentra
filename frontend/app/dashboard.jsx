@@ -1,4 +1,5 @@
 "use client";
+import SourceComparison from "./source-comparison.jsx";
 import Progression from "./progression.jsx";
 import JobCapacity from "./job-capacity.jsx";
 import JobAge from "./job-age.jsx";
@@ -139,8 +140,7 @@ function Sources({ data }) {
     .filter((r) => r.value)
     .sort((a, b) => b[sort] - a[sort]);
   const total = (k) => rows.reduce((s, r) => s + r[k], 0);
-  const volume = total("value"),
-    joins = total("joined");
+  const active = rows.find((r) => r.label === selected);
   return (
     <section id="channels">
       <div className="tools">
@@ -166,56 +166,30 @@ function Sources({ data }) {
           <option value="aged_applied">Largest backlog</option>
         </select>
       </div>
-      <Mix
-        label="Application share by source"
-        rows={rows.map((r) => [r.label, r.value])}
-        selected={selected}
-        onSelect={channel}
-      />
-      <div className="source-grid">
-        <div>
-          <div className="kicker">Still applied · over 7 days old</div>
-          <strong id="aging">
-            {fmt(
-              selected
-                ? (rows.find((r) => r.label === selected)?.aged_applied ?? 0)
-                : total("aged_applied"),
-            )}
-          </strong>
+      {!!rows.length && (
+        <Mix
+          label="Application share by source"
+          rows={rows.map((r) => [r.label, r.value])}
+          selected={active?.label ?? ""}
+          onSelect={channel}
+        />
+      )}
+      {!!rows.length && (
+        <div className="source-grid">
+          <div>
+            <div className="kicker">Still applied · over 7 days old</div>
+            <strong id="aging">
+              {fmt(active?.aged_applied ?? total("aged_applied"))}
+            </strong>
+          </div>
           <p>
-            {selected || "All sources"} · Current status by submission date.
-            Recent applicants have had less time to join.
+            {active?.label || "All sources"} ·{" "}
+            {fmt(active?.value ?? total("value"))} applications,{" "}
+            {fmt(active?.joined ?? total("joined"))} currently marked joined.
           </p>
         </div>
-        <div>
-          {!rows.length && "No submissions in this period."}
-          {rows
-            .filter((r) => !selected || selected === r.label)
-            .map((r) => (
-              <div className="comparison-row" key={r.label}>
-                <b>
-                  {r.label}
-                  <small>{fmt(r.aged_applied)} aged</small>
-                </b>
-                <div>
-                  <small>
-                    {fmt(r.value)} applications · {fmt(r.joined)} joined
-                  </small>
-                  <i style={{ width: (r.value * 100) / volume + "%" }} />
-                  <i style={{ width: (r.joined * 100) / (joins || 1) + "%" }} />
-                </div>
-                <output>
-                  {fmt((r.value * 100) / volume)}%<br />
-                  {joins ? fmt((r.joined * 100) / joins) + "%" : "—"}
-                </output>
-              </div>
-            ))}
-          <div className="key">
-            <span>Share of applications</span>
-            <span>Share of joined</span>
-          </div>
-        </div>
-      </div>
+      )}
+      <SourceComparison rows={rows} selected={selected} onSelect={channel} />
     </section>
   );
 }

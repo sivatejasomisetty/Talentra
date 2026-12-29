@@ -136,6 +136,16 @@ If a pipeline disappears or a recruiter request returns 401 or 403, discard the 
 
 ## Hiring overview and monthly activity
 
+In **Sources**, choose all submissions or the last 30 days. The source comparison keeps the same authorized population when a channel is highlighted. The simulation uses its selected dates and includes all statuses even when a status filter is active. The uniform benchmark omits this comparison because the seed links source and outcome.
+
+| Measure | Numerator | Denominator |
+| --- | --- | --- |
+| Joined rate | Applications currently marked joined in one source | Applications in that source |
+| Application share | Applications in one source | Applications across visible sources |
+| Share of joins | Applications currently marked joined in one source | Applications currently marked joined across visible sources |
+
+The vertical marker uses total joined divided by total applications. A source with applications and no joins has a zero joined rate. If there are no joins anywhere, every share of joins is unavailable. Recent applications have had less time to progress. These figures count applications and cannot establish causal channel performance or unique people hired.
+
 The staff overview runs in the existing read-only, repeatable-read request transaction. After the role check, a single statement selects visible jobs and their visible applications. Each posting is counted once, including jobs with zero visible applications. The same counts feed open job age, current capacity and the top ten list. The statement also groups visible events by application before calculating missing history and the median time to first join. Events before submission or after the snapshot are excluded. Only the aggregate results leave PostgreSQL.
 
 At revision `7a4a4cc` the overview handler issued 14 statements for a recruiter and 16 for an administrator, including the role query and excluding authentication and context setup. It now issues two and three respectively. The third query counts permitted active affiliations and their creation months. A recruiter request never executes it. Materialized rows are local to one SQL statement. No report cache survives a change of workspace or assignment.

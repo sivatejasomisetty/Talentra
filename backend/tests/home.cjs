@@ -260,6 +260,31 @@ async function run() {
       assert.ok(count >= 12 && count <= 13);
       const rate = trend.locator(".outcomeRate");
       const totalShare = await rate.innerText();
+      const sources = page.getByRole("region", { name: "Source outcomes" });
+      await sources.getByText(totalShare, { exact: true }).first().waitFor();
+      const lines = sources.locator(".sourceLine");
+      const firstRate = await lines.first().locator("strong").innerText();
+      const joinedFilter = page.locator(".slice").filter({ hasText: /joined/i });
+      await joinedFilter.click();
+      assert.equal(await lines.first().locator("strong").innerText(), firstRate);
+      assert.equal(await rate.innerText(), totalShare);
+      await joinedFilter.click();
+      await lines.first().click();
+      assert.equal(await rate.innerText(), firstRate);
+      await lines.first().click();
+      await sources.getByLabel("Source measure").selectOption("share");
+      const shares = await lines.locator("strong").allInnerTexts();
+      assert.ok(
+        Math.abs(shares.reduce((sum, v) => sum + parseFloat(v), 0) - 100) <
+          0.01 * shares.length,
+      );
+      await sources.getByLabel("Source measure").selectOption("rate");
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        true,
+      );
       assert.ok(
         (await page.getByTestId("joined-rate").innerText()).startsWith(
           totalShare,

@@ -2,6 +2,8 @@
 import { scenario } from "./scenario.mjs";
 import ReportHeader from "../report-header";
 import MonthlyOutcomes from "../monthly-outcomes.jsx";
+import SourceComparison from "../source-comparison.jsx";
+import { bySource as sourceTotals } from "../source-metrics.mjs";
 import snapshot from "./results.json";
 import { Mix, Share } from "../visuals";
 import { useState, useEffect } from "react";
@@ -271,6 +273,14 @@ function Report({ data }) {
           color="#ed5929"
         />
       </div>
+      {data.simulated && (
+        <SourceComparison
+          rows={sourceTotals(inMonth(rows))}
+          selected={source}
+          onSelect={channel}
+          simulation
+        />
+      )}
       <p className="caption">
         {data.simulated ? "Illustrative model using weekday demand, campus seasons, channel mix and time since submission. Recent applications have had less time to progress. No customer records." : <>Dates are synthetic submission dates. The generator assigns every joined
         application to campus, so these figures cannot establish channel

@@ -1041,6 +1041,22 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByText(/Assigned jobs only/).waitFor();
     // A localised timestamp and a wider monospace font must fit on small phones.
     await p.setViewportSize({ width: 320, height: 720 });
+    await p.getByRole("link", { name: "Sources", exact: true }).click();
+    const comparison = p.getByRole("region", { name: "Source outcomes" });
+    const direct = comparison.getByRole("button", { name: /Direct/ });
+    await direct.getByText("1.64%").waitFor();
+    await direct.click();
+    await p.locator("#aging").getByText("240", { exact: true }).waitFor();
+    await comparison.getByLabel("Source measure").selectOption("share");
+    await direct.getByText("30.88%").waitFor();
+    await p.getByLabel("Submission period").selectOption("recent");
+    assert.equal(await direct.getAttribute("aria-pressed"), "false");
+    await comparison.getByLabel("Source measure").selectOption("rate");
+    await direct.getByText("1.21%").waitFor();
+    assert.ok(
+      await comparison.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
+    await p.getByRole("link", { name: "Overview", exact: true }).click();
     assert.ok(
       await p.locator(".topbar .report-badge").evaluate((badge) => {
         const bounds = badge.getBoundingClientRect();

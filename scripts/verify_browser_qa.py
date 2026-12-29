@@ -345,6 +345,17 @@ def journeys(browser, origin, issuer, key):
                     page.get_by_role("region", name="Hiring speed").wait_for()
                     page.get_by_text("0 h", exact=True).first.wait_for()
                     check_progression_download(page)
+                    page.get_by_role("link", name="Top jobs", exact=True).click()
+                    capacity = page.get_by_role("region", name="Posting capacity")
+                    capacity.wait_for()
+                    postings = response.json()["top_jobs_by_applications"]
+                    require(postings and len(postings) == capacity.locator("article").count(),
+                            "Top postings differ from recruiter overview")
+                    for posting in postings:
+                        line = " · ".join((posting["reference"], posting["city"], posting["status"]))
+                        row = capacity.locator("article").filter(has=page.get_by_text(line, exact=True))
+                        row.get_by_text(f'{posting["joined"]:,} joined · {posting["positions"]:,} positions',
+                                        exact=True).wait_for()
                     check_category_download(page)
                 if label == "Platform admin":
                     page.get_by_text("Restricted database role", exact=True).wait_for()

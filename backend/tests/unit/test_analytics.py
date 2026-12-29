@@ -94,6 +94,8 @@ class FakeSession:
         if "count(a.id) FILTER" in sql:
             return FakeResult(
                 rows=[{
+                    "reference": "ROLE-01",
+                    "positions": 2,
                     "title": "Data Analyst",
                     "city": "Bengaluru",
                     "status": "published",
@@ -159,6 +161,8 @@ def test_analytics_overview_returns_workspace_aggregates_only():
                      "recent": 2, "recent_joined": 0, "recent_aged_applied": 1}]
     assert body["top_skills_in_demand"] == [{"label": "Python", "value": 1}]
     assert body["top_jobs_by_applications"] == [{
+        "reference": "ROLE-01",
+        "positions": 2,
         "title": "Data Analyst",
         "city": "Bengaluru",
         "status": "published",

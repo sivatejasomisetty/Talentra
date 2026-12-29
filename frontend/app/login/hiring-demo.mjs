@@ -68,6 +68,15 @@ export const initialHiring = [
   ),
 ];
 export const personalId = "FE-001";
+export function samplePostings(jobs) {
+  return jobs.map((job) => ({
+    reference: job.id,
+    title: job.title,
+    positions: job.positions,
+    applications: job.applications.length,
+    joined: job.applications.filter((row) => row.stage === "joined").length,
+  }));
+}
 export function remaining(job) {
   return (
     job.positions -

@@ -32,9 +32,7 @@ export const roles = [
     "employer_admin",
     "Employer admin",
     "Review hiring across your organisation.",
-    "Hiring team",
-    ["Published jobs", "12"],
-    ["Hiring teams", "3"],
+    "Hiring capacity",
   ],
   [
     "placement_officer",

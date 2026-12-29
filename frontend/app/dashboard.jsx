@@ -1,5 +1,6 @@
 "use client";
 import Progression from "./progression.jsx";
+import JobCapacity from "./job-capacity.jsx";
 import JobAge from "./job-age.jsx";
 import Operations from "./operations";
 import Marketplace from "./marketplace";
@@ -219,14 +220,7 @@ function Sources({ data }) {
 }
 
 function Details({ data, view }) {
-  const [query, search] = useState(""),
-    [rank, sort] = useState("applications"),
-    [months, period] = useState(12);
-  const jobs = data.top_jobs_by_applications
-    .filter((j) =>
-      (j.title + " " + j.city).toLowerCase().includes(query.toLowerCase()),
-    )
-    .sort((a, b) => b[rank] - a[rank]);
+  const [months, period] = useState(12);
   const m = data.metrics;
   const metrics = [
     ...(m.registered_candidates === null
@@ -343,45 +337,7 @@ function Details({ data, view }) {
           })}
         </div>
       </section>
-      <section hidden={view !== "jobs"}>
-        <div id="jobs" className="tools">
-          <h2>Top jobs</h2>
-          <input
-            aria-label="Search jobs"
-            placeholder="Job or city"
-            onChange={(e) => search(e.target.value)}
-          />
-          <select aria-label="Sort jobs" onChange={(e) => sort(e.target.value)}>
-            <option value="applications">Most applications</option>
-            <option value="joined">Most joined</option>
-          </select>
-        </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                {["Job", "City", "Status", "Applications", "Joined"].map(
-                  (x) => (
-                    <th key={x}>{x}</th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {jobs.map((j, i) => (
-                <tr key={i}>
-                  <td>{j.title}</td>
-                  <td>{j.city}</td>
-                  <td>{j.status}</td>
-                  <td>{fmt(j.applications)}</td>
-                  <td>{fmt(j.joined)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!jobs.length && "No matching jobs."}
-      </section>
+      {view === "jobs" && <JobCapacity jobs={data.top_jobs_by_applications} />}
     </>
   );
 }

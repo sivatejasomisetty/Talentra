@@ -34,6 +34,10 @@ The [homepage extract](../frontend/app/market.json) contains monthly index point
 
 Across [the 63 location pairs](../frontend/app/cities.json), hiring activity rose in 31 and fell in 32 from October–November 2025 to October–November 2026. Each location counts once. The [city tables on pages 10–11](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=10) include a separate November column that the comparison excludes. These index changes cannot establish a national hiring rate or a count of Talentra applications.
 
+## Posting capacity · 29 December
+
+The [Top jobs view](backend_integration.md#posting-capacity) compares recorded positions with current visible joins. [Four inline scopes](../backend/tests/open-jobs-sql.cjs) cover assignment, tenant separation, ties and empty results. [Calculation tests](../frontend/job-capacity.test.mjs) keep excess joins separate from gaps. KPI 03, the historical fill rate, still lacks an original opening record per position. Confirm current role access and performance independently.
+
 ## Demand exports · 29 December
 
 The [category tests](../frontend/category-series.test.mjs) cover calendar gaps, empty baselines, reassigned categories, future months and timestamp precision. The [browser fixture](../backend/tests/hiring.cjs) checks a filtered CSV and cancels output on changed counts, denied printing and a wrong role. These checks use simulated grants. [Fresh PostgreSQL reconciliation](backend_integration.md#job-category-reports) and a timed staging run remain open.

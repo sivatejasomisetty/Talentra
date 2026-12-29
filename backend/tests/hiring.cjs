@@ -1128,6 +1128,25 @@ const origin = "http://127.0.0.1:" + port,
         .getByRole("button", { name: /Applied 7.*days ago/ })
         .isDisabled(),
     );
+    await p.getByRole("link", { name: "Top jobs", exact: true }).click();
+    const capacity = p.getByRole("region", { name: "Posting capacity" });
+    await capacity.getByText("1 over capacity", { exact: true }).waitFor();
+    await capacity.getByLabel("Rank postings").selectOption("excess");
+    assert.match(
+      await capacity.locator("article").first().innerText(),
+      /Operations Associate/,
+    );
+    await capacity.getByLabel("Search jobs").fill("ROLE-03");
+    await capacity.getByText("6 of 6", { exact: true }).waitFor();
+    await capacity.getByRole("button", { name: "Gaps only" }).click();
+    await capacity.getByText("No matching jobs.").waitFor();
+    await capacity.getByLabel("Search jobs").fill("");
+    assert.equal(await capacity.locator("article").count(), 2);
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     await p.getByRole("link", { name: "Demand", exact: true }).click();
     const age = p.getByRole("region", { name: "Open job age" });
     await age.getByText("36%", { exact: true }).waitFor();

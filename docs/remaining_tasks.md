@@ -2,6 +2,11 @@
 
 Reviewed 23 December 2026 against revision b582867, the team pending list, [acceptance matrix](acceptance_matrix.csv), local QA and timing captures, and the partial export. Suggested priorities and owners are for planning. Check off items only with dated evidence. Local captures are machine-specific.
 
+## Posting capacity · 29 December
+
+- [x] Check assigned and employer job lists with inline SQL. Verify gaps and excess joins separately, including a recruiter decision reflected in employer totals.
+- [ ] Validate the [capacity summary](backend_integration.md#posting-capacity) with two staging tenants. Verify job references, current positions and joins against the approved visible records. Review original positions and transfers before defining historical fill rate.
+
 ## Demand exports · 29 December
 
 - [x] Exercise missing UTC months, changes at constant totals and incomplete comparisons. Confirm the signed-in category controls recheck access with simulated identities.

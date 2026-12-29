@@ -6,7 +6,8 @@ import PlacementDemo from "./placement-demo.jsx";
 import GigDemo from "./gig-demo.jsx";
 import { changeSchedule, initialSchedule } from "./gig-demo.mjs";
 import HiringDemo from "./hiring-demo.jsx";
-import { changeHiring, initialHiring } from "./hiring-demo.mjs";
+import { changeHiring, initialHiring, samplePostings } from "./hiring-demo.mjs";
+import JobCapacity from "../job-capacity.jsx";
 import "./signin.css";
 
 export default function Login({ demo = false, start, ready, message }) {
@@ -133,6 +134,17 @@ export default function Login({ demo = false, start, ready, message }) {
           <h1>
             {name} <em>workspace.</em>
           </h1>
+          {demo && role === "employer_admin" && (
+            <>
+              <JobCapacity jobs={samplePostings(jobs)} sample />
+              <button
+                className="secondary"
+                onClick={() => switchTo("recruiter")}
+              >
+                Review as recruiter →
+              </button>
+            </>
+          )}
           {demo && ["gig_worker", "employer_admin"].includes(role) && (
             <GigDemo
               worker={role === "gig_worker"}
@@ -149,7 +161,7 @@ export default function Login({ demo = false, start, ready, message }) {
               switchTo={switchTo}
             />
           )}
-          {!["gig_worker", "recruiter"].includes(role) && (
+          {!["gig_worker", "recruiter", "employer_admin"].includes(role) && (
             <div className="deskBody">
               <div>
                 <h2>{title}</h2>

@@ -84,6 +84,18 @@ const assert = require("node:assert/strict");
     await closing.getByText("Apply for shift").click();
     await click("Switch to Employer admin sample →");
     await open();
+    const capacity = page.getByRole("region", { name: "Posting capacity" });
+    await capacity.getByText("4 of 6", { exact: true }).waitFor();
+    await capacity.getByText("214", { exact: true }).waitFor();
+    for (const width of [320, 390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 810 });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    }
+    await page.setViewportSize({ width: 360, height: 810 });
     await page.getByText("25.0% reserved").waitFor();
     await stock.getByText("Assign worker").click();
     await page.getByText("50.0% reserved").waitFor();
@@ -159,6 +171,21 @@ const assert = require("node:assert/strict");
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    await queue.getByRole("button", { name: /offered.*5/i }).click();
+    await page.getByLabel("Next stage for FE-076").selectOption("joined");
+    await page
+      .getByRole("article", { name: "FE-076" })
+      .getByText("Update")
+      .click();
+    await page.getByText("FE-076 moved to joined.").waitFor();
+    await click("See employer capacity →");
+    await open();
+    await capacity.getByText("5 of 6", { exact: true }).waitFor();
+    await click("Gaps only");
+    assert.equal(await capacity.locator("article").count(), 1);
+    await capacity.getByText("Data analyst", { exact: true }).waitFor();
+    await click("Review as recruiter →");
+    await open();
     await click("Sign out");
     await open();
     await queue.getByRole("button", { name: /interview.*9/i }).waitFor();

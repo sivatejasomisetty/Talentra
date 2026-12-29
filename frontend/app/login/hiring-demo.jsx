@@ -178,7 +178,12 @@ export default function HiringDemo({ candidate, jobs, dispatch, switchTo }) {
                   </button>
                 </div>
               )}
-              <a href="/studio?view=simulation">Explore simulated applications →</a>
+              <div className="tools">
+                <button className="secondary" onClick={() => switchTo("employer_admin")}>
+                  See employer capacity →
+                </button>
+                <a href="/studio?view=simulation">Explore simulated applications →</a>
+              </div>
             </>
           )}
         </>

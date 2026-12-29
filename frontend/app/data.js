@@ -256,9 +256,15 @@ export const validateOverview = (data, expectedRole) => {
   if (
     !Array.isArray(data.top_jobs_by_applications) ||
     data.top_jobs_by_applications.length > Math.min(10, m.total_jobs) ||
+    new Set(data.top_jobs_by_applications.map((row) => row?.reference)).size !==
+      data.top_jobs_by_applications.length ||
     data.top_jobs_by_applications.some(
       (row) =>
         !row ||
+        typeof row.reference !== "string" ||
+        !row.reference.trim() ||
+        !Number.isSafeInteger(row.positions) ||
+        row.positions <= 0 ||
         typeof row.title !== "string" ||
         typeof row.city !== "string" ||
         typeof row.status !== "string" ||
@@ -436,6 +442,8 @@ export const previewData = {
   ],
   top_jobs_by_applications: [
     {
+      reference: "ROLE-01",
+      positions: 15,
       title: "Data Analyst · Graduate Programme",
       city: "Bengaluru",
       status: "published",
@@ -443,6 +451,8 @@ export const previewData = {
       joined: 12,
     },
     {
+      reference: "ROLE-02",
+      positions: 9,
       title: "Frontend Engineer",
       city: "Hyderabad",
       status: "published",
@@ -450,6 +460,8 @@ export const previewData = {
       joined: 9,
     },
     {
+      reference: "ROLE-03",
+      positions: 6,
       title: "Operations Associate",
       city: "Mumbai",
       status: "published",
@@ -457,6 +469,8 @@ export const previewData = {
       joined: 7,
     },
     {
+      reference: "ROLE-04",
+      positions: 5,
       title: "Product Support Specialist",
       city: "Pune",
       status: "closed",
@@ -464,6 +478,8 @@ export const previewData = {
       joined: 5,
     },
     {
+      reference: "ROLE-05",
+      positions: 7,
       title: "Junior Data Engineer",
       city: "Chennai",
       status: "published",

@@ -152,6 +152,14 @@ Capacity counts currently joined applications submitted by the cutoff, including
 
 Run `node backend/tests/open-jobs-sql.cjs` for five read-only inline scopes and `node --test frontend/job-age.test.mjs` for count checks and period-end reconciliation. The fixtures replace role functions and cannot validate real grants. On approved staging compare the API to assigned jobs as a recruiter and then as an employer. Revoke an assignment and refresh. Confirm the posting leaves only the recruiter's report. Run a representative execution plan before accepting the extra per-job aggregation at scale.
 
+## Posting capacity
+
+Deploy the API before connecting the upgraded frontend. Each entry in `top_jobs_by_applications` now requires the job's public `reference` and positive integer `positions`. A missing, blank or duplicate reference or an invalid position count fails report validation. The endpoint returns up to ten visible, undeleted postings, ordered by submission count, title and public reference. Recruiter assignment, tenant, visibility and cutoff predicates apply before ranking. Ties retain separate rows and jobs with no submissions can still appear.
+
+**Top jobs** lets the viewer sort the returned rows and filter by title, city, reference or capacity gap. Each filter recalculates the displayed totals. For each posting compare visible currently joined applications with the current position count. Covered positions equal the smaller count. A positive difference between positions and joins is the gap. Extra joins appear separately. For two jobs with one position each, two joins on the first and none on the second produce one covered position, one gap and one excess join.
+
+This is a limited snapshot. Closed or expired postings can have a gap. The result cannot establish remaining vacancies, workplace-wide staffing or the historical fill rate for KPI 03. That measure still requires frozen opening records and a per-opening join link. Verify live permissions and query cost before production use.
+
 ## Job category reports
 
 In **Demand**, select a job family and a UTC submission month. The API infers one family per visible job from its current title. An unmatched title stays in Unclassified. A title edit can reclassify old submissions. Do not interpret these labels as employer industries or JobSpeak sectors.

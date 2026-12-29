@@ -5,12 +5,12 @@ const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 const { PGlite } = require("@electric-sql/pglite");
 
-const [query, guard] = JSON.parse(
+const [query, guard, topJobs] = JSON.parse(
   execFileSync(
     process.argv[2] || "python",
     [
       "-c",
-      "import json; from app.api.v1.analytics import OVERVIEW_TOTALS, REPORT_ACCESS; print(json.dumps([str(OVERVIEW_TOTALS), str(REPORT_ACCESS)]))",
+      "import json; from app.api.v1.analytics import OVERVIEW_TOTALS, REPORT_ACCESS, TOP_JOBS; print(json.dumps([str(OVERVIEW_TOTALS), str(REPORT_ACCESS), str(TOP_JOBS)]))",
     ],
     { cwd: path.resolve(__dirname, ".."), encoding: "utf8" },
   ),
@@ -32,6 +32,7 @@ const accessSql = guard
 const fixtures = `
 WITH job_fixture AS (
   SELECT id, tenant_id, assigned, 'job_status.'||status AS job_status_key,
+         'JOB-'||lpad(id::text,2,'0') AS public_id, 'Engineer' AS title, ' ' AS city_name,
          now()-age_h*interval '1 hour' AS published_at,
          now()+remaining_h*interval '1 hour' AS application_deadline,
          positions_available, CASE WHEN deleted THEN now() END AS deleted_at
@@ -47,7 +48,7 @@ WITH job_fixture AS (
    (17,1,false,'published',840,null,1,false),(18,2,true,'published',850,null,1,false)
   ) j(id,tenant_id,assigned,status,age_h,remaining_h,positions_available,deleted)
 ), app_fixture AS (
-  SELECT tenant_id, job_requirement_id, candidate_profile_id,
+  SELECT row_number() OVER () AS id, tenant_id, job_requirement_id, candidate_profile_id,
          now()-age_h*interval '1 hour' AS submitted_at, 'application_status.'||status AS application_status_key
   FROM (VALUES
     (1,2,1,168,'withdrawn'),(1,3,2,1,'joined'),(1,4,2,720,'applied'),
@@ -73,6 +74,46 @@ async function main() {
   const db = new PGlite();
   try {
     await db.exec("BEGIN READ ONLY");
+    const postings =
+      fixtures.split(", visible_jobs AS (")[0] +
+      topJobs
+        .replace("recruitment.job_requirement", "job_fixture")
+        .replace("recruitment.application", "app_fixture")
+        .replace(
+          "security.is_assigned_job_member(j.id, j.tenant_id)",
+          "j.assigned",
+        )
+        .replaceAll(":tenant_id", "$1::int")
+        .replaceAll(":assigned_only", "$2::boolean");
+    const list = async (tenant, assigned) =>
+      (await db.query(postings, [tenant, assigned])).rows;
+    const scoped = await list(1, true);
+    assert.equal(scoped.length, 10);
+    assert.deepEqual(scoped[0], {
+      reference: "JOB-13",
+      title: "Engineer",
+      city: "Location not specified",
+      status: "published",
+      applications: 2,
+      joined: 2,
+      positions: 1,
+    });
+    assert.deepEqual(
+      scoped.map((job) => job.reference),
+      [13, 2, 3, 4, 5, 7, 11, 12, 16, 1].map(
+        (id) => "JOB-" + String(id).padStart(2, "0"),
+      ),
+    );
+    assert.equal(scoped.at(-1).applications, 0);
+    assert.equal((await list(1, false)).at(-1).reference, "JOB-17");
+    assert.deepEqual(
+      (await list(2, true)).map((job) => job.reference),
+      ["JOB-18"],
+    );
+    assert.deepEqual(await list(3, false), []);
+    console.log(
+      "Top postings reconcile under four inline scopes, including excess joins and tied titles.",
+    );
     const roles = ["recruiter", "employer_admin", "tenant_admin"];
     for (let mask = 0; mask < 8; mask++) {
       const flags = roles.map((_, i) => Boolean(mask & (1 << i)));

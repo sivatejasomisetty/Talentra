@@ -37,6 +37,8 @@ class SourcePoint(ChartPoint):
 
 
 class TopJob(BaseModel):
+    reference: str
+    positions: int
     title: str
     city: str
     status: str
@@ -252,6 +254,24 @@ def progression(
         "stages": [{"key":stage, "current":record[f"current_{stage}"], "reached":record[f"reached_{stage}"]}
                    for stage in STAGES],
     }
+
+
+TOP_JOBS = text("""
+    SELECT j.public_id AS reference, j.title, j.positions_available AS positions,
+           coalesce(nullif(btrim(j.city_name), ''), 'Location not specified') AS city,
+           split_part(j.job_status_key, '.', 2) AS status,
+           count(a.id) AS applications,
+           count(a.id) FILTER (
+               WHERE a.application_status_key = 'application_status.joined'
+           ) AS joined
+    FROM recruitment.job_requirement j
+    LEFT JOIN recruitment.application a
+      ON a.job_requirement_id = j.id AND a.tenant_id = j.tenant_id AND a.submitted_at <= now()
+    WHERE j.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
+    GROUP BY j.id, j.public_id, j.positions_available, j.title, j.city_name, j.job_status_key
+    ORDER BY applications DESC, j.title, j.public_id
+    LIMIT 10
+""")
 
 
 # Use the same scoped applications for totals and capacity. Counting a join
@@ -544,27 +564,7 @@ def get_analytics_overview(
         ),
         params,
     ).mappings().all()
-    top_job_rows = session.execute(
-        text(
-            """
-            SELECT j.title,
-                   coalesce(nullif(btrim(j.city_name), ''), 'Location not specified') AS city,
-                   split_part(j.job_status_key, '.', 2) AS status,
-                   count(a.id) AS applications,
-                   count(a.id) FILTER (
-                       WHERE a.application_status_key = 'application_status.joined'
-                   ) AS joined
-            FROM recruitment.job_requirement j
-            LEFT JOIN recruitment.application a
-              ON a.job_requirement_id = j.id AND a.tenant_id = j.tenant_id AND a.submitted_at <= now()
-            WHERE j.tenant_id = :tenant_id AND (NOT :assigned_only OR security.is_assigned_job_member(j.id, j.tenant_id)) AND j.deleted_at IS NULL
-            GROUP BY j.id, j.title, j.city_name, j.job_status_key
-            ORDER BY applications DESC, j.title
-            LIMIT 10
-            """
-        ),
-        params,
-    ).mappings().all()
+    top_job_rows = session.execute(TOP_JOBS, params).mappings().all()
     skill_rows = session.execute(
         text(
             """
@@ -622,6 +622,8 @@ def get_analytics_overview(
         "top_skills_in_demand": _chart_rows(skill_rows),
         "top_jobs_by_applications": [
             {
+                "reference": str(row["reference"]),
+                "positions": int(row["positions"]),
                 "title": str(row["title"]),
                 "city": str(row["city"]),
                 "status": str(row["status"]),

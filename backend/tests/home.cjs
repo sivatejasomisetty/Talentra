@@ -175,6 +175,56 @@ async function run() {
     assert.equal(await firstIndustry.inputValue(), "Recruitment");
     assert.equal(await slider.inputValue(), "1");
     assert.equal(await rates.first().textContent(), "+28.6%");
+    await firstIndustry.selectOption("Software");
+    const from = trends.getByRole("combobox", { name: "From" });
+    const through = trends.getByRole("combobox", { name: "Through" });
+    await from.selectOption({ label: "Oct 2026" });
+    assert.equal(await through.inputValue(), "12");
+    assert.equal(await slider.getAttribute("min"), "11");
+    assert.deepEqual(await rates.allTextContents(), ["-0.9%", "+0.4%"]);
+    await trends.getByText("1.3 pp", { exact: true }).waitFor();
+    await trends.getByText("3,119 → 3,091 points").waitFor();
+    const downloading = page.waitForEvent("download");
+    await trends
+      .getByRole("button", { name: /Export selected months/ })
+      .click();
+    const file = await downloading;
+    const csv = await require("node:fs/promises").readFile(
+      await file.path(),
+      "utf8",
+    );
+    assert.equal(csv.split("\r\n").length, 5);
+    assert.ok(csv.includes('"Software","Oct 2026","3119","Nov 2026","3091"'));
+    assert.ok(csv.includes('"Hardware","Oct 2026","487","Nov 2026","489"'));
+    assert.ok(csv.includes(".pdf#page=8"));
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (url) => {
+            window.periodLink = url;
+          },
+        },
+      }),
+    );
+    await trends.getByRole("button", { name: /Copy view link/ }).click();
+    await trends.getByRole("button", { name: /Link copied/ }).waitFor();
+    const periodLink = await page.evaluate(() => window.periodLink);
+    assert.equal(
+      periodLink,
+      origin +
+        "/?compare=Software&compare=Hardware&asOf=Nov+2026&from=Oct+2026#trends",
+    );
+    await page.goto(periodLink, { waitUntil: "networkidle" });
+    assert.equal(await from.inputValue(), "11");
+    await through.selectOption({ label: "Oct 2026" });
+    assert.deepEqual(await rates.allTextContents(), ["0.0%", "0.0%"]);
+    await trends.getByText("Baseline", { exact: true }).waitFor();
+    await firstIndustry.selectOption("Legal");
+    await from.selectOption("4");
+    await through.selectOption("9");
+    assert.equal(await rates.first().textContent(), "-0.02%");
+    await through.selectOption("11");
+    await from.selectOption("0");
     await firstIndustry.selectOption("Water Treatment / Waste Management");
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 940 });
@@ -265,9 +315,9 @@ async function run() {
       const linkGroup = await link.evaluate(
         (el) => el.parentElement.querySelector("h3").textContent,
       );
-      const name = await link.locator("strong").evaluate(
-        (el) => el.firstChild.textContent.trim(),
-      );
+      const name = await link
+        .locator("strong")
+        .evaluate((el) => el.firstChild.textContent.trim());
       await link.click();
       await page
         .getByRole("button", { name, exact: true })

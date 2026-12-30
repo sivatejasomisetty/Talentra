@@ -19,7 +19,7 @@ These are evidence-based working artifacts, not independent jury sign-off.
 
 ## Public market indicators
 
-The [industry comparison](../frontend/app/industry-trends.json) covers 52 industries and 676 monthly observations from [JobSpeak pages 8 and 9](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Each line shows the percentage change from its own November 2025 index. A shared link preserves both industries and the selected month. The index measures hiring activity and cannot establish application volume or headcount.
+The [industry comparison](../frontend/app/industry-trends.json) covers 52 industries and 676 monthly observations from [JobSpeak pages 8 and 9](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Each line shows percentage change from its own starting index. The gap compares unrounded changes in percentage points. [Compare software and hardware](https://talentraanalytics.vercel.app/?compare=Software&compare=Hardware&asOf=Nov+2026&from=Oct+2026#trends) and export the selected months with source links. The index measures hiring activity and cannot establish application volume or headcount.
 
 The [homepage extract](../frontend/app/market.json) contains monthly index points from [Naukri JobSpeak, November 2026, page 8](https://www.infoedge.in/pdfs/News_Events_pdfs/Naukri-Jobspeak-November-2026.pdf#page=8). Compare each industry with itself. The publisher's combined October–November headline has a different denominator.
 

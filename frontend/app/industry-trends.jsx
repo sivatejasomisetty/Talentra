@@ -7,13 +7,66 @@ import "./industry-trends.css";
 const names = Object.keys(series);
 const colors = ["#5044ca", "#ae451b"];
 const fmt = (n) => n.toLocaleString("en-US");
-const pct = (n) => (n > 0 ? "+" : "") + n.toFixed(1) + "%";
-const relative = (points) =>
-  points.map((n) => (100 * (n - points[0])) / points[0]);
+const pct = (n) =>
+  (n > 0 ? "+" : "") + n.toFixed(n !== 0 && Math.abs(n) < 0.05 ? 2 : 1) + "%";
+const relative = (points, start) =>
+  points.map((n) => (100 * (n - points[start])) / points[start]);
+
+function exportPeriod(rows, months, start, month, source) {
+  const lines = [
+    [
+      "Industry",
+      "Baseline month",
+      "Baseline index",
+      "Month",
+      "Index points",
+      "Change (%)",
+      "Naukri JobSpeak source",
+    ],
+  ];
+  for (const { name, values, trend, page } of rows) {
+    for (let i = start; i <= month; i++) {
+      lines.push([
+        name,
+        months[start],
+        values[start],
+        months[i],
+        values[i],
+        trend[i].toFixed(4),
+        source + "#page=" + page,
+      ]);
+    }
+  }
+  const csv = lines
+    .map((row) =>
+      row
+        .map((value) => '"' + String(value).replaceAll('"', '""') + '"')
+        .join(","),
+    )
+    .join("\r\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+  );
+  link.download = (
+    "talentra-jobspeak-" +
+    months[start] +
+    "-to-" +
+    months[month] +
+    ".csv"
+  ).replaceAll(" ", "-");
+  try {
+    link.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+}
 
 export default function IndustryTrends({ source, months }) {
   const [pair, setPair] = useState(["Software", "Hardware"]);
   const [month, pick] = useState(12);
+  const [start, setStart] = useState(0);
+  const last = months.length - 1;
   useEffect(() => {
     const query = new URLSearchParams(location.search);
     const proposed = query.getAll("compare");
@@ -25,14 +78,20 @@ export default function IndustryTrends({ source, months }) {
       return;
     setPair(proposed);
     const date = months.indexOf(query.get("asOf"));
-    if (date >= 0) pick(date);
-  }, [months]);
+    const end = date >= 0 ? date : last;
+    const from = months.indexOf(query.get("from"));
+    pick(end);
+    setStart(from >= 0 && from < last && from <= end ? from : 0);
+  }, [months, last]);
   const rows = pair.map((name) => ({
     name,
     ...series[name],
-    trend: relative(series[name].values),
+    trend: relative(series[name].values, start),
   }));
-  const values = rows.flatMap((r) => r.trend);
+  const values = rows.flatMap((r) => r.trend.slice(start));
+  const difference = rows[0].trend[month] - rows[1].trend[month];
+  const gap = Math.abs(difference);
+  const higher = rows[difference > 0 ? 0 : 1];
   const step = Math.max(
     5,
     5 * Math.ceil((Math.max(...values) - Math.min(...values)) / 25),
@@ -44,9 +103,10 @@ export default function IndustryTrends({ source, months }) {
     (_, i) => high - i * step,
   );
   const y = (value) => (100 * (high - value)) / (high - low || 1);
-  const x = (i) => (100 * i) / (months.length - 1);
+  const x = (i) => (100 * (i - start)) / (last - start);
   const query = new URLSearchParams(pair.map((name) => ["compare", name]));
   query.set("asOf", months[month]);
+  if (start) query.set("from", months[start]);
   return (
     <section
       id="trends"
@@ -59,8 +119,8 @@ export default function IndustryTrends({ source, months }) {
           Two industries, <em>one baseline.</em>
         </h2>
         <p>
-          Compare changes in hiring activity since November 2025. Each line
-          starts at its own November index level.
+          Compare hiring activity from the same starting month. Each industry
+          starts at its own index level.
         </p>
         {rows.map(({ name, values, trend, page }, i) => (
           <div
@@ -88,7 +148,7 @@ export default function IndustryTrends({ source, months }) {
             </label>
             <div>
               <span>
-                {fmt(values[0])} → {fmt(values[month])} points
+                {fmt(values[start])} → {fmt(values[month])} points
               </span>
               <strong>{pct(trend[month])}</strong>
             </div>
@@ -99,10 +159,63 @@ export default function IndustryTrends({ source, months }) {
         ))}
       </div>
       <div>
+        <div className="trendPeriod">
+          <label>
+            From
+            <select
+              value={start}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setStart(next);
+                if (next >= month) pick(last);
+              }}
+            >
+              {months.slice(0, last).map((name, i) => (
+                <option value={i} key={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Through
+            <select
+              value={month}
+              onChange={(e) => pick(Number(e.target.value))}
+            >
+              {months.map((name, i) => (
+                <option disabled={i < start} value={i} key={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <div className="trendHeader">
-          <strong>{months[month]}</strong>
+          <strong>
+            {month === start
+              ? "Baseline"
+              : (gap > 0 && gap < 0.05 ? "<0.1" : gap.toFixed(1)) + " pp"}
+          </strong>
           <Share path={"/?" + query + "#trends"} />
         </div>
+        <p className="trendFoot" role="status">
+          {month === start
+            ? "Choose a later month to compare changes."
+            : gap === 0
+              ? "Both industries changed by the same percentage."
+              : "Gap in percentage points. " +
+                higher.name +
+                (higher.trend[month] < 0
+                  ? " declined less from "
+                  : higher.trend[month] === 0
+                    ? " held steady from "
+                    : " had stronger growth from ") +
+                months[start] +
+                " to " +
+                months[month] +
+                "."}
+        </p>
         <div
           className="trendPlot"
           aria-hidden="true"
@@ -110,10 +223,13 @@ export default function IndustryTrends({ source, months }) {
             const rect = e.currentTarget.getBoundingClientRect();
             pick(
               Math.max(
-                0,
+                start,
                 Math.min(
-                  12,
-                  Math.round(((e.clientX - rect.left) * 12) / rect.width),
+                  last,
+                  start +
+                    Math.round(
+                      ((e.clientX - rect.left) * (last - start)) / rect.width,
+                    ),
                 ),
               ),
             );
@@ -140,7 +256,10 @@ export default function IndustryTrends({ source, months }) {
             {rows.map(({ trend, name }, i) => (
               <polyline
                 key={name}
-                points={trend.map((v, j) => x(j) + "," + y(v)).join(" ")}
+                points={trend
+                  .slice(start)
+                  .map((v, j) => x(start + j) + "," + y(v))
+                  .join(" ")}
                 fill="none"
                 stroke={colors[i]}
                 strokeWidth="3"
@@ -162,13 +281,15 @@ export default function IndustryTrends({ source, months }) {
           ))}
         </div>
         <div className="trendAxis">
-          <span>Nov ’25</span>
-          <span>May ’26</span>
-          <span>Nov ’26</span>
+          <span>{months[start]}</span>
+          {last - start >= 2 && (
+            <span>{months[Math.floor((start + last) / 2)]}</span>
+          )}
+          <span>{months[last]}</span>
         </div>
         <input
           type="range"
-          min="0"
+          min={start}
           max={months.length - 1}
           value={month}
           aria-label="Compare through month"
@@ -180,9 +301,16 @@ export default function IndustryTrends({ source, months }) {
           onChange={(e) => pick(+e.target.value)}
         />
         <p className="trendFoot">
-          Move the slider to inspect a month. The index measures postings and
+          The chart runs through {months[last]}. Move the slider to set the
+          comparison and export cutoff. The index measures postings and
           recruiter searches. It doesn’t count jobs, applications or hires.
         </p>
+        <button
+          className="secondary"
+          onClick={() => exportPeriod(rows, months, start, month, source)}
+        >
+          Export selected months · CSV
+        </button>
       </div>
     </section>
   );

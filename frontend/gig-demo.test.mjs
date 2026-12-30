@@ -1,6 +1,50 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { changeSchedule, day, initialSchedule } from "./app/login/gig-demo.mjs";
+import {
+  changeSchedule,
+  day,
+  initialSchedule,
+  sampleOutcomes,
+} from "./app/login/gig-demo.mjs";
+
+test("every reachable schedule reconciles applications, reservations and role scope", () => {
+  const seen = new Set();
+  function visit(state) {
+    const key = JSON.stringify(state);
+    if (seen.has(key)) return;
+    seen.add(key);
+    const { rows, capacity } = day(state);
+    const personal = sampleOutcomes(rows, true);
+    const org = sampleOutcomes(rows, false);
+    assert.ok(personal.records.every((r) => !r.existing));
+    assert.equal(org.counts.accepted - org.counts.cancelled, capacity.reserved);
+    assert.equal(org.counts.applications, personal.counts.applications + 1);
+    assert.equal(
+      personal.counts.cancelled,
+      rows.filter((r) => r.status === "cancelled").length,
+    );
+    for (const { counts: c, records } of [personal, org]) {
+      assert.equal(
+        c.applications,
+        c.accepted + c.pending + c.rejected + c.withdrawn,
+      );
+      assert.equal(new Set(records.map((r) => r.id)).size, c.applications);
+    }
+    for (const { id } of rows)
+      for (const action of [
+        "apply",
+        "accept",
+        "cancel",
+        "confirm",
+        "deny",
+        "withdraw",
+        "reject",
+      ])
+        visit(changeSchedule(state, { id, action }));
+  }
+  visit(initialSchedule);
+  assert.equal(seen.size, 79);
+});
 
 function play(steps) {
   return steps.reduce(

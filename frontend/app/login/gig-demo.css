@@ -1,3 +1,28 @@
+.sampleRecords summary {
+  color: #4339af;
+}
+.sampleRecords ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sampleRecords li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid #cbc6bb;
+}
+.sampleRecords small {
+  display: block;
+  color: #5a534a;
+  margin-top: 4px;
+}
+.sampleRecords b {
+  font-size: 15px;
+}
 .gigHeadline {
   display: flex;
   flex-wrap: wrap;

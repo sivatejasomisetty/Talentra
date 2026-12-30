@@ -61,6 +61,41 @@ export function day(schedule) {
   };
 }
 
+// An existing reservation represents one accepted application. The worker
+// only sees their own records. Confirmed cancellations retain acceptance.
+export function sampleOutcomes(rows, personal) {
+  const records = [];
+  for (const { id, name, status, others } of rows) {
+    if (!personal) {
+      for (let i = 0; i < others; i++)
+        records.push({
+          id: id + "-" + i,
+          name,
+          existing: true,
+          status: "assigned",
+        });
+    }
+    if (status !== "open") records.push({ id, name, existing: false, status });
+  }
+  const counts = {
+    applications: records.length,
+    accepted: 0,
+    pending: 0,
+    rejected: 0,
+    withdrawn: 0,
+    cancelled: 0,
+  };
+  for (const record of records) {
+    const { status } = record;
+    if (holds(status) || status === "cancelled") counts.accepted++;
+    if (status === "cancelled") counts.cancelled++;
+    if (status === "applied") counts.pending++;
+    if (status === "rejected") counts.rejected++;
+    if (status === "withdrawn") counts.withdrawn++;
+  }
+  return { records, counts };
+}
+
 export function changeSchedule(schedule, { id, action }) {
   if (action === "reset") return initialSchedule;
   const row = day(schedule).rows.find((s) => s.id === id);

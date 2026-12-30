@@ -1,6 +1,6 @@
 "use client";
-import { Capacity, ProviderReport } from "../gig-report";
-import { day, earnings } from "./gig-demo.mjs";
+import { Acceptance, Capacity, ProviderReport } from "../gig-report";
+import { day, earnings, sampleOutcomes } from "./gig-demo.mjs";
 import "../hiring.css";
 import "./gig-demo.css";
 
@@ -123,6 +123,7 @@ function Slot({ row, worker, dispatch }) {
 
 export default function GigDemo({ worker, schedule, dispatch, switchTo }) {
   const { rows, hours, capacity } = day(schedule);
+  const { counts, records } = sampleOutcomes(rows, worker);
   return (
     <section
       className="workbench marketplace gigSample"
@@ -178,6 +179,47 @@ export default function GigDemo({ worker, schedule, dispatch, switchTo }) {
           <Slot key={row.id} row={row} worker={worker} dispatch={dispatch} />
         ))}
       </ul>
+      <Acceptance data={counts} personal={worker}>
+        <div className="kicker">Synthetic demo · Friday shifts only</div>
+        <p role="status">
+          {counts.accepted} accepted · {counts.pending} pending ·{" "}
+          {counts.accepted - counts.cancelled} still reserved
+        </p>
+        <details className="sampleRecords">
+          <summary>
+            View the{" "}
+            {counts.applications === 1 ? "application" : "applications"} behind
+            these numbers
+          </summary>
+          <ul>
+            {records.map(({ id, name, existing, status }) => (
+              <li key={id}>
+                <span>
+                  {name}
+                  <small>
+                    {worker
+                      ? "Your application"
+                      : existing
+                        ? "Earlier booking"
+                        : "Demo worker"}
+                  </small>
+                </span>
+                <b>
+                  {status === "cancelled"
+                    ? "Accepted, then cancelled"
+                    : statusText[status]}
+                </b>
+              </li>
+            ))}
+          </ul>
+          {!worker && (
+            <p>
+              The earlier inventory booking includes one other worker. It
+              appears only in the employer totals.
+            </p>
+          )}
+        </details>
+      </Acceptance>
       {worker && (
         <>
           <div className="kicker">Earlier shifts · Sample provider records</div>

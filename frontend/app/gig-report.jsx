@@ -264,73 +264,82 @@ export function GigOutcomes({ rows, days, personal }) {
         check assignment records.
       </p>
     );
-  const format = (n) => n.toLocaleString("en-US");
   return (
     <>
-      <section className="gigReport" aria-label="Gig acceptance">
-        <h3>
-          {personal ? "Your gig" : "Workspace gig"} <em>acceptance.</em>
-        </h3>
+      <Acceptance data={data} personal={personal}>
         <p>
           {personal
             ? "Your applications in this workspace"
             : "All workspace applications"}{" "}
           · Last {days} days through {when(data.as_of)}
         </p>
-        {!applications ? (
-          <p>
-            No gig applications in this period. Acceptance rate unavailable.
-          </p>
-        ) : (
-          <>
-            <div className="gigTotals">
-              <div>
-                <span>Accepted</span>
-                <strong>{percent(accepted, applications)}</strong>
-                {format(accepted)} of {format(applications)} applications
-              </div>
-              <div>
-                <span>Cancelled after acceptance</span>
-                <strong>{percent(cancelled, accepted)}</strong>
-                {accepted
-                  ? format(cancelled) +
-                    " of " +
-                    format(accepted) +
-                    " assignments"
-                  : "No assignments yet"}
-              </div>
-            </div>
-            {[
-              ["Accepted", accepted],
-              ["Pending", pending],
-              ["Rejected", rejected],
-              ["Withdrawn", withdrawn],
-            ].map(([label, n]) => (
-              <div className="gigOutcome" key={label}>
-                <div className="gigLegend">
-                  <span>{label}</span>
-                  <b>
-                    {format(n)} · {percent(n, applications)}
-                  </b>
-                </div>
-                <progress
-                  aria-label={label + " applications"}
-                  value={n}
-                  max={applications}
-                />
-              </div>
-            ))}
-            <p>
-              Each submission counts once. Acceptance requires a matching
-              assignment. Later cancellations remain in accepted totals. Pending
-              applications can still change the rate.
-            </p>
-          </>
-        )}
-      </section>
+      </Acceptance>
       <Fulfilment data={data} personal={personal} />
       {!personal && <FillTimes groups={data.fill_times} days={days} />}
     </>
+  );
+}
+
+export function Acceptance({ data, personal, children }) {
+  const { applications, accepted, pending, rejected, withdrawn, cancelled } =
+    data;
+  const format = (n) => n.toLocaleString("en-US");
+  return (
+    <section className="gigReport" aria-label="Gig acceptance">
+      <h3>
+        {personal ? "Your gig" : "Workspace gig"} <em>acceptance.</em>
+      </h3>
+      {children}
+      {!applications ? (
+        <p>No gig applications in this period. Acceptance rate unavailable.</p>
+      ) : (
+        <>
+          <div className="gigTotals">
+            <div>
+              <span>Accepted</span>
+              <strong>{percent(accepted, applications)}</strong>
+              {format(accepted)} of {format(applications)}{" "}
+              {applications === 1 ? "application" : "applications"}
+            </div>
+            <div>
+              <span>Cancelled after acceptance</span>
+              <strong>{percent(cancelled, accepted)}</strong>
+              {accepted
+                ? format(cancelled) +
+                  " of " +
+                  format(accepted) +
+                  (accepted === 1 ? " assignment" : " assignments")
+                : "No assignments yet"}
+            </div>
+          </div>
+          {[
+            ["Accepted", accepted],
+            ["Pending", pending],
+            ["Rejected", rejected],
+            ["Withdrawn", withdrawn],
+          ].map(([label, n]) => (
+            <div className="gigOutcome" key={label}>
+              <div className="gigLegend">
+                <span>{label}</span>
+                <b>
+                  {format(n)} · {percent(n, applications)}
+                </b>
+              </div>
+              <progress
+                aria-label={label + " applications"}
+                value={n}
+                max={applications}
+              />
+            </div>
+          ))}
+          <p>
+            Each submission counts once. Acceptance requires a matching
+            assignment. Later cancellations remain in accepted totals. Pending
+            applications can still change the rate.
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 

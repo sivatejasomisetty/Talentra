@@ -4,7 +4,7 @@ import { roles, emailFor, groups, walkthroughs } from "./roles";
 import { Wordmark } from "../report-header";
 import PlacementDemo from "./placement-demo.jsx";
 import GigDemo from "./gig-demo.jsx";
-import BillingDemo from "./billing-demo.jsx";
+import BillingDemo, { WorkspaceDemo } from "./billing-demo.jsx";
 import { changeSchedule, initialSchedule } from "./gig-demo.mjs";
 import HiringDemo from "./hiring-demo.jsx";
 import { changeHiring, initialHiring, samplePostings } from "./hiring-demo.mjs";
@@ -17,6 +17,7 @@ export default function Login({ demo = false, start, ready, message }) {
   const [touch, feedback] = useState(false);
   const [jobs, review] = useReducer(changeHiring, initialHiring);
   const [sharing, change] = useState(false);
+  const [allocated, allocate] = useState(0);
   const [schedule, dispatch] = useReducer(changeSchedule, initialSchedule);
   const [locked, lock] = useState(null),
     [error, say] = useState(""),
@@ -111,6 +112,7 @@ export default function Login({ demo = false, start, ready, message }) {
             className="secondary"
             onClick={() => {
               change(false);
+              allocate(0);
               review({ type: "reset" });
               dispatch({ action: "reset" });
               switchTo(role);
@@ -162,12 +164,22 @@ export default function Login({ demo = false, start, ready, message }) {
               switchTo={switchTo}
             />
           )}
-          {demo && role === "billing_admin" && <BillingDemo />}
+          {demo && role === "billing_admin" && (
+            <BillingDemo allocated={allocated} />
+          )}
+          {demo && role === "tenant_admin" && (
+            <WorkspaceDemo
+              allocated={allocated}
+              allocate={allocate}
+              switchTo={switchTo}
+            />
+          )}
           {![
             "gig_worker",
             "recruiter",
             "employer_admin",
             "billing_admin",
+            "tenant_admin",
           ].includes(role) && (
             <div className="deskBody">
               <div>

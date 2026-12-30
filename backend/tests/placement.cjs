@@ -203,8 +203,26 @@ const assert = require("node:assert/strict");
     await open();
     await queue.getByRole("button", { name: /interview.*9/i }).waitFor();
     await click("Sign out");
-    await click("Billing admin");
+    await click("Workspace admin");
     await open();
+    const seats = page.getByRole("region", { name: "Licence seat usage" });
+    await seats.getByText("73.33%", { exact: true }).waitFor();
+    await seats.getByText("7", { exact: true }).waitFor();
+    for (let i = 0; i < 3; i++) await click("Assign sample seat");
+    assert.ok(
+      await page
+        .getByRole("button", { name: "Assign sample seat" })
+        .isDisabled(),
+    );
+    await seats.getByText("83.33%", { exact: true }).waitFor();
+    await click("Needs review (1)");
+    await seats.getByText("Sourcing plan").waitFor();
+    assert.equal(await seats.getByText("Team plan").count(), 0);
+    await click("Review as billing admin →");
+    await open();
+    await seats
+      .getByText("25 of 30 active seats allocated", { exact: false })
+      .waitFor();
     const net = page.getByRole("region", { name: "Net collections" });
     await net.getByText("INR 12,250.00", { exact: true }).waitFor();
     await net.getByText("2.00%").waitFor();
@@ -217,6 +235,10 @@ const assert = require("node:assert/strict");
     await click("INR");
     await click("Reset sample refund");
     await net.getByText("INR 12,250.00", { exact: true }).waitFor();
+    await click("Sign out");
+    await click("Workspace admin");
+    await open();
+    await seats.getByText("73.33%", { exact: true }).waitFor();
     await click("Sign out");
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, []);

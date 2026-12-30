@@ -31,6 +31,20 @@ COLLECTIONS = """
 """
 
 
+LICENCES = """
+SELECT l.id,p.plan_name,split_part(l.licence_status_key,'.',2) AS status,
+    l.maximum_users,l.maximum_devices_per_user,
+    (SELECT count(*) FROM licensing.seat_allocation a
+     WHERE (a.licence_id,a.tenant_id)=(l.id,l.tenant_id) AND a.allocated_at<=now()
+       AND (a.released_at IS NULL OR a.released_at>now())) AS occupied,
+    (SELECT s.period_end FROM licensing.subscription_period s WHERE s.licence_id=l.id
+      AND s.period_status_key='subscription_period_status.active'
+      AND s.period_start<=now() AND now()<s.period_end) AS period_end
+FROM licensing.licence l JOIN billing.subscription_plan p ON p.id=l.plan_id
+WHERE l.tenant_id=security.current_tenant_id() ORDER BY p.plan_name,l.id
+"""
+
+
 @router.get("/billing")
 def billing(session: Session = STAFF_SESSION):
     if not session.execute(text("""
@@ -72,18 +86,7 @@ def billing(session: Session = STAFF_SESSION):
             FROM events GROUP BY kind,currency_code,status ORDER BY currency_code,kind,status
         """, {}),
         "collections": rows(session, COLLECTIONS, {}),
-        "licences": rows(session, """
-            SELECT l.id,p.plan_name,split_part(l.licence_status_key,'.',2) AS status,
-                l.maximum_users,l.maximum_devices_per_user,
-                (SELECT count(*) FROM licensing.seat_allocation a
-                 WHERE (a.licence_id,a.tenant_id)=(l.id,l.tenant_id) AND a.allocated_at<=now()
-                   AND (a.released_at IS NULL OR a.released_at>now())) AS occupied,
-                (SELECT s.period_end FROM licensing.subscription_period s WHERE s.licence_id=l.id
-                  AND s.period_status_key='subscription_period_status.active'
-                  AND s.period_start<=now() AND now()<s.period_end) AS period_end
-            FROM licensing.licence l JOIN billing.subscription_plan p ON p.id=l.plan_id
-            WHERE l.tenant_id=security.current_tenant_id() ORDER BY p.plan_name,l.id
-        """, {}),
+        "licences": rows(session, LICENCES, {}),
     }
 
 

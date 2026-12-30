@@ -391,6 +391,8 @@ def scorecard(data):
         "",
         "## KPI planning inventory",
         "",
+        "**Metric 45 · Licence seat usage.** In the [workspace admin sample](https://talentraanalytics.vercel.app/login#join?role=tenant_admin), assign three seats, filter licences needing review and switch to billing. Active allocations rise from 22 to 25 across 30 seats. Four uncovered allocations remain visible. [SQL boundary checks](../backend/tests/collections-sql.cjs) cover period end and seat release. A successor period alone cannot verify a paid renewal or cancellation date.",
+        "",
         "**Metrics 37 and 44 · Net collections and refund rate.** Open the [billing sample](https://talentraanalytics.vercel.app/login#join?role=billing_admin) and simulate processing a second partial refund. INR collections fall from 12,250 to 11,750 and the refund rate rises from 2% to 6%. USD stays at 140. These are synthetic all-time totals. The [SQL cases](../backend/tests/collections-sql.cjs) check refund scope. Accounting recognition and provider settlement remain separate.",
         "",
         "**Metric 33 · Gig fill time.** Compare [first acceptance and current roster](backend_integration.md#time-to-fill-a-gig) for single and multi-place requests in the administrator view. The [SQL fixture](../backend/tests/gig-outcomes-sql.cjs) covers replacements and reservation mismatches. Historical first full occupancy remains unknown after turnover.",

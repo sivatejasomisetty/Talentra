@@ -1,3 +1,14 @@
+.seatUsage {
+  margin-top: 36px;
+  padding-block: 18px;
+  border-top: 1px solid #aaa69c;
+}
+.seatUsage .collectionFigures {
+  margin-block: 22px;
+}
+.seatUsage .tools {
+  margin-block: 22px;
+}
 .collections {
   margin: 26px 0;
   border-block: 1px solid #aaa69c;

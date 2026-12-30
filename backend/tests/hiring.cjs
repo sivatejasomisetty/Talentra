@@ -1142,6 +1142,12 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByText("INR 3,849.23").waitFor();
     await inspect("billing reconciliation");
     await p.getByText(/10 of 10 seats|10 \/ 10 seats/).waitFor();
+    const licences = p.getByRole("region", { name: "Licence seat usage" });
+    await licences.getByText("100%", { exact: true }).waitFor();
+    await licences
+      .getByText(/Allocations without current coverage · 10/)
+      .waitFor();
+    await licences.getByText("0", { exact: true }).waitFor();
     await p.getByText("USD", { exact: true }).click();
     await p.getByText("USD 1,200.01").waitFor();
     await p.getByText(/Collections unavailable/).waitFor();

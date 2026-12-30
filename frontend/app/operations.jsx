@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import "./operations.css";
 import { reconcileCollections } from "./collections.mjs";
+import { seatUsage } from "./seats.mjs";
+import { percent } from "./progression.mjs";
 
 const when = (value) => new Date(value).toLocaleString();
 const money = (code, value) =>
@@ -163,13 +165,73 @@ export function Finance({ data }) {
           );
         })}
       </div>
-      <h3>Seats &amp; licences</h3>
-      <p>
-        All plans, independent of the currency above. Access requires both an
-        active licence and a current subscription period.
+      <Seats licences={data.licences} asOf={data.as_of} />
+    </>
+  );
+}
+
+export function Seats({ licences, asOf }) {
+  const [onlyReview, filter] = useState(false);
+  const usage = seatUsage(licences, asOf);
+  if (!usage)
+    return (
+      <p role="alert">
+        Cannot reconcile licences. Check the seat counts and subscription dates.
       </p>
-      {!data.licences.length && <p>No licences recorded.</p>}
-      {data.licences.map((l) => (
+    );
+  const { occupied, capacity, available, uncovered, excess, plans } = usage;
+  const issues = plans.filter((plan) => plan.review);
+  return (
+    <section aria-label="Licence seat usage" className="seatUsage">
+      <h3>Seats &amp; licences</h3>
+      <div className="collectionFigures" aria-live="polite">
+        <div>
+          Active licence usage<h3>{percent(occupied, capacity)}</h3>
+          {capacity
+            ? occupied + " of " + capacity + " active seats allocated"
+            : "No active licences"}
+        </div>
+        <div>
+          Available on covered plans<h3>{available}</h3>Unallocated seats with a
+          current period
+        </div>
+      </div>
+      <p>
+        Usage counts all seats on active licences. A current subscription period
+        is also required for access. Each plan has its own limit.
+      </p>
+      {uncovered > 0 && (
+        <p className="attention">
+          Allocations without current coverage · {uncovered}
+        </p>
+      )}
+      {excess > 0 && (
+        <p className="attention">Allocations above plan limits · {excess}</p>
+      )}
+      {!plans.length ? (
+        <p>No licences recorded.</p>
+      ) : (
+        <div className="tools" role="group" aria-label="Filter licences">
+          <button
+            className="secondary"
+            aria-pressed={!onlyReview}
+            onClick={() => filter(false)}
+          >
+            All licences ({plans.length})
+          </button>
+          <button
+            className="secondary"
+            aria-pressed={onlyReview}
+            onClick={() => filter(true)}
+          >
+            Needs review ({issues.length})
+          </button>
+        </div>
+      )}
+      {onlyReview && !issues.length && plans.length > 0 && (
+        <p role="status">No allocations need review.</p>
+      )}
+      {(onlyReview ? issues : plans).map((l) => (
         <article key={l.id}>
           <div>
             <h3>{l.plan_name}</h3>
@@ -181,7 +243,7 @@ export function Finance({ data }) {
             </p>
           </div>
           <div>
-            <b className={l.occupied > l.maximum_users ? "attention" : ""}>
+            <b className={l.review ? "attention" : ""}>
               {l.occupied} / {l.maximum_users} seats
               {l.occupied > l.maximum_users
                 ? " · Over capacity"
@@ -189,6 +251,11 @@ export function Finance({ data }) {
                   ? " · Full"
                   : ""}
             </b>
+            {!l.covered && l.occupied > 0 && (
+              <p className="attention">
+                Check coverage before granting access.
+              </p>
+            )}
             <progress
               max={l.maximum_users}
               value={l.occupied}
@@ -198,7 +265,7 @@ export function Finance({ data }) {
           </div>
         </article>
       ))}
-    </>
+    </section>
   );
 }
 

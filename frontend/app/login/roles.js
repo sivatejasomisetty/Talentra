@@ -55,8 +55,6 @@ export const roles = [
     "Workspace admin",
     "Check membership and workspace capacity.",
     "Membership",
-    ["Assigned seats", "18 of 25"],
-    ["Invitations pending", "3"],
   ],
   [
     "billing_admin",
@@ -94,6 +92,8 @@ export const groups = [
 ];
 
 export const walkthroughs = {
+  tenant_admin:
+    "Assign sample seats and review coverage with the billing administrator.",
   billing_admin:
     "Simulate a partial refund and compare net collections across currencies.",
   candidate: "Withdraw an application and check the recruiter's queue.",

@@ -9,20 +9,137 @@ export const when = (value) =>
     timeStyle: "short",
   });
 
+function Fulfilment({ data, personal }) {
+  const {
+    due,
+    completed,
+    due_cancelled,
+    overdue,
+    provider_completed,
+    workers,
+    repeat_workers,
+  } = data;
+  const format = (n) => n.toLocaleString("en-US");
+  return (
+    <section className="gigReport" aria-label="Gig completion">
+      <h3>
+        Shift <em>completion.</em>
+      </h3>
+      <p>
+        {personal ? "Your assignments" : "Workspace assignments"} scheduled to
+        end in the same {data.days} days, including those applied for earlier.
+      </p>
+      {!due ? (
+        <p>No assignments due. Completion rate unavailable.</p>
+      ) : (
+        <>
+          <div className="gigTotals">
+            <div>
+              <span>Completion rate</span>
+              <strong>{percent(completed, due)}</strong>
+              {format(completed)} of {format(due)} due assignments
+            </div>
+            <div>
+              <span>Matching provider records</span>
+              <strong>{percent(provider_completed, completed)}</strong>
+              {completed
+                ? format(provider_completed) +
+                  " of " +
+                  format(completed) +
+                  " completions"
+                : "No completions recorded"}
+            </div>
+            {!personal && (
+              <div>
+                <span>Repeat worker rate</span>
+                <strong>{percent(repeat_workers, workers)}</strong>
+                {workers
+                  ? format(repeat_workers) +
+                    " of " +
+                    format(workers) +
+                    " workers completed multiple shifts"
+                  : "No workers with completions"}
+              </div>
+            )}
+          </div>
+          <div className="gigBreakdown" aria-hidden="true">
+            {[completed, due_cancelled, overdue].map((n, i) => (
+              <i key={i} style={{ width: (100 * n) / due + "%" }} />
+            ))}
+          </div>
+          <div className="gigLegend">
+            <span>Completed {format(completed)}</span>
+            <span>Cancelled {format(due_cancelled)}</span>
+            <span>Overdue {format(overdue)}</span>
+          </div>
+          {overdue > 0 && (
+            <p className="gigPending">
+              Check shifts still marked assigned or in progress after their
+              scheduled end. Provider updates may be delayed.
+            </p>
+          )}
+          <details>
+            <summary>How completion is counted</summary>
+            <p>
+              Cancelled and overdue shifts stay in the denominator. A provider
+              match requires a completed status reconciled between shift start
+              and the report cutoff. A missing match can include work managed
+              internally.
+            </p>
+            {!personal && (
+              <p>
+                Each worker with a completed shift counts once. Two or more
+                completed shifts in this window qualify as repeat work.
+              </p>
+            )}
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function GigOutcomes({ rows, days, personal }) {
   const data = rows[0];
   const { applications, accepted, pending, rejected, withdrawn, cancelled } =
     data ?? {};
+  const {
+    due,
+    completed,
+    due_cancelled,
+    overdue,
+    provider_completed,
+    workers,
+    repeat_workers,
+  } = data ?? {};
   if (
     rows.length !== 1 ||
     data?.days !== days ||
     data.conflicts !== 0 ||
     !Number.isFinite(Date.parse(data.as_of)) ||
-    ![applications, accepted, pending, rejected, withdrawn, cancelled].every(
-      (n) => Number.isSafeInteger(n) && n >= 0,
-    ) ||
+    ![
+      applications,
+      accepted,
+      pending,
+      rejected,
+      withdrawn,
+      cancelled,
+      due,
+      completed,
+      due_cancelled,
+      overdue,
+      provider_completed,
+      ...(personal ? [] : [workers, repeat_workers]),
+    ].every((n) => Number.isSafeInteger(n) && n >= 0) ||
     accepted + pending + rejected + withdrawn !== applications ||
-    cancelled > accepted
+    cancelled > accepted ||
+    completed + due_cancelled + overdue !== due ||
+    provider_completed > completed ||
+    (personal
+      ? "workers" in data || "repeat_workers" in data
+      : repeat_workers > workers ||
+        workers + repeat_workers > completed ||
+        (completed === workers) !== (repeat_workers === 0))
   )
     return (
       <p role="alert">
@@ -32,62 +149,70 @@ export function GigOutcomes({ rows, days, personal }) {
     );
   const format = (n) => n.toLocaleString("en-US");
   return (
-    <section className="gigReport" aria-label="Gig acceptance">
-      <h3>
-        {personal ? "Your gig" : "Workspace gig"} <em>acceptance.</em>
-      </h3>
-      <p>
-        {personal
-          ? "Your applications in this workspace"
-          : "All workspace applications"}{" "}
-        · Last {days} days through {when(data.as_of)}
-      </p>
-      {!applications ? (
-        <p>No gig applications in this period. Acceptance rate unavailable.</p>
-      ) : (
-        <>
-          <div className="gigTotals">
-            <div>
-              <span>Accepted</span>
-              <strong>{percent(accepted, applications)}</strong>
-              {format(accepted)} of {format(applications)} applications
-            </div>
-            <div>
-              <span>Cancelled after acceptance</span>
-              <strong>{percent(cancelled, accepted)}</strong>
-              {accepted
-                ? format(cancelled) + " of " + format(accepted) + " assignments"
-                : "No assignments yet"}
-            </div>
-          </div>
-          {[
-            ["Accepted", accepted],
-            ["Pending", pending],
-            ["Rejected", rejected],
-            ["Withdrawn", withdrawn],
-          ].map(([label, n]) => (
-            <div className="gigOutcome" key={label}>
-              <div className="gigLegend">
-                <span>{label}</span>
-                <b>
-                  {format(n)} · {percent(n, applications)}
-                </b>
-              </div>
-              <progress
-                aria-label={label + " applications"}
-                value={n}
-                max={applications}
-              />
-            </div>
-          ))}
+    <>
+      <section className="gigReport" aria-label="Gig acceptance">
+        <h3>
+          {personal ? "Your gig" : "Workspace gig"} <em>acceptance.</em>
+        </h3>
+        <p>
+          {personal
+            ? "Your applications in this workspace"
+            : "All workspace applications"}{" "}
+          · Last {days} days through {when(data.as_of)}
+        </p>
+        {!applications ? (
           <p>
-            Each submission counts once. Acceptance requires a matching
-            assignment. Later cancellations remain in accepted totals. Pending
-            applications can still change the rate.
+            No gig applications in this period. Acceptance rate unavailable.
           </p>
-        </>
-      )}
-    </section>
+        ) : (
+          <>
+            <div className="gigTotals">
+              <div>
+                <span>Accepted</span>
+                <strong>{percent(accepted, applications)}</strong>
+                {format(accepted)} of {format(applications)} applications
+              </div>
+              <div>
+                <span>Cancelled after acceptance</span>
+                <strong>{percent(cancelled, accepted)}</strong>
+                {accepted
+                  ? format(cancelled) +
+                    " of " +
+                    format(accepted) +
+                    " assignments"
+                  : "No assignments yet"}
+              </div>
+            </div>
+            {[
+              ["Accepted", accepted],
+              ["Pending", pending],
+              ["Rejected", rejected],
+              ["Withdrawn", withdrawn],
+            ].map(([label, n]) => (
+              <div className="gigOutcome" key={label}>
+                <div className="gigLegend">
+                  <span>{label}</span>
+                  <b>
+                    {format(n)} · {percent(n, applications)}
+                  </b>
+                </div>
+                <progress
+                  aria-label={label + " applications"}
+                  value={n}
+                  max={applications}
+                />
+              </div>
+            ))}
+            <p>
+              Each submission counts once. Acceptance requires a matching
+              assignment. Later cancellations remain in accepted totals. Pending
+              applications can still change the rate.
+            </p>
+          </>
+        )}
+      </section>
+      <Fulfilment data={data} personal={personal} />
+    </>
   );
 }
 

@@ -69,3 +69,21 @@
 .marketplace details button {
   margin: 4px 8px 4px 0;
 }
+.gigBreakdown {
+  display: flex;
+  height: 20px;
+  margin-bottom: 12px;
+}
+.gigBreakdown i:first-child {
+  background: #5146cf;
+}
+.gigBreakdown i:nth-child(2) {
+  background: repeating-linear-gradient(120deg, #e1def9 0 4px, #938ac7 4px 6px);
+}
+.gigBreakdown i:last-child {
+  background: #bc451a;
+}
+.gigReport summary {
+  padding-block: 12px;
+  cursor: pointer;
+}

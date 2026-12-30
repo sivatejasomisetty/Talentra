@@ -387,6 +387,14 @@ const origin = "http://127.0.0.1:" + port,
             rejected: 0,
             conflicts: Number(days === 365),
             cancelled: Number(accepted > 0),
+            due: days === 10 ? 0 : 6,
+            completed: days === 10 ? 0 : 3,
+            due_cancelled: days === 10 ? 0 : 1,
+            overdue: days === 10 ? 0 : 2,
+            provider_completed: days === 10 ? 0 : days === 30 ? 4 : 2,
+            ...(path.startsWith("/employer/")
+              ? { workers: 2, repeat_workers: 1 }
+              : {}),
           },
         ]);
       }
@@ -925,6 +933,11 @@ const origin = "http://127.0.0.1:" + port,
     const gigOutcomes = p.getByRole("region", { name: "Gig acceptance" });
     await gigOutcomes.getByText("4 of 8 applications").waitFor();
     await gigOutcomes.getByText("1 of 4 assignments").waitFor();
+    const shifts = p.getByRole("region", { name: "Gig completion" });
+    await shifts
+      .getByText("1 of 2 workers completed multiple shifts")
+      .waitFor();
+    await shifts.getByText("3 of 6 due assignments").waitFor();
     await p.getByRole("button", { name: "Gig requests", exact: true }).click();
     await p.getByText("Post a gig", { exact: true }).click();
     await p.getByLabel("Gig title").fill(shift.title);
@@ -945,9 +958,18 @@ const origin = "http://127.0.0.1:" + port,
     await gigPanel.getByText("My outcomes", { exact: true }).click();
     await gigOutcomes.getByText("2 of 4 applications").waitFor();
     await gigOutcomes.getByText("1 of 2 assignments").waitFor();
+    await shifts.getByText("2 of 3 completions").waitFor();
+    await shifts.getByText("Overdue 2").waitFor();
+    assert.equal(await shifts.getByText("Repeat worker rate").count(), 0);
     await inspect("personal gig outcomes");
     await gigPanel.getByText("10 days", { exact: true }).click();
     await gigOutcomes.getByText(/No gig applications/).waitFor();
+    await shifts.getByText(/No assignments due/).waitFor();
+    await gigPanel.getByText("30 days", { exact: true }).click();
+    await gigPanel.getByText(/could not be reconciled/).waitFor();
+    assert.equal(await shifts.count(), 0);
+    await gigPanel.getByText("90 days", { exact: true }).click();
+    await shifts.getByText("Overdue 2").waitFor();
     await gigPanel.getByText("365 days", { exact: true }).click();
     await gigPanel.getByText(/could not be reconciled/).waitFor();
     assert.equal(await gigOutcomes.count(), 0);

@@ -255,6 +255,16 @@ Decisions require V029. Earlier schemas hide the controls and return 503 for tho
 
 **Upcoming capacity** divides reserved places by capacity for future open and filled requests across the workspace, independent of pagination. Empty schedules have no percentage. **Earnings** sums each provider field separately and preserves decimal strings. Missing fields stay missing. A reported zero contributes one observation. Latest update is the most recent reconciliation in the currency group. Posted prices, projections and estimates never increase the total. No currency conversion takes place.
 
+### Shift completion and repeat workers
+
+The same outcome response includes a second cohort based on scheduled end time. Compare `end_at` against the same inclusive window even if the application was submitted earlier. A future shift contributes nothing to this cohort. An empty application cohort can still have due shifts.
+
+- **Completion** divides completed assignments by all assignments due. Completed, cancelled and still assigned or in progress at cutoff must sum to the total due. The last group is labelled overdue. It can include delayed provider updates.
+- **Provider matches** count completed assignments with a completed external status and reconciliation timestamp between scheduled start and cutoff. The denominator is all completed assignments. A missing provider record alone cannot establish failed fulfilment.
+- **Repeat workers** count distinct workers with two or more completed assignments divided by distinct workers with at least one. Only the workspace administrator response includes these counts. The period is based on scheduled end because the assignment table lacks a dedicated completion timestamp.
+
+For example, three completions by two workers, one cancellation and two overdue shifts yield 50% completion and 50% repeat workers. One matching provider record gives 33.33% coverage. A zero denominator yields an unavailable rate. This example uses the SQL test fixture.
+
 ### Provider adapter contract
 
 V029 supplies a transactional command queue and snapshot receiver. No external service is connected. After explicit provisioning approval, bind a dedicated provider login and code to each permitted tenant in `integration.gig_provider_binding`. Grant that login only schema usage and execution of the two integration functions below. Use the actual bound session login. Role switching cannot supply a different provider identity.

@@ -391,6 +391,8 @@ def scorecard(data):
         "",
         "## KPI planning inventory",
         "",
+        "**Metrics 31 and 34 · Shift completion and repeat workers.** The [outcome report](backend_integration.md#shift-completion-and-repeat-workers) uses scheduled end time. Review overdue shifts and provider matches alongside completions. Repeat worker counts are restricted to workspace administrators. The [fixture](../backend/tests/gig-outcomes-sql.cjs) checks both scope and arithmetic. Live provider reconciliation remains open.",
+        "",
         "**Metric 30 · Gig acceptance.** Workers can open **My outcomes** and workspace administrators can open **Gig outcomes**. The [SQL checks](../backend/tests/gig-outcomes-sql.cjs) exercise a cancelled assignment, workspace isolation, worker scope, missing assignments and the window boundary. Verify these [two routes](backend_integration.md) with independent signed-in users before release.",
         "",
         f"The presentation register contains {len(data['metrics'])} definitions. Its initial labels are {states['Model']} modelled, {states['Partial']} partial and {states['Gap']} gaps. They describe planning coverage, not production tests. Select a stakeholder in the website’s PostgreSQL scorecard to inspect a decision, denominator and failure case.",

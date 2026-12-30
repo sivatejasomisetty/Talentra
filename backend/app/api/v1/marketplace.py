@@ -115,16 +115,52 @@ PERSONAL = """
 """
 
 
+def outcomes_sql(*, personal: bool) -> str:
+    # Keep the submission and scheduled-end cohorts independent, at one cutoff.
+    scope = PERSONAL if personal else ""
+    workforce = "" if personal else """
+        ,count(*) FILTER (WHERE done>0) AS workers
+        ,count(*) FILTER (WHERE done>=2) AS repeat_workers
+    """
+    return f"""
+        SELECT submissions.*, shifts.*
+        FROM ({OUTCOMES} {scope}) submissions
+        CROSS JOIN (
+          SELECT coalesce(sum(n),0)::bigint AS due,
+            coalesce(sum(done),0)::bigint AS completed,
+            coalesce(sum(stopped),0)::bigint AS due_cancelled,
+            coalesce(sum(open_count),0)::bigint AS overdue,
+            coalesce(sum(matched),0)::bigint AS provider_completed
+            {workforce}
+          FROM (
+            SELECT a.gig_worker_profile_id, count(*) AS n,
+              count(*) FILTER (WHERE a.assignment_status_key='gig_assignment_status.completed') AS done,
+              count(*) FILTER (WHERE a.assignment_status_key='gig_assignment_status.cancelled') AS stopped,
+              count(*) FILTER (WHERE a.assignment_status_key IN
+                ('gig_assignment_status.assigned','gig_assignment_status.in_progress')) AS open_count,
+              count(*) FILTER (WHERE a.assignment_status_key='gig_assignment_status.completed'
+                AND f.external_status='completed' AND f.last_reconciled_at BETWEEN a.start_at AND now()) AS matched
+            FROM gig.gig_assignment a
+            LEFT JOIN gig.external_fulfilment_reference f ON f.gig_assignment_id=a.id
+            WHERE a.tenant_id=security.current_tenant_id()
+              AND a.end_at BETWEEN now()-CAST(:days AS integer)*interval '24 hours' AND now()
+              {scope}
+            GROUP BY a.gig_worker_profile_id
+          ) per_worker
+        ) shifts
+    """
+
+
 @router.get("/gigs/outcomes")
 def worker_outcomes(days: int = Query(90, ge=1, le=365), session: Session = WORKER_SESSION):
-    return rows(session, OUTCOMES + PERSONAL, {"days": days})
+    return rows(session, outcomes_sql(personal=True), {"days": days})
 
 
 @router.get("/employer/gigs/outcomes")
 def employer_outcomes(days: int = Query(90, ge=1, le=365), session: Session = STAFF_SESSION):
     if not session.execute(text("SELECT " + ADMIN)).scalar_one():
         raise AuthorizationError("Gig administration required")
-    return rows(session, OUTCOMES, {"days": days})
+    return rows(session, outcomes_sql(personal=False), {"days": days})
 
 
 @router.get("/gigs/earnings")

@@ -22,7 +22,7 @@ const fixture = `WITH apps AS (
     (7,1,7,'applied',-1), (8,1,8,'accepted',2), (9,3,7,'accepted',2)
   ) f(id,tenant_id,worker,status,age)
 ), assignments AS (
-  SELECT id, tenant_id, id AS gig_application_id, id AS gig_request_id,
+  SELECT id, tenant_id, id AS gig_application_id, CASE WHEN id IN (12,14) THEN 1 ELSE id END AS gig_request_id,
     worker AS gig_worker_profile_id, 'gig_assignment_status.'||status AS assignment_status_key,
     now()-(age+1)*interval '24 hours' AS created_at,
     now()-age*interval '24 hours'-interval '1 hour' AS start_at, now()-age*interval '24 hours' AS end_at
@@ -30,6 +30,13 @@ const fixture = `WITH apps AS (
     (10,1,7,'completed',10),(11,1,7,'completed',3),(12,1,8,'completed',1),
     (13,1,8,'in_progress',1),(14,1,7,'assigned',-1),(15,1,7,'completed',11),
     (16,2,7,'completed',1)) f(id,tenant_id,worker,status,age)
+), requests AS (
+  SELECT id,tenant_id,capacity,accepted_count,'gig_request_status.'||status AS request_status_key,
+    now()-age*interval '24 hours' AS created_at
+  FROM (VALUES (1,1,2,2,'filled',5),(8,1,1,1,'filled',1),(9,1,1,0,'open',10),
+    (11,1,2,1,'open',5),(13,1,1,1,'cancelled',4),(15,1,1,1,'filled',13),
+    (16,2,1,1,'filled',6),(17,4,1,1,'filled',3)
+  ) r(id,tenant_id,capacity,accepted_count,status,age)
 ), providers(gig_assignment_id,external_status,last_reconciled_at) AS (
   VALUES (10,'completed',now()), (11,'assigned',now()), (12,'completed',now()+interval '1 hour')
 ), workers(id,user_account_id,worker_status_key) AS (
@@ -45,13 +52,16 @@ async function main() {
       [1, 80, [3, 1, 0, 1, 1, 0, 0], [3, 1, 0, 2, 0]],
       [1, 99, [0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0]],
       [3, 70, [1, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0]],
+      [4, null, [0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]],
+      [5, null, [0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]],
     ]) {
       const sql = (actor ? workerQuery : workspaceQuery)
         .replaceAll(":days", "10")
         .replaceAll("security.current_tenant_id()", String(tenant))
         .replaceAll("security.current_user_id()", String(actor))
         .replace("gig.gig_application a", "apps a")
-        .replace("gig.gig_assignment g", "assignments g")
+        .replaceAll("gig.gig_assignment g", "assignments g")
+        .replace("gig.gig_request r", "requests r")
         .replace("gig.gig_assignment a", "assignments a")
         .replace("gig.external_fulfilment_reference f", "providers f")
         .replaceAll("gig.gig_worker_profile w", "workers w");
@@ -69,7 +79,34 @@ async function main() {
         ],
         shifts,
       );
-      if (actor) assert.ok(!("workers" in row || "repeat_workers" in row));
+      if (actor)
+        assert.ok(
+          !("workers" in row || "repeat_workers" in row || "fill_times" in row),
+        );
+      else if (tenant === 1)
+        assert.deepEqual(row.fill_times, {
+          single: {
+            requests: 2,
+            started: 1,
+            filled: 1,
+            first_hours: 0,
+            full_hours: 0,
+            conflicts: 0,
+          },
+          multiple: {
+            requests: 2,
+            started: 2,
+            filled: 1,
+            first_hours: 36,
+            full_hours: 120,
+            conflicts: 0,
+          },
+        });
+      else if (tenant === 4) {
+        assert.equal(row.fill_times.single.conflicts, 1);
+        assert.equal(row.fill_times.single.first_hours, null);
+        assert.equal(row.fill_times.single.full_hours, null);
+      } else assert.deepEqual(row.fill_times, {});
       assert.deepEqual(
         [
           "applications",
@@ -83,7 +120,7 @@ async function main() {
         expected,
       );
     }
-    console.log("Gig outcomes passed five inline PostgreSQL cases.");
+    console.log("Gig outcomes passed seven inline PostgreSQL cases.");
   } finally {
     await db.close();
   }

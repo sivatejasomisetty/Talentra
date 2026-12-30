@@ -9,6 +9,123 @@ export const when = (value) =>
     timeStyle: "short",
   });
 
+function FillTimes({ groups, days }) {
+  const [choice, choose] = useState("multiple");
+  const labels = { single: "One place", multiple: "Multiple places" };
+  const validTime = (n, value) =>
+    n
+      ? Number.isFinite(value) && value >= 0 && value <= days * 24
+      : value === null;
+  if (
+    !groups ||
+    typeof groups !== "object" ||
+    Array.isArray(groups) ||
+    !Object.entries(groups).every(([key, row]) => {
+      if (!Object.hasOwn(labels, key) || !row) return false;
+      const { requests, started, filled, first_hours, full_hours, conflicts } =
+        row;
+      return (
+        conflicts === 0 &&
+        [requests, started, filled].every(
+          (n) => Number.isSafeInteger(n) && n >= 0,
+        ) &&
+        requests > 0 &&
+        filled <= started &&
+        started <= requests &&
+        validTime(started, first_hours) &&
+        validTime(filled, full_hours) &&
+        (filled !== started || !filled || first_hours <= full_hours)
+      );
+    })
+  )
+    return (
+      <p role="alert">
+        Fill times unavailable. Check assignment dates and reserved places.
+      </p>
+    );
+  const key = groups[choice] ? choice : Object.keys(groups)[0];
+  const row = groups[key];
+  const count = (n) => n.toLocaleString("en-US");
+  const hours = (n) =>
+    n === null
+      ? "Unavailable"
+      : n > 0 && n < 0.1
+        ? "<0.1 h"
+        : n.toLocaleString("en-US", { maximumFractionDigits: 1 }) + " h";
+  return (
+    <section className="gigReport" aria-label="Time to fill">
+      <div className="tools">
+        <h3>
+          Time to <em>fill.</em>
+        </h3>
+        {Object.keys(groups).length > 1 && (
+          <div
+            className="gigCurrencies"
+            role="group"
+            aria-label="Request capacity"
+          >
+            {Object.entries(labels).map(([id, label]) => (
+              <button
+                className="secondary"
+                key={id}
+                aria-pressed={key === id}
+                onClick={() => choose(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {!row ? (
+        <p>No non-cancelled requests created in this period.</p>
+      ) : (
+        <>
+          <p>
+            {labels[key]} · {count(row.requests)} requests created in the last{" "}
+            {days} days, excluding cancelled requests.
+          </p>
+          <div className="gigTotals" aria-live="polite">
+            <div>
+              <span>Median to first acceptance</span>
+              <strong>{hours(row.first_hours)}</strong>
+              {count(row.started)} requests with an acceptance
+            </div>
+            <div>
+              <span>Median to fill current roster</span>
+              <strong>{hours(row.full_hours)}</strong>
+              {count(row.filled)} requests at capacity
+            </div>
+            <div>
+              <span>Below capacity</span>
+              <strong>{count(row.requests - row.filled)}</strong>
+              {count(row.requests - row.started)} without an acceptance
+            </div>
+          </div>
+          <progress
+            aria-label="Requests at capacity"
+            value={row.filled}
+            max={row.requests}
+          />
+          <div className="gigLegend">
+            <span>At capacity</span>
+            <b>{percent(row.filled, row.requests)}</b>
+          </div>
+          <details>
+            <summary>How fill times are calculated</summary>
+            <p>
+              Both clocks start at request creation. The first acceptance still
+              counts if a worker later cancels. For full requests, the second
+              clock stops at the latest booking still on the roster, including
+              replacements. The medians can cover different requests.
+            </p>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Fulfilment({ data, personal }) {
   const {
     due,
@@ -136,7 +253,7 @@ export function GigOutcomes({ rows, days, personal }) {
     completed + due_cancelled + overdue !== due ||
     provider_completed > completed ||
     (personal
-      ? "workers" in data || "repeat_workers" in data
+      ? "workers" in data || "repeat_workers" in data || "fill_times" in data
       : repeat_workers > workers ||
         workers + repeat_workers > completed ||
         (completed === workers) !== (repeat_workers === 0))
@@ -212,6 +329,7 @@ export function GigOutcomes({ rows, days, personal }) {
         )}
       </section>
       <Fulfilment data={data} personal={personal} />
+      {!personal && <FillTimes groups={data.fill_times} days={days} />}
     </>
   );
 }

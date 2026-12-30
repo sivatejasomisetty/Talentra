@@ -255,6 +255,16 @@ Decisions require V029. Earlier schemas hide the controls and return 503 for tho
 
 **Upcoming capacity** divides reserved places by capacity for future open and filled requests across the workspace, independent of pagination. Empty schedules have no percentage. **Earnings** sums each provider field separately and preserves decimal strings. Missing fields stay missing. A reported zero contributes one observation. Latest update is the most recent reconciliation in the currency group. Posted prices, projections and estimates never increase the total. No currency conversion takes place.
 
+### Time to fill a gig
+
+In **Manage gigs and assignments**, choose **Gig outcomes**. The administrator response groups non-cancelled requests by one or multiple places. The window filters request creation timestamps, so each request has one vote regardless of capacity or application volume.
+
+- **First acceptance** uses the earliest assignment creation, even if later cancelled. Requests without a booking stay visible in counts and have no duration.
+- **Current roster** uses the latest non-cancelled assignment creation for requests whose retained assignment count equals capacity. This can include replacement workers. Earlier points at which a request was full cannot be reconstructed reliably from current rows.
+- **Below capacity** includes every request with fewer retained bookings than places. It can include past or paused work. It is not a count of available shifts.
+
+The two median samples can differ. For example, a two-place request first booked after 48 hours and completed by replacement at 120 hours, plus another partially booked after 24 hours, give a 36-hour median first booking and a 120-hour median current roster. Zero hours is valid. Missing observations have no median. A reservation mismatch or assignment outside the request-to-cutoff interval suppresses the fill report. The personal endpoint omits these aggregates.
+
 ### Shift completion and repeat workers
 
 The same outcome response includes a second cohort based on scheduled end time. Compare `end_at` against the same inclusive window even if the application was submitted earlier. A future shift contributes nothing to this cohort. An empty application cohort can still have due shifts.

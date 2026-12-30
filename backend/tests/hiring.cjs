@@ -393,7 +393,31 @@ const origin = "http://127.0.0.1:" + port,
             overdue: days === 10 ? 0 : 2,
             provider_completed: days === 10 ? 0 : days === 30 ? 4 : 2,
             ...(path.startsWith("/employer/")
-              ? { workers: 2, repeat_workers: 1 }
+              ? {
+                  workers: days === 10 ? 0 : 2,
+                  repeat_workers: days === 10 ? 0 : 1,
+                  fill_times:
+                    days === 10
+                      ? {}
+                      : {
+                          single: {
+                            requests: 2,
+                            started: 1,
+                            filled: 1,
+                            first_hours: 0,
+                            full_hours: 0,
+                            conflicts: 0,
+                          },
+                          multiple: {
+                            requests: 2,
+                            started: 2,
+                            filled: 1,
+                            first_hours: 36,
+                            full_hours: 120,
+                            conflicts: 0,
+                          },
+                        },
+                }
               : {}),
           },
         ]);
@@ -938,6 +962,17 @@ const origin = "http://127.0.0.1:" + port,
       .getByText("1 of 2 workers completed multiple shifts")
       .waitFor();
     await shifts.getByText("3 of 6 due assignments").waitFor();
+    const fill = p.getByRole("region", { name: "Time to fill" });
+    await fill.getByText("36 h", { exact: true }).waitFor();
+    await fill.getByText("120 h", { exact: true }).waitFor();
+    await fill.getByRole("button", { name: "One place" }).click();
+    assert.equal(await fill.getByText("0 h", { exact: true }).count(), 2);
+    await inspect("gig fill times");
+    await p
+      .getByRole("group", { name: "Gig submission window" })
+      .getByText("10 days")
+      .click();
+    await fill.getByText(/No non-cancelled requests/).waitFor();
     await p.getByRole("button", { name: "Gig requests", exact: true }).click();
     await p.getByText("Post a gig", { exact: true }).click();
     await p.getByLabel("Gig title").fill(shift.title);
@@ -958,6 +993,7 @@ const origin = "http://127.0.0.1:" + port,
     await gigPanel.getByText("My outcomes", { exact: true }).click();
     await gigOutcomes.getByText("2 of 4 applications").waitFor();
     await gigOutcomes.getByText("1 of 2 assignments").waitFor();
+    assert.equal(await fill.count(), 0);
     await shifts.getByText("2 of 3 completions").waitFor();
     await shifts.getByText("Overdue 2").waitFor();
     assert.equal(await shifts.getByText("Repeat worker rate").count(), 0);

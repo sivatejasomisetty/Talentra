@@ -115,6 +115,38 @@ PERSONAL = """
 """
 
 
+# Cancellation history does not reconstruct every earlier roster. Measure
+# the last booking on the retained roster only when all places are occupied.
+FILL_TIMES = """
+    CROSS JOIN (
+      SELECT coalesce(jsonb_object_agg(kind, to_jsonb(stats)-'kind'), '{}'::jsonb) AS fill_times
+      FROM (
+        SELECT CASE WHEN capacity=1 THEN 'single' ELSE 'multiple' END AS kind,
+          count(*) AS requests, count(first_hours) AS started,
+          count(*) FILTER (WHERE retained=capacity) AS filled,
+          count(*) FILTER (WHERE retained<>accepted_count OR invalid_time) AS conflicts,
+          percentile_cont(0.5) WITHIN GROUP (ORDER BY first_hours) AS first_hours,
+          percentile_cont(0.5) WITHIN GROUP (ORDER BY roster_hours)
+            FILTER (WHERE retained=capacity) AS full_hours
+        FROM (
+          SELECT r.id,r.capacity,r.accepted_count,
+            count(g.id) FILTER (WHERE g.assignment_status_key<>'gig_assignment_status.cancelled') AS retained,
+            bool_or(g.created_at<r.created_at OR g.created_at>now()) AS invalid_time,
+            extract(epoch FROM min(g.created_at)-r.created_at)/3600 AS first_hours,
+            extract(epoch FROM (max(g.created_at) FILTER (
+              WHERE g.assignment_status_key<>'gig_assignment_status.cancelled'))-r.created_at)/3600 AS roster_hours
+          FROM gig.gig_request r
+          LEFT JOIN gig.gig_assignment g ON (g.tenant_id,g.gig_request_id)=(r.tenant_id,r.id)
+          WHERE r.tenant_id=security.current_tenant_id()
+            AND r.request_status_key<>'gig_request_status.cancelled'
+            AND r.created_at BETWEEN now()-CAST(:days AS integer)*interval '24 hours' AND now()
+          GROUP BY r.id,r.capacity,r.accepted_count,r.created_at
+        ) roster GROUP BY 1
+      ) stats
+    ) staffing
+"""
+
+
 def outcomes_sql(*, personal: bool) -> str:
     # Keep the submission and scheduled-end cohorts independent, at one cutoff.
     scope = PERSONAL if personal else ""
@@ -123,7 +155,7 @@ def outcomes_sql(*, personal: bool) -> str:
         ,count(*) FILTER (WHERE done>=2) AS repeat_workers
     """
     return f"""
-        SELECT submissions.*, shifts.*
+        SELECT submissions.*, shifts.* {"" if personal else ", staffing.fill_times"}
         FROM ({OUTCOMES} {scope}) submissions
         CROSS JOIN (
           SELECT coalesce(sum(n),0)::bigint AS due,
@@ -148,6 +180,7 @@ def outcomes_sql(*, personal: bool) -> str:
             GROUP BY a.gig_worker_profile_id
           ) per_worker
         ) shifts
+        {"" if personal else FILL_TIMES}
     """
 
 

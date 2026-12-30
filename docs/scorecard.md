@@ -117,6 +117,8 @@ The supplied [docket](reference/Talentra-Database-Design-Hackathon-Docket.pdf) c
 
 ## KPI planning inventory
 
+**Metric 33 · Gig fill time.** Compare [first acceptance and current roster](backend_integration.md#time-to-fill-a-gig) for single and multi-place requests in the administrator view. The [SQL fixture](../backend/tests/gig-outcomes-sql.cjs) covers replacements and reservation mismatches. Historical first full occupancy remains unknown after turnover.
+
 **Metrics 31 and 34 · Shift completion and repeat workers.** The [outcome report](backend_integration.md#shift-completion-and-repeat-workers) uses scheduled end time. Review overdue shifts and provider matches alongside completions. Repeat worker counts are restricted to workspace administrators. The [fixture](../backend/tests/gig-outcomes-sql.cjs) checks both scope and arithmetic. Live provider reconciliation remains open.
 
 **Metric 30 · Gig acceptance.** Workers can open **My outcomes** and workspace administrators can open **Gig outcomes**. The [SQL checks](../backend/tests/gig-outcomes-sql.cjs) exercise a cancelled assignment, workspace isolation, worker scope, missing assignments and the window boundary. Verify these [two routes](backend_integration.md) with independent signed-in users before release.

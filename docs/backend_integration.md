@@ -246,6 +246,10 @@ In the authenticated website, **Gig worker** opens the employer workspace and se
 | POST /gigs/applications/{application}/withdraw | Only the worker can withdraw. A previously accepted application returns a conflict. |
 | POST /gigs/applications/{application}/cancel | The worker releases an undispatched reservation immediately. Once dispatch begins the response is cancellation_pending until the provider decides. |
 | GET /gigs/earnings | One row per currency, for this worker and workspace across all reconciled assignments. Each field has an observation count. |
+| GET /gigs/outcomes | **My outcomes** covers the active worker's submissions in the selected workspace. |
+| GET /employer/gigs/outcomes | **Gig outcomes** covers the whole workspace for tenant and employer administrators. |
+
+Both outcome routes accept `days` from 1 to 365 (default 90). Each returns one aggregate row for applications submitted between the transaction timestamp minus that many 24-hour intervals and the timestamp itself, inclusive. The window applies to submissions. Assignment status is current at the snapshot. A pending cancellation stays accepted until resolved. A confirmed cancellation counts in both accepted and cancelled, with cancelled divided by accepted. The four application counts must reconcile to all submissions. Suppress the chart for mismatched assignments, inconsistent status or invalid assignment dates. See the [inline SQL cases](../backend/tests/gig-outcomes-sql.cjs).
 
 Decisions require V029. Earlier schemas hide the controls and return 503 for those POST routes. A stale or inaccessible decision returns 409. Refresh after a conflict or connection loss. A pending cancellation still counts toward occupancy and blocks overlapping reservations. A denial keeps the reservation. Contact operations for disputed decisions or legacy assignments with an unknown handoff state.
 

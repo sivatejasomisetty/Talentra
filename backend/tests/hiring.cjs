@@ -372,6 +372,24 @@ const origin = "http://127.0.0.1:" + port,
             },
           ],
         });
+      if (path === "/employer/gigs/outcomes" || path === "/gigs/outcomes") {
+        const days = Number(u.searchParams.get("days"));
+        const accepted =
+          days === 10 ? 0 : path.startsWith("/employer/") ? 4 : 2;
+        return send([
+          {
+            days,
+            as_of: previewData.snapshot_at,
+            applications: accepted * 2,
+            accepted,
+            pending: accepted,
+            withdrawn: 0,
+            rejected: 0,
+            conflicts: Number(days === 365),
+            cancelled: Number(accepted > 0),
+          },
+        ]);
+      }
       if (path === "/employer/gigs") {
         if (req.method() === "POST") {
           const payload = req.postDataJSON();
@@ -903,6 +921,11 @@ const origin = "http://127.0.0.1:" + port,
     assert.equal(overviewRequests, beforePublication + 1);
     await p.getByText(/Published · JOB-TEST/).waitFor();
     await p.getByText("Manage gigs and assignments").click();
+    await p.getByRole("button", { name: "Gig outcomes", exact: true }).click();
+    const gigOutcomes = p.getByRole("region", { name: "Gig acceptance" });
+    await gigOutcomes.getByText("4 of 8 applications").waitFor();
+    await gigOutcomes.getByText("1 of 4 assignments").waitFor();
+    await p.getByRole("button", { name: "Gig requests", exact: true }).click();
     await p.getByText("Post a gig", { exact: true }).click();
     await p.getByLabel("Gig title").fill(shift.title);
     await p.getByLabel("Work description").fill(shift.description);
@@ -918,6 +941,17 @@ const origin = "http://127.0.0.1:" + port,
       await p.getByText(action, { exact: true }).click();
     }
     await openPersonal("Gig worker", "Open gigs");
+    const gigPanel = p.getByRole("region", { name: "Marketplace" });
+    await gigPanel.getByText("My outcomes", { exact: true }).click();
+    await gigOutcomes.getByText("2 of 4 applications").waitFor();
+    await gigOutcomes.getByText("1 of 2 assignments").waitFor();
+    await inspect("personal gig outcomes");
+    await gigPanel.getByText("10 days", { exact: true }).click();
+    await gigOutcomes.getByText(/No gig applications/).waitFor();
+    await gigPanel.getByText("365 days", { exact: true }).click();
+    await gigPanel.getByText(/could not be reconciled/).waitFor();
+    assert.equal(await gigOutcomes.count(), 0);
+    await gigPanel.getByText("Open gigs", { exact: true }).click();
     await p.getByText("Schedule conflict").waitFor();
     await p.getByText("Apply for this shift").click();
     await p.getByLabel("Note to employer").fill("Available");

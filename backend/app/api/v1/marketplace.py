@@ -90,6 +90,43 @@ def mine(offset: int = Query(0, ge=0), session: Session = WORKER_SESSION):
     """ + PAGE, {"offset": offset})
 
 
+# V004 guarantees at most one assignment per application. A cancellation
+# releases capacity but preserves the original acceptance.
+OUTCOMES = """
+    SELECT now() AS as_of, CAST(:days AS integer) AS days,
+        count(*) AS applications,
+        count(*) FILTER (WHERE g.id IS NOT NULL) AS accepted,
+        count(*) FILTER (WHERE g.assignment_status_key='gig_assignment_status.cancelled') AS cancelled,
+        count(*) FILTER (WHERE a.application_status_key='gig_application_status.applied') AS pending,
+        count(*) FILTER (WHERE a.application_status_key='gig_application_status.withdrawn') AS withdrawn,
+        count(*) FILTER (WHERE a.application_status_key='gig_application_status.rejected') AS rejected,
+        count(*) FILTER (WHERE (a.application_status_key='gig_application_status.accepted')
+            IS DISTINCT FROM (g.id IS NOT NULL)
+            OR g.gig_worker_profile_id<>a.gig_worker_profile_id OR g.gig_request_id<>a.gig_request_id
+            OR g.created_at<a.applied_at OR g.created_at>now()) AS conflicts
+    FROM gig.gig_application a
+    LEFT JOIN gig.gig_assignment g ON (g.gig_application_id,g.tenant_id)=(a.id,a.tenant_id)
+    WHERE a.tenant_id=security.current_tenant_id()
+      AND a.applied_at BETWEEN now()-CAST(:days AS integer)*interval '24 hours' AND now()
+"""
+PERSONAL = """
+    AND EXISTS (SELECT FROM gig.gig_worker_profile w WHERE w.id=a.gig_worker_profile_id
+        AND w.user_account_id=security.current_user_id() AND w.worker_status_key='gig_worker_status.active')
+"""
+
+
+@router.get("/gigs/outcomes")
+def worker_outcomes(days: int = Query(90, ge=1, le=365), session: Session = WORKER_SESSION):
+    return rows(session, OUTCOMES + PERSONAL, {"days": days})
+
+
+@router.get("/employer/gigs/outcomes")
+def employer_outcomes(days: int = Query(90, ge=1, le=365), session: Session = STAFF_SESSION):
+    if not session.execute(text("SELECT " + ADMIN)).scalar_one():
+        raise AuthorizationError("Gig administration required")
+    return rows(session, OUTCOMES, {"days": days})
+
+
 @router.get("/gigs/earnings")
 def earnings(session: Session = WORKER_SESSION):
     # One reference per assignment. A missing value stays NULL and contributes

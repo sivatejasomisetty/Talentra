@@ -117,6 +117,8 @@ The supplied [docket](reference/Talentra-Database-Design-Hackathon-Docket.pdf) c
 
 ## KPI planning inventory
 
+**Metric 30 · Gig acceptance.** Workers can open **My outcomes** and workspace administrators can open **Gig outcomes**. The [SQL checks](../backend/tests/gig-outcomes-sql.cjs) exercise a cancelled assignment, workspace isolation, worker scope, missing assignments and the window boundary. Verify these [two routes](backend_integration.md) with independent signed-in users before release.
+
 The presentation register contains 50 definitions. Its initial labels are 35 modelled, 3 partial and 12 gaps. They describe planning coverage, not production tests. Select a stakeholder in the website’s PostgreSQL scorecard to inspect a decision, denominator and failure case.
 
 | Perspective | Modelled | Partial | Gap | Total |

@@ -1,17 +1,21 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import "./hiring.css";
-import { Capacity, ProviderReport, when } from "./gig-report";
+import { Capacity, GigOutcomes, ProviderReport, when } from "./gig-report";
 
 const label = (key) => key?.replaceAll("_", " ");
 const sections = {
   gig_worker: [
     ["gigs", "Open gigs"],
     ["gigs/mine", "My applications"],
+    ["gigs/outcomes", "My outcomes"],
     ["gigs/earnings", "Earnings"],
   ],
   consultant: [["consulting", "Sourcing briefs"]],
-  employer: [["employer/gigs", "Gig requests"]],
+  employer: [
+    ["employer/gigs", "Gig requests"],
+    ["employer/gigs/outcomes", "Gig outcomes"],
+  ],
 };
 
 function Options({ name, title, values }) {
@@ -232,6 +236,7 @@ export default function Marketplace({ user, tenant, role }) {
   const [section, select] = useState(tabs[0][0]);
   const [gig, review] = useState(null);
   const [offset, page] = useState(0);
+  const [days, setDays] = useState(90);
   const [reload, refresh] = useState(0);
   const [result, show] = useState(null);
   const [busy, wait] = useState(false);
@@ -241,8 +246,14 @@ export default function Marketplace({ user, tenant, role }) {
     Authorization: "Bearer " + user.access_token,
     "X-Tenant-Id": tenant,
   };
-  const requestKey = route + "?offset=" + offset;
-  const current = result?.key === requestKey ? result.data : null;
+  const outcomes = route.endsWith("/outcomes");
+  const requestKey = route + (outcomes ? "?days=" + days : "?offset=" + offset);
+  const sameReport =
+    result?.key === requestKey &&
+    result.user === user &&
+    result.tenant === tenant &&
+    result.reload === reload;
+  const current = sameReport ? result.data : null;
   const items = current?.requests ?? current;
 
   useEffect(() => {
@@ -258,10 +269,12 @@ export default function Marketplace({ user, tenant, role }) {
         if (!r.ok) throw Error();
         const data = await r.json();
         if (!Array.isArray(data?.requests ?? data)) throw Error();
-        if (!controller.signal.aborted) show({ key: requestKey, data });
+        if (!controller.signal.aborted)
+          show({ key: requestKey, data, user, tenant, reload });
       })
       .catch(() => {
-        if (!controller.signal.aborted) show({ key: requestKey, error: true });
+        if (!controller.signal.aborted)
+          show({ key: requestKey, error: true, user, tenant, reload });
       });
     return () => controller.abort();
   }, [requestKey, user, tenant, reload]);
@@ -350,12 +363,32 @@ export default function Marketplace({ user, tenant, role }) {
           </p>
         </>
       )}
-      {result?.error ? (
+      {outcomes && (
+        <div className="tools" role="group" aria-label="Gig submission window">
+          {[10, 30, 90, 365].map((n) => (
+            <button
+              key={n}
+              className="secondary"
+              aria-pressed={n === days}
+              onClick={() => setDays(n)}
+            >
+              {n} days
+            </button>
+          ))}
+        </div>
+      )}
+      {sameReport && result.error ? (
         <p role="alert">
           Unable to load this view. Check your role and workspace, then refresh.
         </p>
       ) : !items ? (
         <p>Loading…</p>
+      ) : outcomes ? (
+        <GigOutcomes
+          rows={items}
+          days={days}
+          personal={role === "gig_worker"}
+        />
       ) : section === "gigs/earnings" ? (
         <ProviderReport rows={items} />
       ) : (

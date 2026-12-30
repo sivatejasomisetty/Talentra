@@ -23,8 +23,27 @@ def client():
 
 def test_marketplace_requires_identity():
     with TestClient(create_app()) as http:
-        for path in ["gigs", "gigs/mine", "gigs/earnings", "employer/gigs", "consulting"]:
+        for path in ["gigs", "gigs/mine", "gigs/earnings", "employer/gigs", "consulting",
+                     "gigs/outcomes", "employer/gigs/outcomes"]:
             assert http.get("/api/v1/" + path).status_code == 401
+
+
+def test_gig_outcomes_require_scoped_identity_and_valid_window(client):
+    http, db = client
+    worker = "/api/v1/gigs/outcomes"
+    employer = "/api/v1/employer/gigs/outcomes"
+    for days in [0, 366]:
+        assert http.get(worker, params={"days": days}).status_code == 422
+    db.execute.return_value.scalar_one.return_value = False
+    assert http.get(employer).status_code == 403
+    db.execute.return_value.mappings.return_value.all.return_value = [{"applications": 3}]
+    assert http.get(worker + "?days=10").json() == [{"applications": 3}]
+    query, params = db.execute.call_args.args
+    assert "security.current_user_id()" in str(query) and params == {"days": 10}
+    db.execute.return_value.scalar_one.return_value = True
+    assert http.get(employer).status_code == 200
+    query, params = db.execute.call_args.args
+    assert "a.tenant_id=security.current_tenant_id()" in str(query) and params == {"days": 90}
 
 
 def test_worker_scope_is_not_staff_scope():

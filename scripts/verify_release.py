@@ -246,6 +246,7 @@ def main():
     run("node", "analytics-check.mjs", cwd=SITE, env=env)
     run("node", API / "tests/dictionary.cjs", env=env)
     run("node", API / "tests/progression-sql.cjs", sys.executable, env=env)
+    run("node", API / "tests/gig-outcomes-sql.cjs", sys.executable, env=env)
     run("node", API / "tests/open-jobs-sql.cjs", sys.executable, env=env)
     run("node", API / "tests/directory-sql.cjs", env=env)
     for private in (False, True):

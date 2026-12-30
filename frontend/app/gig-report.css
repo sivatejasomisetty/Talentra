@@ -1,3 +1,10 @@
+.gigOutcome {
+  margin: 14px 0;
+  accent-color: #5146cf;
+}
+.gigOutcome + .gigOutcome {
+  accent-color: #746b60;
+}
 .marketplace .gigReport {
   border-block: 1px solid #c9c3b9;
   margin: 18px 0;

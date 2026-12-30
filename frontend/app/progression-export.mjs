@@ -97,14 +97,25 @@ export function progressionCsv(data, tenant, days) {
       submitted ? "No recorded history" : "No submissions",
     );
   }
-  for (const { label, base, numerator, unpaired } of pairs) {
+  for (const { label, base, numerator, unmatched, unpaired } of pairs) {
     ratio(
       submissions,
       label,
       numerator,
       base,
-      "Earlier stage must precede later stage",
+      label === "Offer to join"
+        ? "Recorded join after offer. Acceptance is not measured"
+        : "Earlier stage must precede later stage",
       "No recorded source stage",
+    );
+    add(
+      submissions,
+      label + " without recorded progression",
+      base ? unmatched : null,
+      "applications",
+      base
+        ? "May include open applications or skipped stages"
+        : "No recorded source stage",
     );
     add(
       submissions,

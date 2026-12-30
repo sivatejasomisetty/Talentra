@@ -102,6 +102,88 @@ function CohortSummary({ data }) {
   );
 }
 
+function ConversionChart({ pairs }) {
+  const [counts, setCounts] = useState(false);
+  const peak = Math.max(...pairs.map((pair) => pair.base));
+  return (
+    <section className="conversionChart" aria-label="Stage conversion">
+      <div className="conversionHead">
+        <h3>Stage conversion</h3>
+        {peak > 0 && (
+          <div className="tools">
+            {["Conversion rate", "Application counts"].map((label, i) => (
+              <button
+                key={label}
+                className="secondary"
+                aria-pressed={counts === Boolean(i)}
+                onClick={() => setCounts(Boolean(i))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {peak > 0 && (
+        <>
+          <div className="conversionKey">
+            <span>Progressed</span>
+            <span>No matching later event</span>
+          </div>
+          <p role="status">
+            {counts
+              ? "All bars share a scale from 0 to " +
+                number(peak) +
+                " applications."
+              : "Each full bar represents 100% of applications that reached its starting stage."}
+          </p>
+        </>
+      )}
+      {pairs.map(({ label, base, numerator, unmatched, unpaired }) => (
+        <div className="conversionRow" key={label}>
+          <h4>{label}</h4>
+          {base > 0 ? (
+            <>
+              <div className="conversionTrack" aria-hidden="true">
+                <i
+                  style={{
+                    width: (100 * numerator) / (counts ? peak : base) + "%",
+                  }}
+                />
+                <i
+                  style={{
+                    width: (100 * unmatched) / (counts ? peak : base) + "%",
+                  }}
+                />
+              </div>
+              <strong>
+                {counts ? number(numerator) : percent(numerator, base)}
+              </strong>
+              <p>
+                {number(numerator)} of {number(base)} progressed ·{" "}
+                {number(unmatched)} without a matching later event
+              </p>
+            </>
+          ) : (
+            <p>No recorded starting stage.</p>
+          )}
+          {unpaired > 0 && (
+            <p className="stageWarning">
+              {number(unpaired)} reached the later stage without a matching
+              earlier event.
+            </p>
+          )}
+        </div>
+      ))}
+      <p>
+        A missing match can reflect an open application, a skipped stage, an
+        exit or incomplete history. Offer to join measures recorded joins after
+        an offer. This report cannot establish acceptance rates.
+      </p>
+    </section>
+  );
+}
+
 function downloadReport(data, tenant, days) {
   const file = new Blob([progressionCsv(data, tenant, days)], {
     type: "text/csv;charset=utf-8",
@@ -310,28 +392,7 @@ export default function Progression({ tenant, user, onDenied }) {
                   </p>
                 </div>
               </div>
-              <div className="pairRates">
-                {result.pairs.map(({ label, numerator, base, unpaired }) => (
-                  <div key={label}>
-                    <h3>{label}</h3>
-                    <strong>{percent(numerator, base)}</strong>
-                    <p>
-                      {base
-                        ? number(numerator) +
-                          " of " +
-                          number(base) +
-                          " progressed"
-                        : "No recorded starting stage."}
-                    </p>
-                    {unpaired > 0 && (
-                      <p className="stageWarning">
-                        {number(unpaired)} reached the later stage without a
-                        matching earlier event.
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
+              <ConversionChart pairs={result.pairs} />
               <p>
                 Each conversion counts an application once if the second stage
                 follows the first, even after a return. Event IDs break

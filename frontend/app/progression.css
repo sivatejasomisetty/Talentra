@@ -1,3 +1,81 @@
+.conversionChart {
+  margin: 42px 0 18px;
+}
+.conversionHead,
+.conversionKey {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.conversionHead {
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.conversionHead h3 {
+  font: normal clamp(28px, 3vw, 42px)/1.15 Georgia;
+  margin: 0;
+}
+.conversionKey {
+  font-size: 14px;
+}
+.conversionKey span::before {
+  content: "";
+  display: inline-block;
+  width: 22px;
+  height: 12px;
+  margin-right: 8px;
+}
+.conversionTrack i:first-child,
+.conversionKey span:first-child::before {
+  background: #5146cf;
+}
+.conversionTrack i + i,
+.conversionKey span + span::before {
+  background: repeating-linear-gradient(120deg, #e1def9 0 4px, #938ac7 4px 6px);
+}
+.conversionRow {
+  display: grid;
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr) 135px;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 16px 0;
+  border-top: 1px solid #d2ccc2;
+}
+.conversionRow h4 {
+  margin: 0;
+  font: 500 17px/1.4 Arial;
+}
+.conversionTrack {
+  display: flex;
+  height: 18px;
+  background: #ece9e1;
+}
+.conversionRow strong {
+  font: normal 26px/1.2 Georgia;
+  color: #4339af;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.conversionRow p {
+  grid-column: 2/-1;
+  margin: 0;
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .conversionRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .conversionRow strong {
+    grid-area: 1/2;
+    font-size: 20px;
+    max-width: 115px;
+  }
+  .conversionTrack,
+  .conversionRow p {
+    grid-column: 1/-1;
+  }
+}
 .progression .tools,
 .stageLegend {
   display: flex;

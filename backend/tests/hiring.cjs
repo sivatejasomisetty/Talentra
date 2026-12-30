@@ -1281,6 +1281,25 @@ const origin = "http://127.0.0.1:" + port,
     await p.getByRole("link", { name: "Progression", exact: true }).click();
     await p.getByText("62.5%", { exact: true }).waitFor();
     await p.getByText("Screen to shortlist", { exact: true }).waitFor();
+    const conversion = p.getByRole("region", { name: "Stage conversion" });
+    await conversion
+      .getByText("5 of 8 progressed · 3 without a matching later event")
+      .waitFor();
+    const offers = conversion
+      .locator(".conversionRow")
+      .filter({ hasText: "Offer to join" });
+    const widths = () =>
+      offers
+        .locator("i")
+        .evaluateAll((nodes) => nodes.map((n) => n.style.width));
+    assert.deepEqual(await widths(), ["62.5%", "37.5%"]);
+    await conversion
+      .getByRole("button", { name: "Application counts" })
+      .click();
+    assert.deepEqual(await widths(), ["12.5%", "7.5%"]);
+    await offers.getByText("5", { exact: true }).waitFor();
+    await conversion.getByRole("button", { name: "Conversion rate" }).click();
+    await inspect("stage conversion");
     await p
       .locator(".cohortSummary")
       .getByText("6 h", { exact: true })
@@ -1312,6 +1331,10 @@ const origin = "http://127.0.0.1:" + port,
       "utf8",
     );
     assert.match(csv, /Offer to join,62.5,percent,5,8,/);
+    assert.match(
+      csv,
+      /Offer to join without recorded progression,3,applications,/,
+    );
     assert.match(csv, /Join by day 14,16\.66\d+,percent,1,6,/);
     assert.match(
       csv,

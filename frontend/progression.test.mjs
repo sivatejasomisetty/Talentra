@@ -75,9 +75,36 @@ test("current status is exclusive and progression uses event denominators", () =
   );
   report.offer_to_join = 4;
   assert.equal(rates(report, "workspace", 90)[3].unpaired, 1);
+  assert.equal(rates(report, "workspace", 90)[3].unmatched, 4);
+  assert.match(
+    progressionCsv(report, "workspace", 90),
+    /Offer to join without recorded progression,4,applications,/,
+  );
   assert.equal(percent(0, 0), "Unavailable");
   assert.equal(percent(1, 100000), "<0.01%");
   assert.equal(percent(99999, 100000), ">99.99%");
+});
+test("zero starts differ from complete and zero conversion in the export", () => {
+  const report = cohort();
+  report.offer_to_join = 0;
+  const csv = () => progressionCsv(report, "workspace", 90);
+  assert.match(
+    csv(),
+    /Screen to shortlist without recorded progression,0,applications,/,
+  );
+  assert.match(
+    csv(),
+    /Offer to join without recorded progression,8,applications,/,
+  );
+  report.stages[4].reached = 0;
+  report.stages[4].current = 0;
+  report.stages[3].current += 3;
+  report.interview_to_offer = 0;
+  assert.match(
+    csv(),
+    /Offer to join without recorded progression,,applications,,,No recorded source stage/,
+  );
+  assert.match(csv(), /Offer to join unpaired,5,applications,/);
 });
 test("response coverage, time limits and jobs with submissions must reconcile", () => {
   for (const [group, patch] of [

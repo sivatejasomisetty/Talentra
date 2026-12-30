@@ -112,7 +112,13 @@ export function rates(data, tenant, days) {
       base = reached[source];
     if (!count(numerator) || numerator > Math.min(base, reached[target]))
       fail();
-    return { label, base, numerator, unpaired: reached[target] - numerator };
+    return {
+      label,
+      base,
+      numerator,
+      unmatched: base - numerator,
+      unpaired: reached[target] - numerator,
+    };
   });
 }
 export function percent(n, d) {

@@ -9,6 +9,27 @@ from .hiring import rows
 
 router = APIRouter(tags=["operations"])
 
+# Collapse partial refunds before summing orders. Never let a larger order
+# mask another order's excess refund, even within the same currency.
+COLLECTIONS = """
+    WITH orders AS (
+        SELECT p.id,p.currency_code,p.amount,p.payment_status_key='payment_status.succeeded' AS paid,
+            coalesce(sum(r.amount),0) AS refunded,
+            bool_or(r.currency_code<>p.currency_code OR r.created_at<p.created_at
+                    OR r.created_at>now()) OR p.created_at>now()
+                OR count(r.provider_ref)<>count(DISTINCT r.provider_ref) AS invalid
+        FROM billing.payment_order p
+        LEFT JOIN billing.refund r ON r.payment_order_id=p.id
+            AND r.refund_status_key='refund_status.processed'
+        WHERE p.tenant_id=security.current_tenant_id()
+        GROUP BY p.id,p.currency_code,p.amount,p.payment_status_key,p.created_at
+    )
+    SELECT currency_code,coalesce(sum(amount) FILTER (WHERE paid),0)::text AS gross,
+        sum(refunded)::text AS refunded,
+        count(*) FILTER (WHERE invalid OR refunded>amount OR (NOT paid AND refunded>0)) AS conflicts
+    FROM orders GROUP BY currency_code ORDER BY currency_code
+"""
+
 
 @router.get("/billing")
 def billing(session: Session = STAFF_SESSION):
@@ -18,7 +39,6 @@ def billing(session: Session = STAFF_SESSION):
     """)).scalar_one():
         raise AuthorizationError("Workspace billing access required")
     # Keep exact decimal strings, separate currencies and distinct business events.
-    # No join from one financial fact to another except to scope refunds to this tenant.
     return {
         "as_of": session.execute(text("SELECT now()")).scalar_one(),
         "wallets": rows(session, """
@@ -51,6 +71,7 @@ def billing(session: Session = STAFF_SESSION):
             SELECT kind,currency_code,status,count(*) AS records,sum(amount)::text AS total
             FROM events GROUP BY kind,currency_code,status ORDER BY currency_code,kind,status
         """, {}),
+        "collections": rows(session, COLLECTIONS, {}),
         "licences": rows(session, """
             SELECT l.id,p.plan_name,split_part(l.licence_status_key,'.',2) AS status,
                 l.maximum_users,l.maximum_devices_per_user,

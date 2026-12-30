@@ -391,6 +391,8 @@ def scorecard(data):
         "",
         "## KPI planning inventory",
         "",
+        "**Metrics 37 and 44 · Net collections and refund rate.** Open the [billing sample](https://talentraanalytics.vercel.app/login#join?role=billing_admin) and simulate processing a second partial refund. INR collections fall from 12,250 to 11,750 and the refund rate rises from 2% to 6%. USD stays at 140. These are synthetic all-time totals. The [SQL cases](../backend/tests/collections-sql.cjs) check refund scope. Accounting recognition and provider settlement remain separate.",
+        "",
         "**Metric 33 · Gig fill time.** Compare [first acceptance and current roster](backend_integration.md#time-to-fill-a-gig) for single and multi-place requests in the administrator view. The [SQL fixture](../backend/tests/gig-outcomes-sql.cjs) covers replacements and reservation mismatches. Historical first full occupancy remains unknown after turnover.",
         "",
         "**Metrics 31 and 34 · Shift completion and repeat workers.** The [outcome report](backend_integration.md#shift-completion-and-repeat-workers) uses scheduled end time. Review overdue shifts and provider matches alongside completions. Repeat worker counts are restricted to workspace administrators. The [fixture](../backend/tests/gig-outcomes-sql.cjs) checks both scope and arithmetic. Live provider reconciliation remains open.",

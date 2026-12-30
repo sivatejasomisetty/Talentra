@@ -33,13 +33,13 @@ def test_billing_scope_currency_and_time(client):
     result = db.execute.return_value
     result.scalar_one.side_effect = [True, "2026-12-01"]
     result.mappings.return_value.all.side_effect = [
-        [{"currency_code": "INR", "balance": "98765432109876.55"}], [], []
+        [{"currency_code": "INR", "balance": "98765432109876.55"}], [], [], []
     ]
     data = http.get("/api/v1/billing").json()
     assert data["wallets"][0]["balance"] == "98765432109876.55"
-    role, timestamp, wallets, events, plans = [str(c.args[0]) for c in db.execute.call_args_list]
+    role, timestamp, wallets, events, collections, plans = [str(c.args[0]) for c in db.execute.call_args_list]
     assert "billing_admin" in role and "tenant_admin" in role and "employer_admin" not in role
-    assert all("security.current_tenant_id()" in sql for sql in (wallets, events, plans))
+    assert all("security.current_tenant_id()" in sql for sql in (wallets, events, collections, plans))
     assert "sum(e.amount)" in wallets and "sum(abs(" not in wallets
     assert "GROUP BY kind,currency_code,status" in events and events.count("UNION ALL") == 2
     assert "now()<s.period_end" in plans and "a.released_at>now()" in plans

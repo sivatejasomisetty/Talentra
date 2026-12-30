@@ -87,6 +87,7 @@ Open **Share workspace access links** on an authenticated workspace or employer 
 | Report | Authorized actors | How to interpret it |
 |---|---|---|
 | `GET /api/v1/billing` | Workspace or billing administrator | Reconcile the current wallet balance with signed ledger amounts per currency. Bars show counts by status for each document type. Totals include all recorded dates. Never add invoices to payment orders or refunds. |
+| Net collections and refund rate | Same as billing | Group processed refunds by order before summing successful order amounts. Subtract processed refunds and divide their amount by gross collections for the refund rate. Suppress results for mismatched totals, mixed currencies on an order, refunds against unpaid orders, repeated non-null provider references within an order, excessive refunds or invalid dates. Without provider references, distinct refund rows cannot establish distinct external transactions. |
 | Licence usage in billing | Same as billing | Occupied seats include allocations at or before the snapshot whose release is absent or later. An active period includes its start and excludes its end. No period means that an active licence status alone cannot establish current coverage. |
 | `GET /api/v1/platform/checks` | Platform administrator | Checks read-only transaction settings, runtime privileges, row security and ownership for ten named relations. Three history tables also get direct mutation privilege checks. It never opens emergency access. This sample cannot establish every policy's correctness. |
 

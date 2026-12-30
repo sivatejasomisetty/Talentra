@@ -334,6 +334,20 @@ const origin = "http://127.0.0.1:" + port,
       if (path === "/billing")
         return send({
           as_of: previewData.snapshot_at,
+          collections: [
+            {
+              currency_code: "INR",
+              gross: "7500.00",
+              refunded: "0",
+              conflicts: 0,
+            },
+            {
+              currency_code: "USD",
+              gross: "1200.00",
+              refunded: "1200.01",
+              conflicts: 1,
+            },
+          ],
           wallets: [
             {
               currency_code: "INR",
@@ -345,6 +359,20 @@ const origin = "http://127.0.0.1:" + port,
             },
           ],
           activity: [
+            {
+              kind: "Payment orders",
+              currency_code: "INR",
+              status: "succeeded",
+              records: 1,
+              total: "7500.00",
+            },
+            {
+              kind: "Payment orders",
+              currency_code: "USD",
+              status: "succeeded",
+              records: 1,
+              total: "1200.00",
+            },
             {
               currency_code: "INR",
               kind: "Invoices",
@@ -1107,11 +1135,20 @@ const origin = "http://127.0.0.1:" + port,
     await login("Billing admin");
     await p.getByText("Nila Analytics", { exact: true }).first().waitFor();
     await p.getByText("Review balance difference").waitFor();
+    await p
+      .getByRole("region", { name: "Net collections" })
+      .getByText("INR 7,500.00", { exact: true })
+      .waitFor();
     await p.getByText("INR 3,849.23").waitFor();
     await inspect("billing reconciliation");
     await p.getByText(/10 of 10 seats|10 \/ 10 seats/).waitFor();
     await p.getByText("USD", { exact: true }).click();
     await p.getByText("USD 1,200.01").waitFor();
+    await p.getByText(/Collections unavailable/).waitFor();
+    assert.equal(
+      await p.getByRole("region", { name: "Net collections" }).count(),
+      0,
+    );
     assert.equal(await p.getByText("INR 3,849.23").count(), 0);
     assert.ok(
       await p.evaluate(

@@ -61,10 +61,8 @@ export const roles = [
   [
     "billing_admin",
     "Billing admin",
-    "Check subscription and payment status.",
+    "Reconcile collections, refunds and subscription seats.",
     "Subscription",
-    ["Team plan", "Active"],
-    ["Latest invoice", "Paid"],
   ],
   [
     "platform_admin",
@@ -96,6 +94,8 @@ export const groups = [
 ];
 
 export const walkthroughs = {
+  billing_admin:
+    "Simulate a partial refund and compare net collections across currencies.",
   candidate: "Withdraw an application and check the recruiter's queue.",
   recruiter: "Move an application forward and check the candidate's view.",
   gig_worker: "Apply for a shift and check for overlapping hours.",

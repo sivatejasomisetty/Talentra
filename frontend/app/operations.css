@@ -1,3 +1,24 @@
+.collections {
+  margin: 26px 0;
+  border-block: 1px solid #aaa69c;
+  padding: 22px 0;
+}
+.collectionFigures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 16px;
+}
+.operations .collectionFigures h3 {
+  font: normal clamp(28px, 3.2vw, 48px)/1.15 Georgia;
+  color: #4439af;
+  overflow-wrap: anywhere;
+  margin: 8px 0 0;
+}
+.collections summary {
+  color: #4439af;
+  padding-block: 10px;
+  cursor: pointer;
+}
 .operations .billingBreakdown {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 276px), 1fr));

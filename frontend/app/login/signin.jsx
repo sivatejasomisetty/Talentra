@@ -4,6 +4,7 @@ import { roles, emailFor, groups, walkthroughs } from "./roles";
 import { Wordmark } from "../report-header";
 import PlacementDemo from "./placement-demo.jsx";
 import GigDemo from "./gig-demo.jsx";
+import BillingDemo from "./billing-demo.jsx";
 import { changeSchedule, initialSchedule } from "./gig-demo.mjs";
 import HiringDemo from "./hiring-demo.jsx";
 import { changeHiring, initialHiring, samplePostings } from "./hiring-demo.mjs";
@@ -161,7 +162,13 @@ export default function Login({ demo = false, start, ready, message }) {
               switchTo={switchTo}
             />
           )}
-          {!["gig_worker", "recruiter", "employer_admin"].includes(role) && (
+          {demo && role === "billing_admin" && <BillingDemo />}
+          {![
+            "gig_worker",
+            "recruiter",
+            "employer_admin",
+            "billing_admin",
+          ].includes(role) && (
             <div className="deskBody">
               <div>
                 <h2>{title}</h2>

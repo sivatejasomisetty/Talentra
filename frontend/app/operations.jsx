@@ -1,13 +1,74 @@
 "use client";
 import { useEffect, useState } from "react";
 import "./operations.css";
+import { reconcileCollections } from "./collections.mjs";
 
 const when = (value) => new Date(value).toLocaleString();
 const money = (code, value) =>
   code + " " + String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const segmentColors = ["#5146cf", "#ea672f", "#207a64", "#a8445a", "#907238"];
 
-function Finance({ data }) {
+function Collections({ data, currency }) {
+  const totals = reconcileCollections(
+    currency,
+    data.activity,
+    data.collections,
+  );
+  if (!totals)
+    return (
+      <p className="attention" role="alert">
+        Collections unavailable. Check payment amounts, currencies and linked
+        refunds.
+      </p>
+    );
+  if (totals.empty)
+    return <p>No successful orders in {currency}. Refund rate unavailable.</p>;
+  return (
+    <section
+      aria-label="Net collections"
+      aria-live="polite"
+      className="collections"
+    >
+      <div className="collectionFigures">
+        <div>
+          Net collections<h3>{money(currency, totals.net)}</h3>
+        </div>
+        <div>
+          Refund rate by amount<h3>{totals.rate}</h3>
+        </div>
+      </div>
+      <div className="billBar" aria-hidden="true">
+        <span
+          style={{
+            width: 100 - totals.basisPoints / 100 + "%",
+            background: segmentColors[0],
+          }}
+        />
+        <span
+          style={{
+            width: totals.basisPoints / 100 + "%",
+            background: segmentColors[1],
+          }}
+        />
+      </div>
+      <p>
+        Successful orders {money(currency, totals.gross)} less processed refunds{" "}
+        {money(currency, totals.refunded)}.
+      </p>
+      <details>
+        <summary>How collections are calculated</summary>
+        <p>
+          Each successful order counts once. Partial refunds are added by order.
+          The rate divides processed refund amounts by the original collections.
+          Pending refunds, wallet balances and invoices do not enter the
+          calculation. Collections alone cannot establish earned revenue.
+        </p>
+      </details>
+    </section>
+  );
+}
+
+export function Finance({ data }) {
   const [chosen, choose] = useState("");
   const currencies = [
     ...new Set(
@@ -33,6 +94,7 @@ function Finance({ data }) {
           </button>
         ))}
       </div>
+      {currency && <Collections data={data} currency={currency} />}
       {wallet ? (
         <article>
           <div>

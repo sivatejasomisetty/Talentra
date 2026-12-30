@@ -31,7 +31,9 @@ def endpoints(monkeypatch):
             code = 200
             if path == "/auth/browser":
                 body = {"authority": "https://identity.example", "client_id": "test", "audience": "test"}
-            elif path == "/health/workspace":
+            elif path == "/health/live":
+                body = {"status": "alive"}
+            elif path in ("/health/ready", "/health/workspace"):
                 body = {"status": "ready"}
             else:
                 code = 401
@@ -57,8 +59,8 @@ def verify():
 def test_preflight_checks_api_and_proxied_routes(endpoints):
     calls, _ = endpoints
     verify()
-    assert len(calls) == 7
-    assert calls[-1] == ("api.example", "/health/workspace")
+    assert len(calls) == 9
+    assert ("api.example", "/health/workspace") in calls
     assert sum(host == "site.example" and path.startswith("/api/v1/") for host, path in calls) == 4
 
 
@@ -79,3 +81,26 @@ def test_preflight_fails_closed_without_echoing_responses(endpoints, host, path,
     with pytest.raises(check.CheckFailed) as failure:
         verify()
     assert "redaction-sentinel" not in str(failure.value)
+
+
+@pytest.mark.parametrize("offline", [False, True])
+def test_monitor_independent_results(endpoints, monkeypatch, capsys, offline):
+    calls, override = endpoints
+    monkeypatch.setattr("sys.argv", ["check_workspace", "--site", "https://site.example",
+                                     "--api", "https://api.example", "--json"])
+    if offline:
+        override["api.example", "/health/ready"] = {"status": 503}
+        override["api.example", "/health/workspace"] = {"status": 503}
+        override["site.example", "/api/v1/me"] = {"body": {"error": "redaction-sentinel"}}
+    with pytest.raises(SystemExit) as exit_status:
+        check.main()
+    assert exit_status.value.code == int(offline)
+    output = capsys.readouterr().out
+    assert all(word not in output for word in ("redaction-sentinel", ".example", "client_id"))
+    report = json.loads(output)
+    assert report["ok"] == (not offline)
+    assert report["checked_at"].endswith("+00:00")
+    assert len(calls) == len(report["checks"]) == 9
+    assert all(result["elapsed_ms"] >= 0 for result in report["checks"].values())
+    failed = {name for name, result in report["checks"].items() if not result["ok"]}
+    assert failed == ({"ready", "workspace", "me"} if offline else set())

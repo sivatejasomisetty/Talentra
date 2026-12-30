@@ -1,7 +1,9 @@
 """Check an approved Talentra site and API without sending a credential."""
 import argparse
+from datetime import datetime, timezone
 import http.client
 import json
+from time import monotonic
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -56,32 +58,72 @@ def read_json(target, path, label, expected):
         client.close()
 
 
-def check_routes(site, api):
-    settings = read_json(api, "/auth/browser", "API browser settings", 200)
-    if (set(settings) != {"authority", "client_id", "audience"}
-            or not all(isinstance(v, str) and v.strip() for v in settings.values())
-            or not settings["authority"].startswith("https://")):
-        raise CheckFailed("API browser settings are missing or contain unexpected fields")
-    if read_json(site, "/auth/browser", "Site browser settings", 200) != settings:
-        raise CheckFailed("Site and API browser settings differ")
-    for route in ("me", "me/workspaces?role=recruiter", "analytics/overview?role=recruiter",
-                  "analytics/progression?days=90&role=recruiter"):
-        read_json(site, "/api/v1/" + route, route, 401)
+def workspace_report(site, api):
+    checked = datetime.now(timezone.utc).isoformat()
+    checks = {}
+
+    def probe(name, target, path, expected, validate=None):
+        started = monotonic()
+        result = checks[name] = {"ok": False}
+        try:
+            payload = read_json(target, path, name, expected)
+            if validate:
+                validate(payload)
+            result["ok"] = True
+            return payload
+        except CheckFailed as exc:
+            result["reason"] = str(exc)
+        finally:
+            result["elapsed_ms"] = round((monotonic() - started) * 1000)
+
+    for endpoint, status in (("live", "alive"), ("ready", "ready"), ("workspace", "ready")):
+        def validate_health(payload, expected=status):
+            if payload != {"status": expected}:
+                raise CheckFailed("Unexpected health response")
+
+        probe(endpoint, api, "/health/" + endpoint, 200, validate_health)
+
+    def validate_settings(settings):
+        if (set(settings) != {"authority", "client_id", "audience"}
+                or not all(isinstance(v, str) and v.strip() for v in settings.values())
+                or not settings["authority"].startswith("https://")):
+            raise CheckFailed("Invalid browser settings")
+
+    direct = probe("api_settings", api, "/auth/browser", 200, validate_settings)
+    proxied = probe("site_settings", site, "/auth/browser", 200, validate_settings)
+    if direct and proxied and direct != proxied:
+        checks["site_settings"].update(ok=False, reason="Site and API browser settings differ")
+
+    for name, route in (("me", "me"), ("directory", "me/workspaces?role=recruiter"),
+                        ("overview", "analytics/overview?role=recruiter"),
+                        ("progression", "analytics/progression?days=90&role=recruiter")):
+        probe(name, site, "/api/v1/" + route, 401)
+    return {"checked_at": checked, "ok": all(c["ok"] for c in checks.values()), "checks": checks}
+
+
+def require_success(report):
+    failures = [f"{name} ({result['reason']})" for name, result in report["checks"].items()
+                if not result["ok"]]
+    if failures:
+        raise CheckFailed(", ".join(failures))
 
 
 def check_workspace(site, api):
-    check_routes(site, api)
-    if read_json(api, "/health/workspace", "Workspace readiness", 200) != {"status": "ready"}:
-        raise CheckFailed("Unexpected workspace readiness result")
+    require_success(workspace_report(site, api))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--site", type=origin, required=True)
     parser.add_argument("--api", type=origin, required=True)
+    parser.add_argument("--json", action="store_true", help="Emit one credential-free monitoring sample")
     args = parser.parse_args()
+    report = workspace_report(args.site, args.api)
+    if args.json:
+        print(json.dumps(report))
+        raise SystemExit(0 if report["ok"] else 1)
     try:
-        check_workspace(args.site, args.api)
+        require_success(report)
     except CheckFailed as exc:
         raise SystemExit(f"Workspace check failed. {exc}") from None
     print("Browser settings, four anonymous denials, database guard and directory privilege passed.")

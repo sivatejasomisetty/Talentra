@@ -98,6 +98,20 @@ The command uses anonymous GET requests. It compares the public sign-in configur
 | `/health/ready` | A read-only transaction passes the existing runtime-role and row-security checks. |
 | `/health/workspace` | The browser configuration is present, the same database checks pass and the role can execute the V031 workspace directory function. |
 
+### Monitor private deployments
+
+Add `--json` to the command above on an approved runner. It produces one UTC sample with nine independent results and elapsed milliseconds. Exit 0 means all checks passed, 1 means at least one failed and 2 indicates invalid arguments. Keep separate streams per environment and release. Set a runner deadline and track missing or malformed samples as monitoring gaps. The command does not schedule itself.
+
+| Failing checks | First investigation |
+| --- | --- |
+| `live` | Check API reachability from the runner, routing and process logs. |
+| `ready` and `workspace` with `live` passing | Check database connectivity, runtime role and RLS checks. |
+| `workspace` alone | Inspect browser configuration and the directory function privilege. |
+| `site_settings` with `api_settings` passing | Compare deployed proxy routing and sign-in settings. |
+| Any of `me`, `directory`, `overview`, `progression` | Hold the release. Confirm anonymous access returns the expected 401, especially if a route returned 200. |
+
+These timings include network time. Track signed-in availability separately. Operations still needs to approve a sampling interval, alert routing and maintenance policy, then demonstrate outage detection and recovery on staging.
+
 Use the workspace endpoint as a deployment check. It does not contact the identity provider, validate all migrations or test a user's grants. A deployment owner must still run the [two-session access check](team_access.md#check-a-shared-hiring-report) with an approved tenant and verify the provider redirect. Save the site and API revisions, check time, role, expected result and outcome without tokens or tenant records. The public synthetic demo intentionally has no workspace API.
 
 ## Troubleshooting and rollback

@@ -13,10 +13,10 @@ from tempfile import TemporaryDirectory
 import time
 
 if __package__:
-    from .check_workspace import check_routes, origin, read_json
+    from .check_workspace import origin, read_json, workspace_report
     from .package_api import build_wheel
 else:
-    from check_workspace import check_routes, origin, read_json
+    from check_workspace import origin, read_json, workspace_report
     from package_api import build_wheel
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -200,7 +200,10 @@ def packaged_api(env):
 
 def verify_proxy(port, api):
     site = origin(f"http://{HOST}:{port}")
-    check_routes(site, origin(api))
+    report = workspace_report(site, origin(api))
+    failed = {name for name, result in report["checks"].items() if not result["ok"]}
+    if report["ok"] or failed != {"ready", "workspace"}:
+        raise RuntimeError(f"Unexpected offline workspace checks: {sorted(failed)}")
     failure = read_json(origin(api), "/health/workspace", "Offline readiness", 503)
     if failure["error"]["code"] != "service_unavailable":
         raise RuntimeError("Unexpected offline readiness response")

@@ -1,0 +1,494 @@
+billing.invoice	id	uuid	NO	gen_random_uuid()
+billing.invoice	tenant_id	uuid	NO	
+billing.invoice	invoice_number	character varying	NO	
+billing.invoice	invoice_status_key	text	NO	'invoice_status.issued'::text
+billing.invoice	subtotal	numeric	NO	
+billing.invoice	tax_amount	numeric	NO	0
+billing.invoice	total_amount	numeric	NO	
+billing.invoice	currency_code	character	NO	
+billing.invoice	issued_at	timestamp with time zone	NO	now()
+billing.invoice	due_at	timestamp with time zone	YES	
+billing.payment_order	id	uuid	NO	gen_random_uuid()
+billing.payment_order	tenant_id	uuid	NO	
+billing.payment_order	provider_code	character varying	NO	
+billing.payment_order	provider_order_ref	character varying	YES	
+billing.payment_order	amount	numeric	NO	
+billing.payment_order	currency_code	character	NO	
+billing.payment_order	payment_status_key	text	NO	'payment_status.created'::text
+billing.payment_order	idempotency_key	character varying	NO	
+billing.payment_order	created_at	timestamp with time zone	NO	now()
+billing.payment_order	updated_at	timestamp with time zone	NO	now()
+billing.refund	id	uuid	NO	gen_random_uuid()
+billing.refund	payment_order_id	uuid	NO	
+billing.refund	amount	numeric	NO	
+billing.refund	currency_code	character	NO	
+billing.refund	refund_status_key	text	NO	'refund_status.requested'::text
+billing.refund	provider_ref	character varying	YES	
+billing.refund	created_at	timestamp with time zone	NO	now()
+campus.academic_batch	id	uuid	NO	gen_random_uuid()
+campus.academic_batch	tenant_id	uuid	NO	
+campus.academic_batch	program_id	uuid	NO	
+campus.academic_batch	batch_label	character varying	NO	
+campus.academic_batch	start_year	smallint	NO	
+campus.academic_batch	graduation_year	smallint	NO	
+campus.academic_batch	is_active	boolean	NO	true
+campus.academic_batch	created_at	timestamp with time zone	NO	now()
+campus.academic_batch	created_by	uuid	YES	
+campus.academic_batch	updated_at	timestamp with time zone	NO	now()
+campus.academic_batch	updated_by	uuid	YES	
+campus.academic_department	id	uuid	NO	gen_random_uuid()
+campus.academic_department	tenant_id	uuid	NO	
+campus.academic_department	organisation_id	uuid	NO	
+campus.academic_department	code	character varying	NO	
+campus.academic_department	name	character varying	NO	
+campus.academic_department	is_active	boolean	NO	true
+campus.academic_department	created_at	timestamp with time zone	NO	now()
+campus.academic_department	created_by	uuid	YES	
+campus.academic_department	updated_at	timestamp with time zone	NO	now()
+campus.academic_department	updated_by	uuid	YES	
+campus.academic_program	id	uuid	NO	gen_random_uuid()
+campus.academic_program	tenant_id	uuid	NO	
+campus.academic_program	department_id	uuid	NO	
+campus.academic_program	code	character varying	NO	
+campus.academic_program	name	character varying	NO	
+campus.academic_program	degree_level	character varying	NO	
+campus.academic_program	duration_years	smallint	NO	
+campus.academic_program	is_active	boolean	NO	true
+campus.academic_program	created_at	timestamp with time zone	NO	now()
+campus.academic_program	created_by	uuid	YES	
+campus.academic_program	updated_at	timestamp with time zone	NO	now()
+campus.academic_program	updated_by	uuid	YES	
+campus.placement_drive	id	uuid	NO	gen_random_uuid()
+campus.placement_drive	tenant_id	uuid	NO	
+campus.placement_drive	drive_code	character varying	NO	
+campus.placement_drive	title	character varying	NO	
+campus.placement_drive	job_requirement_id	uuid	YES	
+campus.placement_drive	drive_status	character varying	NO	'draft'::character varying
+campus.placement_drive	min_cgpa	numeric	YES	
+campus.placement_drive	max_active_backlogs	smallint	YES	
+campus.placement_drive	registration_start	timestamp with time zone	YES	
+campus.placement_drive	registration_end	timestamp with time zone	YES	
+campus.placement_drive	drive_date	timestamp with time zone	YES	
+campus.placement_drive	created_at	timestamp with time zone	NO	now()
+campus.placement_drive	created_by	uuid	YES	
+campus.placement_drive	updated_at	timestamp with time zone	NO	now()
+campus.placement_drive	updated_by	uuid	YES	
+campus.placement_drive	job_owner_tenant_id	uuid	YES	
+campus.placement_eligibility	id	uuid	NO	gen_random_uuid()
+campus.placement_eligibility	tenant_id	uuid	NO	
+campus.placement_eligibility	placement_drive_id	uuid	NO	
+campus.placement_eligibility	academic_batch_id	uuid	NO	
+campus.placement_eligibility	candidate_profile_id	uuid	NO	
+campus.placement_eligibility	cgpa	numeric	YES	
+campus.placement_eligibility	active_backlogs	smallint	NO	0
+campus.placement_eligibility	eligibility_status	character varying	NO	'eligible'::character varying
+campus.placement_eligibility	evaluated_at	timestamp with time zone	NO	now()
+campus.placement_eligibility	created_at	timestamp with time zone	NO	now()
+campus.placement_eligibility	created_by	uuid	YES	
+campus.placement_eligibility	updated_at	timestamp with time zone	NO	now()
+campus.placement_eligibility	updated_by	uuid	YES	
+campus.placement_eligibility	candidate_tenant_affiliation_id	uuid	YES	
+campus.placement_eligibility	candidate_access_grant_id	uuid	YES	
+communication.notification_delivery	id	uuid	NO	gen_random_uuid()
+communication.notification_delivery	user_account_id	uuid	NO	
+communication.notification_delivery	notification_type_key	text	NO	
+communication.notification_delivery	channel_key	text	NO	
+communication.notification_delivery	delivery_status_key	text	NO	'notification_delivery_status.queued'::text
+communication.notification_delivery	provider_code	character varying	YES	
+communication.notification_delivery	provider_message_ref	character varying	YES	
+communication.notification_delivery	template_key	character varying	YES	
+communication.notification_delivery	payload_metadata	jsonb	NO	'{}'::jsonb
+communication.notification_delivery	queued_at	timestamp with time zone	NO	now()
+communication.notification_delivery	sent_at	timestamp with time zone	YES	
+communication.notification_delivery	delivered_at	timestamp with time zone	YES	
+communication.notification_delivery	failed_at	timestamp with time zone	YES	
+communication.notification_delivery	failure_code	character varying	YES	
+communication.notification_delivery	retain_until	timestamp with time zone	YES	
+communication.notification_preference	id	uuid	NO	gen_random_uuid()
+communication.notification_preference	user_account_id	uuid	NO	
+communication.notification_preference	notification_type_key	text	NO	
+communication.notification_preference	channel_key	text	NO	
+communication.notification_preference	is_enabled	boolean	NO	true
+communication.notification_preference	updated_at	timestamp with time zone	NO	now()
+community.community_post	id	uuid	NO	gen_random_uuid()
+community.community_post	author_user_id	uuid	NO	
+community.community_post	tenant_id	uuid	YES	
+community.community_post	language_code	character varying	NO	'en'::character varying
+community.community_post	body	text	NO	
+community.community_post	visibility_code	character varying	NO	'public'::character varying
+community.community_post	created_at	timestamp with time zone	NO	now()
+community.community_post	edited_at	timestamp with time zone	YES	
+community.community_post	removed_at	timestamp with time zone	YES	
+community.community_reaction	id	uuid	NO	gen_random_uuid()
+community.community_reaction	post_id	uuid	NO	
+community.community_reaction	user_account_id	uuid	NO	
+community.community_reaction	reaction_code	character varying	NO	
+community.community_reaction	created_at	timestamp with time zone	NO	now()
+gig.external_fulfilment_reference	id	uuid	NO	gen_random_uuid()
+gig.external_fulfilment_reference	gig_assignment_id	uuid	NO	
+gig.external_fulfilment_reference	provider_code	character varying	NO	
+gig.external_fulfilment_reference	external_reference	character varying	NO	
+gig.external_fulfilment_reference	external_status	character varying	YES	
+gig.external_fulfilment_reference	estimated_earnings	numeric	YES	
+gig.external_fulfilment_reference	total_earnings	numeric	YES	
+gig.external_fulfilment_reference	projected_earnings	numeric	YES	
+gig.external_fulfilment_reference	currency_code	character	YES	
+gig.external_fulfilment_reference	last_reconciled_at	timestamp with time zone	YES	
+gig.external_fulfilment_reference	raw_payload_hash	character	YES	
+gig.external_fulfilment_reference	created_at	timestamp with time zone	NO	now()
+gig.gig_assignment	id	uuid	NO	gen_random_uuid()
+gig.gig_assignment	tenant_id	uuid	NO	
+gig.gig_assignment	gig_application_id	uuid	NO	
+gig.gig_assignment	gig_worker_profile_id	uuid	NO	
+gig.gig_assignment	gig_request_id	uuid	NO	
+gig.gig_assignment	start_at	timestamp with time zone	NO	
+gig.gig_assignment	end_at	timestamp with time zone	NO	
+gig.gig_assignment	assignment_status_key	text	NO	'gig_assignment_status.assigned'::text
+gig.gig_assignment	created_at	timestamp with time zone	NO	now()
+gig.gig_assignment	updated_at	timestamp with time zone	NO	now()
+gig.gig_rating	id	uuid	NO	gen_random_uuid()
+gig.gig_rating	gig_assignment_id	uuid	NO	
+gig.gig_rating	rater_user_id	uuid	NO	
+gig.gig_rating	rating	smallint	NO	
+gig.gig_rating	review_text	character varying	YES	
+gig.gig_rating	created_at	timestamp with time zone	NO	now()
+gig.worker_availability	id	uuid	NO	gen_random_uuid()
+gig.worker_availability	gig_worker_profile_id	uuid	NO	
+gig.worker_availability	availability_status_key	text	NO	
+gig.worker_availability	available_window	tstzrange	NO	
+gig.worker_availability	created_at	timestamp with time zone	NO	now()
+gig.worker_list_entry	id	uuid	NO	gen_random_uuid()
+gig.worker_list_entry	tenant_id	uuid	NO	
+gig.worker_list_entry	organisation_id	uuid	NO	
+gig.worker_list_entry	gig_worker_profile_id	uuid	NO	
+gig.worker_list_entry	list_type_key	text	NO	
+gig.worker_list_entry	note	character varying	YES	
+gig.worker_list_entry	created_at	timestamp with time zone	NO	now()
+identity.consent_record	id	uuid	NO	gen_random_uuid()
+identity.consent_record	user_account_id	uuid	NO	
+identity.consent_record	purpose_code	character varying	NO	
+identity.consent_record	jurisdiction_country_code	character	YES	
+identity.consent_record	policy_version	character varying	NO	
+identity.consent_record	consented	boolean	NO	
+identity.consent_record	captured_at	timestamp with time zone	NO	now()
+identity.consent_record	revoked_at	timestamp with time zone	YES	
+identity.consent_record	capture_channel	character varying	YES	
+identity.consent_record	evidence_reference	character varying	YES	
+identity.consent_record	metadata	jsonb	NO	'{}'::jsonb
+identity.identity_verification	id	uuid	NO	gen_random_uuid()
+identity.identity_verification	user_account_id	uuid	NO	
+identity.identity_verification	provider_code	character varying	NO	
+identity.identity_verification	verification_type	character varying	NO	
+identity.identity_verification	provider_subject_token	character varying	NO	
+identity.identity_verification	verification_status_key	text	NO	
+identity.identity_verification	verified_at	timestamp with time zone	YES	
+identity.identity_verification	expires_at	timestamp with time zone	YES	
+identity.identity_verification	created_at	timestamp with time zone	NO	now()
+identity.identity_verification	metadata	jsonb	NO	'{}'::jsonb
+integration.external_record_map	id	uuid	NO	gen_random_uuid()
+integration.external_record_map	source_system	character varying	NO	
+integration.external_record_map	entity_type	character varying	NO	
+integration.external_record_map	source_record_id	character varying	NO	
+integration.external_record_map	internal_record_id	uuid	NO	
+integration.external_record_map	sync_direction	character varying	NO	
+integration.external_record_map	source_updated_at	timestamp with time zone	YES	
+integration.external_record_map	last_synced_at	timestamp with time zone	YES	
+integration.external_record_map	source_payload_hash	character	YES	
+integration.external_record_map	created_at	timestamp with time zone	NO	now()
+integration.external_record_map	updated_at	timestamp with time zone	NO	now()
+integration.inbox_event	id	bigint	NO	
+integration.inbox_event	provider_code	character varying	NO	
+integration.inbox_event	provider_event_id	character varying	NO	
+integration.inbox_event	event_type	character varying	NO	
+integration.inbox_event	payload_hash	character	NO	
+integration.inbox_event	payload	jsonb	NO	
+integration.inbox_event	inbox_status_key	text	NO	'inbox_status.received'::text
+integration.inbox_event	received_at	timestamp with time zone	NO	now()
+integration.inbox_event	processed_at	timestamp with time zone	YES	
+integration.inbox_event	last_error	character varying	YES	
+integration.outbox_event	id	bigint	NO	
+integration.outbox_event	aggregate_type	character varying	NO	
+integration.outbox_event	aggregate_id	character varying	NO	
+integration.outbox_event	event_type	character varying	NO	
+integration.outbox_event	idempotency_key	character varying	NO	
+integration.outbox_event	payload	jsonb	NO	
+integration.outbox_event	outbox_status_key	text	NO	'outbox_status.pending'::text
+integration.outbox_event	created_at	timestamp with time zone	NO	now()
+integration.outbox_event	available_at	timestamp with time zone	NO	now()
+integration.outbox_event	attempt_count	integer	NO	0
+integration.outbox_event	locked_at	timestamp with time zone	YES	
+integration.outbox_event	processed_at	timestamp with time zone	YES	
+integration.outbox_event	last_error	character varying	YES	
+integration.sync_conflict	id	bigint	NO	
+integration.sync_conflict	source_system	character varying	NO	
+integration.sync_conflict	entity_type	character varying	NO	
+integration.sync_conflict	source_record_id	character varying	NO	
+integration.sync_conflict	internal_record_id	uuid	YES	
+integration.sync_conflict	conflict_type	character varying	NO	
+integration.sync_conflict	source_payload	jsonb	NO	
+integration.sync_conflict	internal_snapshot	jsonb	NO	
+integration.sync_conflict	resolution_code	character varying	YES	
+integration.sync_conflict	resolved_by	uuid	YES	
+integration.sync_conflict	detected_at	timestamp with time zone	NO	now()
+integration.sync_conflict	resolved_at	timestamp with time zone	YES	
+integration.sync_event	id	bigint	NO	
+integration.sync_event	source_system	character varying	NO	
+integration.sync_event	entity_type	character varying	NO	
+integration.sync_event	source_record_id	character varying	YES	
+integration.sync_event	direction	character varying	NO	
+integration.sync_event	outcome_code	character varying	NO	
+integration.sync_event	occurred_at	timestamp with time zone	NO	now()
+integration.sync_event	details	jsonb	NO	'{}'::jsonb
+learning.course_catalog	id	uuid	NO	gen_random_uuid()
+learning.course_catalog	provider_code	character varying	YES	
+learning.course_catalog	external_course_id	character varying	YES	
+learning.course_catalog	course_name	character varying	NO	
+learning.course_catalog	course_url	character varying	YES	
+learning.course_catalog	language_code	character varying	NO	'en'::character varying
+learning.course_catalog	skill_id	uuid	YES	
+learning.course_catalog	is_active	boolean	NO	true
+learning.course_enrolment	id	uuid	NO	gen_random_uuid()
+learning.course_enrolment	candidate_profile_id	uuid	NO	
+learning.course_enrolment	course_id	uuid	NO	
+learning.course_enrolment	enrolment_status	character varying	NO	
+learning.course_enrolment	enrolled_at	timestamp with time zone	NO	now()
+learning.course_enrolment	completed_at	timestamp with time zone	YES	
+learning.course_enrolment	certificate_reference	character varying	YES	
+licensing.registered_device	id	uuid	NO	gen_random_uuid()
+licensing.registered_device	user_account_id	uuid	NO	
+licensing.registered_device	device_fingerprint_hash	character	NO	
+licensing.registered_device	device_type_key	text	NO	
+licensing.registered_device	device_name	character varying	YES	
+licensing.registered_device	first_seen_at	timestamp with time zone	NO	now()
+licensing.registered_device	last_seen_at	timestamp with time zone	NO	now()
+licensing.registered_device	revoked_at	timestamp with time zone	YES	
+licensing.user_session	id	uuid	NO	gen_random_uuid()
+licensing.user_session	user_account_id	uuid	NO	
+licensing.user_session	registered_device_id	uuid	NO	
+licensing.user_session	tenant_id	uuid	YES	
+licensing.user_session	started_at	timestamp with time zone	NO	now()
+licensing.user_session	last_activity_at	timestamp with time zone	NO	now()
+licensing.user_session	ended_at	timestamp with time zone	YES	
+licensing.user_session	end_reason_key	text	YES	
+licensing.user_session	ip_address	inet	YES	
+licensing.user_session	user_agent	character varying	YES	
+market.company_rating	id	uuid	NO	gen_random_uuid()
+market.company_rating	organisation_id	uuid	NO	
+market.company_rating	overall_rating	numeric	NO	
+market.company_rating	culture_rating	numeric	YES	
+market.company_rating	compensation_rating	numeric	YES	
+market.company_rating	review_count	integer	NO	0
+market.company_rating	as_of_date	date	NO	
+market.company_rating	created_at	timestamp with time zone	NO	now()
+market.company_rating	updated_at	timestamp with time zone	NO	now()
+market.salary_benchmark	id	uuid	NO	gen_random_uuid()
+market.salary_benchmark	role_title	character varying	NO	
+market.salary_benchmark	country_code	character	NO	
+market.salary_benchmark	city	character varying	YES	
+market.salary_benchmark	experience_band	character varying	NO	
+market.salary_benchmark	currency_code	character	NO	
+market.salary_benchmark	p25_amount	numeric	NO	
+market.salary_benchmark	p50_amount	numeric	NO	
+market.salary_benchmark	p75_amount	numeric	NO	
+market.salary_benchmark	sample_size	integer	NO	
+market.salary_benchmark	period_label	character varying	NO	
+market.salary_benchmark	created_at	timestamp with time zone	NO	now()
+market.salary_benchmark	updated_at	timestamp with time zone	NO	now()
+market.trending_snapshot	id	uuid	NO	gen_random_uuid()
+market.trending_snapshot	snapshot_date	date	NO	
+market.trending_snapshot	entity_type	character varying	NO	
+market.trending_snapshot	entity_key	character varying	NO	
+market.trending_snapshot	country_code	character	YES	
+market.trending_snapshot	demand_count	integer	NO	
+market.trending_snapshot	growth_pct	numeric	YES	
+market.trending_snapshot	rank_position	integer	NO	
+market.trending_snapshot	created_at	timestamp with time zone	NO	now()
+master.skill_alias	id	uuid	NO	gen_random_uuid()
+master.skill_alias	skill_id	uuid	NO	
+master.skill_alias	alias_text	character varying	NO	
+master.skill_alias	language_code	character varying	NO	'en'::character varying
+organisation.verification_event	id	uuid	NO	gen_random_uuid()
+organisation.verification_event	organisation_id	uuid	NO	
+organisation.verification_event	provider_code	character varying	NO	
+organisation.verification_event	verification_type	character varying	NO	
+organisation.verification_event	provider_reference_token	character varying	NO	
+organisation.verification_event	verification_status_key	text	NO	
+organisation.verification_event	checked_at	timestamp with time zone	NO	now()
+organisation.verification_event	expires_at	timestamp with time zone	YES	
+organisation.verification_event	metadata	jsonb	NO	'{}'::jsonb
+profile.blocked_party	id	uuid	NO	gen_random_uuid()
+profile.blocked_party	candidate_profile_id	uuid	NO	
+profile.blocked_party	blocked_user_account_id	uuid	YES	
+profile.blocked_party	blocked_organisation_id	uuid	YES	
+profile.blocked_party	block_reason_key	text	YES	
+profile.blocked_party	created_at	timestamp with time zone	NO	now()
+profile.blocked_party	created_by	uuid	YES	
+profile.blocked_party	revoked_at	timestamp with time zone	YES	
+profile.candidate_activity_event	id	bigint	NO	
+profile.candidate_activity_event	candidate_profile_id	uuid	YES	
+profile.candidate_activity_event	user_account_id	uuid	YES	
+profile.candidate_activity_event	activity_code	character varying	NO	
+profile.candidate_activity_event	occurred_at	timestamp with time zone	NO	now()
+profile.candidate_activity_event	metadata	jsonb	NO	'{}'::jsonb
+profile.candidate_experience	id	uuid	NO	gen_random_uuid()
+profile.candidate_experience	candidate_profile_id	uuid	NO	
+profile.candidate_experience	organisation_name	character varying	NO	
+profile.candidate_experience	job_title	character varying	NO	
+profile.candidate_experience	employment_type_key	text	YES	
+profile.candidate_experience	start_month	date	YES	
+profile.candidate_experience	end_month	date	YES	
+profile.candidate_experience	is_current	boolean	NO	false
+profile.candidate_experience	description	text	YES	
+profile.candidate_experience	created_at	timestamp with time zone	NO	now()
+profile.candidate_experience	created_by	uuid	YES	
+profile.candidate_project	id	uuid	NO	gen_random_uuid()
+profile.candidate_project	candidate_profile_id	uuid	NO	
+profile.candidate_project	project_name	character varying	NO	
+profile.candidate_project	role_name	character varying	YES	
+profile.candidate_project	description	text	YES	
+profile.candidate_project	start_date	date	YES	
+profile.candidate_project	end_date	date	YES	
+profile.candidate_project	project_url	character varying	YES	
+profile.candidate_project	outcome	character varying	YES	
+profile.candidate_project	created_at	timestamp with time zone	NO	now()
+profile.candidate_project	created_by	uuid	YES	
+profile.job_search_event	id	bigint	NO	
+profile.job_search_event	candidate_profile_id	uuid	YES	
+profile.job_search_event	query_text	character varying	YES	
+profile.job_search_event	filters	jsonb	NO	'{}'::jsonb
+profile.job_search_event	result_count	integer	NO	0
+profile.job_search_event	searched_at	timestamp with time zone	NO	now()
+profile.job_search_event	session_id	uuid	YES	
+profile.resume_document	id	uuid	NO	gen_random_uuid()
+profile.resume_document	candidate_profile_id	uuid	NO	
+profile.resume_document	version_number	integer	NO	
+profile.resume_document	object_storage_key	character varying	NO	
+profile.resume_document	file_name	character varying	NO	
+profile.resume_document	mime_type	character varying	NO	
+profile.resume_document	file_size_bytes	bigint	NO	
+profile.resume_document	sha256_checksum	character	NO	
+profile.resume_document	document_status_key	text	NO	'document_status.quarantined'::text
+profile.resume_document	language_code	character varying	YES	
+profile.resume_document	is_current	boolean	NO	false
+profile.resume_document	created_at	timestamp with time zone	NO	now()
+profile.resume_document	created_by	uuid	YES	
+profile.resume_template	id	uuid	NO	gen_random_uuid()
+profile.resume_template	template_code	character varying	NO	
+profile.resume_template	template_name	character varying	NO	
+profile.resume_template	description	character varying	YES	
+profile.resume_template	is_active	boolean	NO	true
+profile.resume_template	created_at	timestamp with time zone	NO	now()
+profile.resume_template_translation	resume_template_id	uuid	NO	
+profile.resume_template_translation	language_code	character varying	NO	
+profile.resume_template_translation	display_name	character varying	NO	
+profile.resume_template_translation	help_text	character varying	YES	
+profile.self_assessment	id	uuid	NO	gen_random_uuid()
+profile.self_assessment	candidate_profile_id	uuid	NO	
+profile.self_assessment	assessment_code	character varying	NO	
+profile.self_assessment	title	character varying	NO	
+profile.self_assessment	started_at	timestamp with time zone	NO	now()
+profile.self_assessment	completed_at	timestamp with time zone	YES	
+profile.self_assessment	score	numeric	YES	
+profile.self_assessment	maximum_score	numeric	YES	
+profile.self_assessment	result_payload	jsonb	NO	'{}'::jsonb
+profile.self_assessment_response	id	uuid	NO	gen_random_uuid()
+profile.self_assessment_response	self_assessment_id	uuid	NO	
+profile.self_assessment_response	question_key	character varying	NO	
+profile.self_assessment_response	response_payload	jsonb	NO	
+profile.self_assessment_response	score	numeric	YES	
+profile.self_assessment_response	answered_at	timestamp with time zone	NO	now()
+recruitment.application_answer	id	uuid	NO	gen_random_uuid()
+recruitment.application_answer	application_id	uuid	NO	
+recruitment.application_answer	question_id	uuid	NO	
+recruitment.application_answer	answer_text	text	YES	
+recruitment.application_answer	answered_at	timestamp with time zone	NO	now()
+recruitment.application_answer_option	application_answer_id	uuid	NO	
+recruitment.application_answer_option	question_option_id	uuid	NO	
+recruitment.application_answer_option	question_id	uuid	NO	
+recruitment.candidate_referral	id	uuid	NO	gen_random_uuid()
+recruitment.candidate_referral	referrer_user_id	uuid	NO	
+recruitment.candidate_referral	referred_candidate_profile_id	uuid	NO	
+recruitment.candidate_referral	job_requirement_id	uuid	YES	
+recruitment.candidate_referral	referral_code	character varying	NO	
+recruitment.candidate_referral	referral_status	character varying	NO	'submitted'::character varying
+recruitment.candidate_referral	created_at	timestamp with time zone	NO	now()
+recruitment.candidate_referral	accepted_at	timestamp with time zone	YES	
+recruitment.job_questionnaire	id	uuid	NO	gen_random_uuid()
+recruitment.job_questionnaire	job_requirement_id	uuid	NO	
+recruitment.job_questionnaire	title	character varying	NO	
+recruitment.job_questionnaire	is_required	boolean	NO	false
+recruitment.job_questionnaire	created_at	timestamp with time zone	NO	now()
+recruitment.profile_access_event	id	bigint	NO	
+recruitment.profile_access_event	candidate_profile_id	uuid	NO	
+recruitment.profile_access_event	actor_user_id	uuid	NO	
+recruitment.profile_access_event	tenant_id	uuid	YES	
+recruitment.profile_access_event	access_type_key	text	NO	
+recruitment.profile_access_event	purpose_key	text	YES	
+recruitment.profile_access_event	credit_ledger_entry_id	uuid	YES	
+recruitment.profile_access_event	occurred_at	timestamp with time zone	NO	now()
+recruitment.profile_access_event	metadata	jsonb	NO	'{}'::jsonb
+recruitment.question_option	id	uuid	NO	gen_random_uuid()
+recruitment.question_option	question_id	uuid	NO	
+recruitment.question_option	option_text	character varying	NO	
+recruitment.question_option	display_order	integer	NO	0
+recruitment.questionnaire_question	id	uuid	NO	gen_random_uuid()
+recruitment.questionnaire_question	questionnaire_id	uuid	NO	
+recruitment.questionnaire_question	question_text	text	NO	
+recruitment.questionnaire_question	question_type_key	text	NO	
+recruitment.questionnaire_question	display_order	integer	NO	0
+recruitment.questionnaire_question	is_required	boolean	NO	false
+recruitment.saved_job	candidate_profile_id	uuid	NO	
+recruitment.saved_job	job_requirement_id	uuid	NO	
+recruitment.saved_job	saved_at	timestamp with time zone	NO	now()
+security.error_event	id	bigint	NO	
+security.error_event	occurred_at	timestamp with time zone	NO	now()
+security.error_event	correlation_id	character varying	YES	
+security.error_event	service_name	character varying	NO	
+security.error_event	error_code	character varying	NO	
+security.error_event	severity_code	character varying	NO	
+security.error_event	message	character varying	NO	
+security.error_event	metadata	jsonb	NO	'{}'::jsonb
+security.platform_access_session	id	uuid	NO	gen_random_uuid()
+security.platform_access_session	user_account_id	uuid	NO	
+security.platform_access_session	reason	character varying	NO	
+security.platform_access_session	request_id	character varying	YES	
+security.platform_access_session	started_at	timestamp with time zone	NO	now()
+security.platform_access_session	expires_at	timestamp with time zone	NO	(now() + '00:30:00'::interval)
+security.platform_access_session	ended_at	timestamp with time zone	YES	
+sourcing.outreach_event	id	bigint	NO	
+sourcing.outreach_event	tenant_id	uuid	NO	
+sourcing.outreach_event	actor_user_id	uuid	NO	
+sourcing.outreach_event	candidate_profile_id	uuid	NO	
+sourcing.outreach_event	channel_key	text	NO	
+sourcing.outreach_event	outcome_key	text	NO	
+sourcing.outreach_event	occurred_at	timestamp with time zone	NO	now()
+sourcing.outreach_event	provider_reference	character varying	YES	
+sourcing.outreach_event	metadata	jsonb	NO	'{}'::jsonb
+sourcing.sourced_candidate	id	uuid	NO	gen_random_uuid()
+sourcing.sourced_candidate	tenant_id	uuid	NO	
+sourcing.sourced_candidate	consultant_engagement_id	uuid	NO	
+sourcing.sourced_candidate	candidate_profile_id	uuid	NO	
+sourcing.sourced_candidate	sourced_candidate_status_key	text	NO	'sourced_candidate_status.submitted'::text
+sourcing.sourced_candidate	submitted_at	timestamp with time zone	NO	now()
+sourcing.sourced_candidate	reviewed_at	timestamp with time zone	YES	
+sourcing.sourced_candidate	reviewed_by	uuid	YES	
+sourcing.sourced_candidate	created_by	uuid	YES	
+support.faq_article	id	uuid	NO	gen_random_uuid()
+support.faq_article	article_key	character varying	NO	
+support.faq_article	language_code	character varying	NO	'en'::character varying
+support.faq_article	title	character varying	NO	
+support.faq_article	body_markdown	text	NO	
+support.faq_article	is_published	boolean	NO	false
+support.faq_article	created_at	timestamp with time zone	NO	now()
+support.faq_article	updated_at	timestamp with time zone	NO	now()
+support.support_ticket	id	uuid	NO	gen_random_uuid()
+support.support_ticket	tenant_id	uuid	YES	
+support.support_ticket	requester_user_id	uuid	NO	
+support.support_ticket	subject	character varying	NO	
+support.support_ticket	description	text	NO	
+support.support_ticket	ticket_status_key	text	NO	'ticket_status.open'::text
+support.support_ticket	priority_key	text	NO	'support_priority.normal'::text
+support.support_ticket	assigned_to_user_id	uuid	YES	
+support.support_ticket	created_at	timestamp with time zone	NO	now()
+support.support_ticket	updated_at	timestamp with time zone	NO	now()
+support.support_ticket	resolved_at	timestamp with time zone	YES	
